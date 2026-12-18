@@ -1,0 +1,46 @@
+import Phaser from 'phaser';
+import {
+  GAME_WIDTH, GAME_HEIGHT, TILE_SIZE,
+  PLAYER_SPEED, PLAYER_JUMP, GRAVITY_Y,
+} from '../config.js';
+
+// Placeholder side-view: lantai blok + player yang bisa jalan dan lompat.
+// Akan diganti oleh tilemap dinamis + generator dunia (lihat docs/TASKS.md fase B).
+export default class GameScene extends Phaser.Scene {
+  constructor() { super('Game'); }
+
+  create() {
+    this.physics.world.gravity.y = GRAVITY_Y;
+
+    const groundTop = GAME_HEIGHT - TILE_SIZE * 3;
+    this.ground = this.physics.add.staticGroup();
+    for (let x = 0; x < GAME_WIDTH; x += TILE_SIZE) {
+      for (let y = groundTop; y < GAME_HEIGHT; y += TILE_SIZE) {
+        this.ground.create(x + TILE_SIZE / 2, y + TILE_SIZE / 2, 'tile');
+      }
+    }
+
+    this.player = this.physics.add.sprite(GAME_WIDTH / 2, groundTop - 64, 'player');
+    this.player.setCollideWorldBounds(true);
+    this.physics.add.collider(this.player, this.ground);
+
+    this.cursors = this.input.keyboard.createCursorKeys();
+    this.keys = this.input.keyboard.addKeys('W,A,D,SPACE');
+
+    this.add.text(6, 6, 'Placeholder side-view\nA/D gerak, W/Spasi lompat', {
+      fontSize: '12px', color: '#f4f4f4',
+    });
+  }
+
+  update() {
+    const { cursors: c, keys: k, player } = this;
+    const dir = (c.right.isDown || k.D.isDown ? 1 : 0) - (c.left.isDown || k.A.isDown ? 1 : 0);
+    player.setVelocityX(dir * PLAYER_SPEED);
+
+    const wantJump =
+      Phaser.Input.Keyboard.JustDown(c.up) ||
+      Phaser.Input.Keyboard.JustDown(k.W) ||
+      Phaser.Input.Keyboard.JustDown(k.SPACE);
+    if (wantJump && player.body.blocked.down) player.setVelocityY(-PLAYER_JUMP);
+  }
+}

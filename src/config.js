@@ -1,0 +1,20 @@
+// Satu tempat untuk semua angka penting. Ubah di sini, jangan hardcode di scene.
+
+// Layar (resolusi internal, diskalakan ke jendela dengan pixelArt)
+export const GAME_WIDTH = 640;
+export const GAME_HEIGHT = 360;
+
+// Tile & ukuran entitas (piksel)
+export const TILE_SIZE = 32;
+export const PLAYER_W = 32;   // 1 tile lebar
+export const PLAYER_H = 64;   // 2 tile tinggi
+
+// Dunia (dalam tile)
+export const WORLD_TILES_W = 256;
+export const WORLD_TILES_H = 128;
+
+// Fisika & gerak (side-view)
+export const GRAVITY_Y = 900;
+export const PLAYER_SPEED = 140;   // px/detik
+export const PLAYER_JUMP = 380;    // kecepatan lompat awal (sekitar 2,5 tile)
+export const REACH_TILES = 3;      // jangkauan gali/pasang

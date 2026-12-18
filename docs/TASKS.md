@@ -1,0 +1,66 @@
+# TASKS - Zyfel
+Status: TODO / DOING / DONE. Kerjakan dari atas ke bawah. Satu task = satu commit (maks sekitar 1 jam kerja).
+Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya menyambungkan.
+
+## Fase A - Fondasi
+- [DONE] A1. Proyek Phaser + Vite jalan, placeholder side-view (gerak + lompat)
+- [TODO] A2. Struktur folder src/data, src/logic, src/entities + file data kosong (items, tiles, recipes, crops, enemies)
+- [TODO] A3. Scene Title (judul + "tekan Enter") -> Game
+- [TODO] A4. Scene GameOver (tombol respawn) - baru kerangka, dipanggil manual
+
+## Fase B - Dunia & gerak
+- [TODO] B1. Gerak player halus (akselerasi, body 28x64, lompat, cegah nyangkut di sudut)
+- [TODO] B2. Tilemap dinamis 256x128 (satu layer, data dari array) + collision
+- [TODO] B3. Generator dunia (src/logic/worldgen.js): heightmap permukaan, tanah/batu, gua, bijih tembaga, seed + test
+- [TODO] B4. Pohon di generator (batang + daun sebagai tile) 
+- [TODO] B5. Kamera mengikuti player, dibatasi tepi dunia
+- [TODO] B6. Gali tile: tahan J, progres kerusakan, tile hilang, tier alat membatasi (kayu < tembaga)
+- [TODO] B7. Pasang blok (K): jangkauan 3 tile, sorotan tile target, tidak boleh menimpa player
+- [TODO] B8. Drop item dari tile (item jatuh, bisa diambil dengan mendekat)
+
+## Fase C - Inventory & crafting
+- [TODO] C1. Model inventory (src/logic/inventory.js): stack, tambah/kurang, hotbar 9 + 27 slot + test
+- [TODO] C2. HUD hotbar (pilih 1-9 / Q / E, slot aktif disorot)
+- [TODO] C3. Panel inventory (Tab/I): lihat dan pindah item
+- [TODO] C4. Crafting (src/logic/crafting.js): resep dari data + test
+- [TODO] C5. Panel crafting: daftar resep, tombol buat, cek bahan
+- [TODO] C6. Item di tangan: ikon alat diputar saat J (animasi ayun lewat kode)
+
+## Fase D - Farming
+- [TODO] D1. Cangkul: tanah -> lahan olahan
+- [TODO] D2. Tanam bibit di lahan (wortel, labu)
+- [TODO] D3. Pertumbuhan berbasis waktu (src/logic/farming.js, pakai timestamp, bukan per frame) + test
+- [TODO] D4. Panen (tanaman matang -> item, lahan kembali kosong)
+- [TODO] D5. Tebang pohon dengan kapak (lebih cepat) -> kayu
+
+## Fase E - Combat
+- [TODO] E1. Logika HP & damage (src/logic/combat.js) + test
+- [TODO] E2. Serangan melee (J dengan pedang): hitbox di depan, cooldown, knockback
+- [TODO] E3. Slime: lompat mendekati player, damage saat bersentuhan
+- [TODO] E4. Cave Bat: terbang mengejar jika dekat
+- [TODO] E5. Spawner musuh (batas jumlah, jauh dari player, sesuai zona) + drop loot
+- [TODO] E6. Player mati -> GameOver -> respawn (koin -20%)
+
+## Fase F - Ekonomi
+- [TODO] F1. Sistem koin (inventory + HUD)
+- [TODO] F2. NPC Pedagang: berdiri di dunia, interaksi tombol F
+- [TODO] F3. Logika pasar (src/logic/market.js): harga dasar, pengali 0.6-1.4, turun saat dijual, pulih seiring waktu, spread beli/jual + test
+- [TODO] F4. UI toko: beli dan jual, tampilkan harga dan tren
+- [TODO] F5. Zyfel Core di toko (1.000 koin) -> scene Win
+
+## Fase G - UI & alur
+- [TODO] G1. Menu Title lengkap (Mulai, Keluar)
+- [TODO] G2. Menu Pause (Esc)
+- [TODO] G3. Ganti placeholder UI dengan aset final
+
+## Fase H - Aset final (detail di docs/ASSET_TASKS.md)
+- [TODO] H1. Ganti sprite player, musuh, pedagang
+- [TODO] H2. Ganti tileset dunia
+- [TODO] H3. Ganti ikon item, tanaman
+- [TODO] H4. Audio dasar (SFX)
+
+## Fase I - Poles & optimasi
+- [TODO] I1. Efek: hit flash, partikel debu saat gali
+- [TODO] I2. Balancing angka (waktu mencapai Zyfel Core sekitar 30-45 menit)
+- [TODO] I3. Optimasi: culling tile di luar kamera, pooling musuh/item drop
+- [TODO] I4. Save/load lokal (hanya jika slice sudah selesai)

@@ -1,0 +1,58 @@
+# Manifest Aset - Zyfel
+Agent WAJIB membaca file ini sebelum memakai aset. Update setiap ada aset baru.
+Status: `belum ada` -> `placeholder` -> `final`
+
+## Daftar file
+| Key (Phaser) | File | Ukuran frame | Jumlah frame | Keterangan | Status |
+|---|---|---|---|---|---|
+| tileset | tiles/tileset.png | 32x32 | 8 (slot 16) | tile dunia, indeks di bawah | placeholder |
+| player | sprites/player.png | 32x64 | 15 | indeks frame di bawah | placeholder |
+| slime | sprites/slime.png | 32x32 | 4 | idle + lompat | belum ada |
+| cave_bat | sprites/cave_bat.png | 32x32 | 4 | terbang | belum ada |
+| merchant | sprites/merchant.png | 32x64 | 2 | idle | belum ada |
+| crops | sprites/crops.png | 32x32 | 8 | wortel 0-3, labu 4-7 (tahap tumbuh) | belum ada |
+| items | ui/items.png | 32x32 | 19 | ikon item, indeks di bawah | belum ada |
+| ui_panel | ui/panel.png | 48x48 (9-slice 12px) | 1 | panel menu | belum ada |
+| ui_slot | ui/slot.png | 40x40 | 2 | 0 normal, 1 aktif | belum ada |
+| hud_icons | ui/hud_icons.png | 16x16 | 2 | 0 hati, 1 koin | belum ada |
+| logo | ui/logo.png | maks 256x96 | 1 | logo title | belum ada |
+
+## Indeks tile (tiles/tileset.png, urut kiri ke kanan)
+| Indeks | Tile | Catatan |
+|---|---|---|
+| 0 | dirt (tanah) | |
+| 1 | grass (rumput di atas tanah) | tile tanah dengan rumput di sisi atas |
+| 2 | stone (batu) | |
+| 3 | copper_ore (bijih tembaga) | batu dengan bijih |
+| 4 | wood_block (blok kayu) | bisa dipasang pemain |
+| 5 | farmland (lahan olahan) | hasil cangkul |
+| 6 | trunk (batang pohon) | |
+| 7 | leaves (daun) | |
+| 8-15 | cadangan | |
+
+Indeks "kosong/udara" = -1 di tilemap (tidak punya gambar).
+
+## Indeks frame player (sprites/player.png, 8 kolom x 2 baris)
+| Frame | Isi |
+|---|---|
+| 0-1 | idle |
+| 2-7 | jalan |
+| 8 | lompat |
+| 9 | jatuh |
+| 10-13 | serang |
+| 14 | terluka |
+| 15 | cadangan |
+
+## Indeks ikon item (ui/items.png, 8 kolom)
+| Indeks | Item | Indeks | Item |
+|---|---|---|---|
+| 0 | dirt | 10 | pumpkin_seed |
+| 1 | stone | 11 | pickaxe_wood |
+| 2 | wood | 12 | pickaxe_copper |
+| 3 | copper_ore | 13 | axe |
+| 4 | wood_block | 14 | hoe |
+| 5 | gel | 15 | sword_wood |
+| 6 | bat_wing | 16 | sword_copper |
+| 7 | carrot | 17 | zyfel_core |
+| 8 | pumpkin | 18 | coin |
+| 9 | carrot_seed | | |
