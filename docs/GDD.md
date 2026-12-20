@@ -44,7 +44,7 @@ Prioritas klik kiri saat ditekan: (1) musuh hidup dalam jangkauan -> serang; (2)
 - Inventory + hotbar 9 slot, item bisa ditumpuk (stack)
 - Menggali dan menebang pohon dengan alat (kayu -> batu -> tembaga)
 - Farming: cangkul tanah, tanam bibit, tumbuh seiring waktu, panen (2 jenis tanaman)
-- Crafting sederhana (sekitar 8 resep)
+- Crafting sederhana (7 resep awal)
 - Combat melee dengan 2 musuh (slime di permukaan, kelelawar di gua)
 - Pedagang NPC: beli dan jual item, harga dinamis sederhana (lihat bagian Ekonomi)
 - HP, mati, dan respawn
@@ -90,6 +90,7 @@ Angka adalah titik awal untuk balancing (taruh di file data/config, jangan hardc
 | Cangkul | Mengolah tanah jadi lahan tanam | Craft: 5 kayu + 3 batu |
 | Pedang kayu | Melee dasar (damage 6) | Craft: 7 kayu |
 | Pedang tembaga | Melee (damage 12) | Craft: 8 bijih tembaga + 3 kayu |
+| Blok Kayu | Bahan bangunan | Craft: 1 kayu -> 2 blok kayu |
 
 Urutan tier alat: kayu -> batu -> tembaga (mengikuti Minecraft: tier di bawah harus selesai dulu).
 

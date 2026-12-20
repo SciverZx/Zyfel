@@ -31,6 +31,8 @@ import {
 import { SOLID_TILE_IDS, TILE_BY_ID } from '../data/tiles.js';
 import { TOOLS, getToolByItemId } from '../data/tools.js';
 import { ITEMS } from '../data/items.js';
+import { RECIPES } from '../data/recipes.js';
+import { validateRecipes } from '../logic/crafting.js';
 import {
   getTileAtPoint,
   isInReach,
@@ -102,6 +104,11 @@ export default class GameScene extends Phaser.Scene {
     this.dropsGroup = this.physics.add.group();
     this.physics.add.collider(this.dropsGroup, this.groundLayer);
     this.drops = [];
+
+    // Validasi resep crafting sekali saat masuk game (tanpa menghentikan game)
+    for (const err of validateRecipes(RECIPES, ITEMS)) {
+      console.error(`[Recipes] ${err}`);
+    }
 
     // Inventory utama (C1) & slot hotbar terpilih (C2)
     this.inventory = createInventory(INVENTORY_SIZE);
