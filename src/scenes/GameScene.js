@@ -4,8 +4,10 @@ import {
   TILE_SIZE,
   WORLD_TILES_W, WORLD_TILES_H,
   WORLD_SEED,
-  PLAYER_SPEED, PLAYER_JUMP, PLAYER_W, PLAYER_H,
+  PLAYER_SPEED, CRAWL_SPEED_FACTOR, PLAYER_JUMP, PLAYER_W, PLAYER_H,
   PLAYER_BODY_W, PLAYER_BODY_H, PLAYER_BODY_OFFSET_X, PLAYER_BODY_OFFSET_Y,
+  CROUCH_BODY_W, CROUCH_BODY_H, CROUCH_BODY_OFFSET_X, CROUCH_BODY_OFFSET_Y,
+  DEBUG_PHYSICS,
   JUMP_ANIM_MIN_TIME,
   GRAVITY_Y, SMOOTH_CAMERA_LERP,
   REACH_TILES,
@@ -39,6 +41,7 @@ import {
   advanceMining,
 } from '../logic/mining.js';
 import { canPlace } from '../logic/building.js';
+import { canStand, nextStance, getMoveSpeed, canJump } from '../logic/crouch.js';
 import {
   getDropForTile,
   isInRange,
@@ -125,6 +128,7 @@ export default class GameScene extends Phaser.Scene {
     this.createPlayerAnimations();
     this.player.play('player-idle');
 
+    this.stance = 'stand';
     this.placeCooldown = 0;
     this.jumpAnimTimer = 0;
     this.miningState = createMiningState();
@@ -160,6 +164,10 @@ export default class GameScene extends Phaser.Scene {
     this.dropHudText = this.add.text(6, 36, '', {
       fontSize: '11px', color: '#f8e090', stroke: '#1a1410', strokeThickness: 3,
     }).setScrollFactor(0).setDepth(20).setVisible(SHOW_TEMP_INVENTORY_TEXT);
+
+    this.stanceDebugText = this.add.text(6, 72, 'stance: stand', {
+      fontSize: '11px', color: '#80f8a0', stroke: '#1a1410', strokeThickness: 3,
+    }).setScrollFactor(0).setDepth(20).setVisible(DEBUG_PHYSICS);
 
     this.updateDropHud();
   }
@@ -341,16 +349,52 @@ export default class GameScene extends Phaser.Scene {
         repeat: 0,
       });
     }
+    if (!this.anims.exists('crouch_idle')) {
+      this.anims.create({
+        key: 'crouch_idle',
+        frames: this.anims.generateFrameNumbers('player_crouch', { start: 0, end: 1 }),
+        frameRate: 3,
+        repeat: -1,
+      });
+    }
+    if (!this.anims.exists('crawl')) {
+      this.anims.create({
+        key: 'crawl',
+        frames: this.anims.generateFrameNumbers('player_crouch', { start: 2, end: 7 }),
+        frameRate: 8,
+        repeat: -1,
+      });
+    }
+  }
+
+  getHitboxMetrics(stance = this.stance) {
+    if (stance === 'crouch') {
+      return {
+        w: CROUCH_BODY_W,
+        h: CROUCH_BODY_H,
+        offsetX: CROUCH_BODY_OFFSET_X,
+        offsetY: CROUCH_BODY_OFFSET_Y,
+      };
+    }
+    return {
+      w: PLAYER_BODY_W,
+      h: PLAYER_BODY_H,
+      offsetX: PLAYER_BODY_OFFSET_X,
+      offsetY: PLAYER_BODY_OFFSET_Y,
+    };
+  }
+
+  applyPlayerHitbox(stance = this.stance, faceLeft = this.player.flipX) {
+    const { w, h, offsetX, offsetY } = this.getHitboxMetrics(stance);
+    const finalOffsetX = faceLeft ? PLAYER_W - w - offsetX : offsetX;
+    this.player.body.setSize(w, h, false);
+    this.player.body.setOffset(finalOffsetX, offsetY);
   }
 
   setPlayerFacing(faceLeft) {
-    if (faceLeft && !this.player.flipX) {
-      this.player.setFlipX(true);
-      this.player.body.setOffset(PLAYER_W - PLAYER_BODY_W - PLAYER_BODY_OFFSET_X, PLAYER_BODY_OFFSET_Y);
-    } else if (!faceLeft && this.player.flipX) {
-      this.player.setFlipX(false);
-      this.player.body.setOffset(PLAYER_BODY_OFFSET_X, PLAYER_BODY_OFFSET_Y);
-    }
+    if (faceLeft === this.player.flipX) return;
+    this.player.setFlipX(faceLeft);
+    this.applyPlayerHitbox(this.stance, faceLeft);
   }
 
   /**
@@ -426,8 +470,38 @@ export default class GameScene extends Phaser.Scene {
       }
     }
 
+    const onGround = player.body.blocked.down;
+    const crouchHeld = c.down.isDown || k.S.isDown;
+    const isTileSolid = (id) => Boolean(TILE_BY_ID[id]?.solid);
+    const standAllowed = canStand(
+      this.worldData,
+      player.body.center.x,
+      player.body.bottom,
+      PLAYER_BODY_W,
+      PLAYER_BODY_H,
+      TILE_SIZE,
+      isTileSolid
+    );
+    const next = nextStance({
+      stance: this.stance,
+      onGround,
+      crouchHeld,
+      canStand: standAllowed,
+    });
+    if (next !== this.stance) {
+      this.stance = next;
+      if (this.stance === 'crouch') {
+        this.jumpAnimTimer = 0;
+      }
+      this.applyPlayerHitbox(this.stance, player.flipX);
+    }
+    if (DEBUG_PHYSICS && this.stanceDebugText) {
+      this.stanceDebugText.setText(`stance: ${this.stance}`);
+    }
+
     const dir = (c.right.isDown || k.D.isDown ? 1 : 0) - (c.left.isDown || k.A.isDown ? 1 : 0);
-    player.setVelocityX(dir * PLAYER_SPEED);
+    const moveSpeed = getMoveSpeed(this.stance, PLAYER_SPEED, CRAWL_SPEED_FACTOR);
+    player.setVelocityX(dir * moveSpeed);
 
     const pointer = this.input.activePointer;
     const worldPoint = pointer.positionToCamera(this.cameras.main);
@@ -457,13 +531,19 @@ export default class GameScene extends Phaser.Scene {
       Phaser.Input.Keyboard.JustDown(c.up) ||
       Phaser.Input.Keyboard.JustDown(k.W) ||
       Phaser.Input.Keyboard.JustDown(k.SPACE);
-    if (wantJump && player.body.blocked.down) {
+    if (wantJump && canJump(this.stance, onGround)) {
       player.setVelocityY(-PLAYER_JUMP);
       this.jumpAnimTimer = JUMP_ANIM_MIN_TIME;
     }
 
-    const onGround = player.body.blocked.down;
-    if (this.jumpAnimTimer > 0) {
+    if (this.stance === 'crouch') {
+      this.jumpAnimTimer = 0;
+      if (onGround && dir !== 0) {
+        player.anims.play('crawl', true);
+      } else {
+        player.anims.play('crouch_idle', true);
+      }
+    } else if (this.jumpAnimTimer > 0) {
       player.anims.play('player-jump', true);
     } else if (!onGround) {
       player.anims.play(player.body.velocity.y < 0 ? 'player-jump' : 'player-fall', true);
@@ -471,6 +551,18 @@ export default class GameScene extends Phaser.Scene {
       player.anims.play('player-walk', true);
     } else {
       player.anims.play('player-idle', true);
+    }
+
+    // Pastikan setTexture/animasi tidak mengubah ukuran/offset hitbox
+    const expectedBox = this.getHitboxMetrics(this.stance);
+    const expectedOffsetX = player.flipX ? PLAYER_W - expectedBox.w - expectedBox.offsetX : expectedBox.offsetX;
+    if (
+      player.body.width !== expectedBox.w ||
+      player.body.height !== expectedBox.h ||
+      player.body.offset.x !== expectedOffsetX ||
+      player.body.offset.y !== expectedBox.offsetY
+    ) {
+      this.applyPlayerHitbox(this.stance, player.flipX);
     }
 
     this.updateDrops(time, dt);

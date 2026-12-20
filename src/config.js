@@ -12,6 +12,10 @@ export const PLAYER_BODY_W = 16;     // lebar hitbox tubuh asli (tanpa tangan/sy
 export const PLAYER_BODY_H = 51;     // tinggi hitbox tubuh asli dari pengukuran player.png (baris 13..63)
 export const PLAYER_BODY_OFFSET_X = 7;  // offset X saat menghadap kanan (flipX = false)
 export const PLAYER_BODY_OFFSET_Y = 13; // offset Y agar kaki tepat di baris bawah frame (13 + 51 = 64)
+export const CROUCH_BODY_W = 26;        // lebar terukur gabungan frame 0-7 (x=2..27, maks 28)
+export const CROUCH_BODY_H = 28;        // tinggi terukur gabungan frame 0-7 (y=36..63, maks 28 agar muat lorong 1 tile)
+export const CROUCH_BODY_OFFSET_X = 2;  // offset X saat menghadap kanan (flipX = false), x=2..27
+export const CROUCH_BODY_OFFSET_Y = (PLAYER_BODY_OFFSET_Y + PLAYER_BODY_H) - CROUCH_BODY_H; // dasar tetap di y=64 (36 + 28 = 64)
 
 // Debug
 export const DEBUG_PHYSICS = false;  // true = tampilkan kotak hitbox fisika Arcade
@@ -23,6 +27,7 @@ export const WORLD_TILES_H = 128;
 // Fisika & gerak (side-view)
 export const GRAVITY_Y = 900;
 export const PLAYER_SPEED = 140;   // px/detik
+export const CRAWL_SPEED_FACTOR = 0.45; // faktor kecepatan gerak saat crawl (jongkok)
 export const PLAYER_JUMP = 380;    // kecepatan lompat awal (sekitar 2,5 tile)
 export const JUMP_ANIM_MIN_TIME = 0.18; // durasi minimum animasi lompat saat terhalang plafon
 export const REACH_TILES = 3;      // jangkauan gali/pasang
