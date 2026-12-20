@@ -70,3 +70,9 @@ export const DROP_PICKUP_DELAY = 0.4;  // detik setelah muncul
 export const DROP_LIFETIME = 300;      // detik sebelum despawn
 export const MAX_DROPS = 150;
 export const DROP_ICON_SCALE = 0.5;    // ikon 32px tampil 16px
+
+// Inventory (C1)
+export const INVENTORY_SIZE = 36; // slot 0-8 = hotbar, 9-35 = tas utama
+export const HOTBAR_SIZE = 9;
+// Item awal saat game mulai. Bisa diisi untuk uji, mis.: [{ itemId: 'wood', count: 20 }]
+export const STARTING_ITEMS = [];

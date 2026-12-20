@@ -33,7 +33,7 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [TODO] B10. Drop bibit dari rumput liar (rarity per lokasi: wortel umum di permukaan, labu langka di area batu/gua)
 
 ## Fase C - Inventory & crafting
-- [TODO] C1. Model inventory (src/logic/inventory.js): stack, tambah/kurang, hotbar 9 + 27 slot + test
+- [DONE] C1. Model inventory (src/logic/inventory.js): stack, tambah/kurang, hotbar 9 + 27 slot + test
 - [TODO] C2. HUD hotbar (pilih 1-9 / scroll mouse, slot aktif disorot)
 - [TODO] C3. Panel inventory (Tab/I): lihat dan pindah item
 - [TODO] C4. Crafting (src/logic/crafting.js): resep dari data + test

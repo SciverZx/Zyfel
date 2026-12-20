@@ -17,6 +17,8 @@ import {
   DROP_LIFETIME,
   MAX_DROPS,
   DROP_ICON_SCALE,
+  INVENTORY_SIZE,
+  STARTING_ITEMS,
 } from '../config.js';
 import {
   generateWorld,
@@ -41,8 +43,15 @@ import {
   getMagnetVelocity,
   shouldDespawn,
 } from '../logic/drops.js';
+import {
+  createInventory,
+  addItem,
+  canAddItem,
+  removeItem,
+  countItem,
+} from '../logic/inventory.js';
 
-// Scene utama gameplay: dunia, animasi player, gali (B6), pasang (B7), dan drop item (B8).
+// Scene utama gameplay: dunia, animasi player, gali (B6), pasang (B7), drop (B8), dan inventory (C1).
 export default class GameScene extends Phaser.Scene {
   constructor() { super('Game'); }
 
@@ -84,8 +93,13 @@ export default class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.dropsGroup, this.groundLayer);
     this.drops = [];
 
-    // Penghitung sementara (akan digantikan inventory di task C1 dan C2)
-    this.tempInventory = {};
+    // Inventory utama (C1), mudah diakses scene UI nanti lewat scene.inventory
+    this.inventory = createInventory(INVENTORY_SIZE);
+    for (const entry of STARTING_ITEMS) {
+      if (entry && entry.itemId && entry.count > 0) {
+        addItem(this.inventory, entry.itemId, entry.count);
+      }
+    }
 
     this.cameras.main.setBounds(0, 0, worldW, worldH);
     this.cameras.main.setRoundPixels(true);
@@ -108,6 +122,7 @@ export default class GameScene extends Phaser.Scene {
       fontSize: '12px', color: '#f4f0e0', stroke: '#1a1410', strokeThickness: 3,
     }).setScrollFactor(0).setDepth(20);
 
+    // Teks sementara; akan digantikan hotbar dan panel inventory di task C2 dan C3
     this.dropHudText = this.add.text(6, 36, '', {
       fontSize: '11px', color: '#f8e090', stroke: '#1a1410', strokeThickness: 3,
     }).setScrollFactor(0).setDepth(20);
@@ -123,11 +138,23 @@ export default class GameScene extends Phaser.Scene {
     );
   }
 
+  // Teks sementara; akan digantikan hotbar dan panel inventory di task C2 dan C3
   updateDropHud() {
-    const parts = Object.entries(this.tempInventory)
+    const totals = {};
+    let usedSlots = 0;
+    for (const slot of this.inventory.slots) {
+      if (!slot) continue;
+      usedSlots++;
+      totals[slot.itemId] = (totals[slot.itemId] ?? 0) + slot.count;
+    }
+
+    const parts = Object.entries(totals)
       .filter(([, count]) => count > 0)
       .map(([itemId, count]) => `${ITEMS[itemId]?.name ?? itemId} x${count}`);
-    this.dropHudText.setText(parts.join('  '));
+
+    const line1 = parts.join('  ');
+    const line2 = `Slot: ${usedSlots}/${this.inventory.slots.length}`;
+    this.dropHudText.setText(line1 ? `${line1}\n${line2}` : line2);
   }
 
   spawnDrop(col, row, dropInfo) {
@@ -196,22 +223,27 @@ export default class GameScene extends Phaser.Scene {
         continue;
       }
 
-      const itemDef = ITEMS[drop.itemId];
-      const currentCount = this.tempInventory[drop.itemId] ?? 0;
-      const canPickUp = itemDef && currentCount + drop.count <= itemDef.maxStack;
+      const canFitAtLeastOne = canAddItem(this.inventory, drop.itemId, 1);
       const dropPos = { x: bodyObj.x, y: bodyObj.y };
 
       let isMagnetized = false;
-      if (drop.age >= DROP_PICKUP_DELAY && canPickUp) {
+      if (drop.age >= DROP_PICKUP_DELAY && canFitAtLeastOne) {
         if (isInRange(dropPos, playerPos, DROP_PICKUP_RADIUS)) {
-          this.tempInventory[drop.itemId] = currentCount + drop.count;
-          this.updateDropHud();
-          bodyObj.destroy();
-          visual.destroy();
-          this.drops.splice(i, 1);
-          continue;
-        }
-        if (isInRange(dropPos, playerPos, DROP_MAGNET_RADIUS)) {
+          if (canAddItem(this.inventory, drop.itemId, drop.count)) {
+            addItem(this.inventory, drop.itemId, drop.count);
+            this.updateDropHud();
+            bodyObj.destroy();
+            visual.destroy();
+            this.drops.splice(i, 1);
+            continue;
+          }
+          // Hanya sebagian yang muat: ambil sebagian dan sisakan di tanah
+          const remaining = addItem(this.inventory, drop.itemId, drop.count);
+          if (remaining < drop.count) {
+            drop.count = remaining;
+            this.updateDropHud();
+          }
+        } else if (isInRange(dropPos, playerPos, DROP_MAGNET_RADIUS)) {
           const { vx, vy } = getMagnetVelocity(dropPos, playerPos, DROP_MAGNET_SPEED);
           bodyObj.body.setAllowGravity(false);
           bodyObj.body.setVelocity(vx, vy);
@@ -279,7 +311,7 @@ export default class GameScene extends Phaser.Scene {
 
   /**
    * Sistem sorot terpadu B6 (gali) + B7 (pasang):
-   * - Udara: hijau tipis jika bisa dipasang, merah jika tidak.
+   * - Udara: hijau tipis jika bisa dipasang (termasuk stok >= 1), merah jika tidak.
    * - Non-udara: kuning tipis jika bisa digali, merah jika tidak.
    */
   drawTargetOverlay(col, row, inBounds, isAir, canAct, ratio) {
@@ -406,8 +438,10 @@ export default class GameScene extends Phaser.Scene {
         w: player.body.width,
         h: player.body.height,
       };
+      const placeItemId = TILE_BY_ID[this.currentPlaceTileId]?.drop ?? TILE_BY_ID[this.currentPlaceTileId]?.key;
+      const hasStock = Boolean(placeItemId && countItem(this.inventory, placeItemId) >= 1);
       const canPlaceNow =
-        inBounds && inReach && canPlace(this.worldData, col, row, [playerRect], TILE_SIZE);
+        inBounds && inReach && hasStock && canPlace(this.worldData, col, row, [playerRect], TILE_SIZE);
 
       if (rightDown && canPlaceNow && this.placeCooldown <= 0) {
         this.worldData[row][col] = this.currentPlaceTileId;
@@ -415,6 +449,8 @@ export default class GameScene extends Phaser.Scene {
         if (placedTile && TILE_BY_ID[this.currentPlaceTileId]?.solid) {
           placedTile.setCollision(true);
         }
+        removeItem(this.inventory, placeItemId, 1);
+        this.updateDropHud();
         this.placeCooldown = PLACE_COOLDOWN;
         this.drawTargetOverlay(col, row, true, false, false, 0);
       } else {
