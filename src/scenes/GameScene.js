@@ -3,7 +3,9 @@ import {
   TILE_SIZE,
   WORLD_TILES_W, WORLD_TILES_H,
   WORLD_SEED,
-  PLAYER_SPEED, PLAYER_JUMP, PLAYER_H, GRAVITY_Y, CAMERA_LERP,
+  PLAYER_SPEED, PLAYER_JUMP, PLAYER_W, PLAYER_H,
+  PLAYER_BODY_W, PLAYER_BODY_OFFSET_X,
+  GRAVITY_Y, CAMERA_LERP,
 } from '../config.js';
 import {
   generateWorld,
@@ -39,6 +41,8 @@ export default class GameScene extends Phaser.Scene {
     const spawnY = surfaceRow * TILE_SIZE - PLAYER_H / 2;
 
     this.player = this.physics.add.sprite(spawnX, spawnY, 'player');
+    this.player.body.setSize(PLAYER_BODY_W, PLAYER_H);
+    this.player.body.setOffset(PLAYER_BODY_OFFSET_X, 0);
     this.player.setCollideWorldBounds(true);
     this.physics.add.collider(this.player, this.groundLayer);
 
@@ -96,8 +100,13 @@ export default class GameScene extends Phaser.Scene {
     const dir = (c.right.isDown || k.D.isDown ? 1 : 0) - (c.left.isDown || k.A.isDown ? 1 : 0);
     player.setVelocityX(dir * PLAYER_SPEED);
 
-    if (dir < 0) player.setFlipX(true);
-    else if (dir > 0) player.setFlipX(false);
+    if (dir < 0 && !player.flipX) {
+      player.setFlipX(true);
+      player.body.setOffset(PLAYER_W - PLAYER_BODY_W - PLAYER_BODY_OFFSET_X, 0);
+    } else if (dir > 0 && player.flipX) {
+      player.setFlipX(false);
+      player.body.setOffset(PLAYER_BODY_OFFSET_X, 0);
+    }
 
     const wantJump =
       Phaser.Input.Keyboard.JustDown(c.up) ||

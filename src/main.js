@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_WIDTH, GAME_HEIGHT } from './config.js';
+import { GAME_WIDTH, GAME_HEIGHT, DEBUG_PHYSICS } from './config.js';
 import BootScene from './scenes/BootScene.js';
 import TitleScene from './scenes/TitleScene.js';
 import GameScene from './scenes/GameScene.js';
@@ -12,7 +12,7 @@ const game = new Phaser.Game({
   height: GAME_HEIGHT,
   pixelArt: true,
   backgroundColor: '#1a1c2c',
-  physics: { default: 'arcade', arcade: { debug: false } },
+  physics: { default: 'arcade', arcade: { debug: DEBUG_PHYSICS } },
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   scene: [BootScene, TitleScene, GameScene, GameOverScene],
 });

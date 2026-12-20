@@ -6,8 +6,13 @@ export const GAME_HEIGHT = 360;
 
 // Tile & ukuran entitas (piksel)
 export const TILE_SIZE = 32;
-export const PLAYER_W = 32;   // 1 tile lebar
-export const PLAYER_H = 64;   // 2 tile tinggi
+export const PLAYER_W = 32;          // 1 tile lebar (frame spritesheet)
+export const PLAYER_H = 64;          // 2 tile tinggi (frame & body fisika)
+export const PLAYER_BODY_W = 16;     // lebar hitbox tubuh asli (tanpa tangan/syal)
+export const PLAYER_BODY_OFFSET_X = 7; // offset X saat menghadap kanan (flipX = false)
+
+// Debug
+export const DEBUG_PHYSICS = false;  // true = tampilkan kotak hitbox fisika Arcade
 
 // Dunia (dalam tile)
 export const WORLD_TILES_W = 256;
