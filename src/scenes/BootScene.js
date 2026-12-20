@@ -9,7 +9,7 @@ export default class BootScene extends Phaser.Scene {
 
   preload() {
     // contoh aset asli (aktifkan kalau file sudah ada):
-    // this.load.spritesheet('player', 'assets/sprites/player.png', { frameWidth: 32, frameHeight: 64 });
+    this.load.spritesheet('player', 'assets/sprites/player.png', { frameWidth: 32, frameHeight: 64 });
     this.load.spritesheet('tileset', 'assets/tiles/tileset.png', { frameWidth: 32, frameHeight: 32 });
   }
 
@@ -21,7 +21,6 @@ export default class BootScene extends Phaser.Scene {
       g.lineStyle(1, 0x000000, 0.35).strokeRect(0.5, 0.5, w - 1, h - 1);
       g.generateTexture(key, w, h);
     };
-    box('player', 0x38b764, PLAYER_W, PLAYER_H);
     box('enemy', 0xb13e53, TILE_SIZE, TILE_SIZE);
     box('tile', 0x6b4a2f, TILE_SIZE, TILE_SIZE);
     g.destroy();

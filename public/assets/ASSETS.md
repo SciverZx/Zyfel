@@ -6,7 +6,7 @@ Status: `belum ada` -> `placeholder` -> `final`
 | Key (Phaser) | File | Ukuran frame | Jumlah frame | Keterangan | Status |
 |---|---|---|---|---|---|
 | tileset | tiles/tileset.png | 32x32 | 8 (slot 16) | tile dunia, indeks di bawah | final |
-| player | sprites/player.png | 32x64 | 15 | indeks frame di bawah | placeholder |
+| player | sprites/player.png | 32x64 | 15 | indeks frame di bawah | final |
 | slime | sprites/slime.png | 32x32 | 4 | idle + lompat | belum ada |
 | cave_bat | sprites/cave_bat.png | 32x32 | 4 | terbang | belum ada |
 | merchant | sprites/merchant.png | 32x64 | 2 | idle | belum ada |
