@@ -12,7 +12,7 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 ## Fase A - Fondasi
 - [DONE] A1. Proyek Phaser + Vite jalan, placeholder side-view (gerak + lompat)
 - [DONE] A2. Struktur folder src/data, src/logic, src/entities + file data kosong (items, tiles, recipes, crops, enemies)
-- [TODO] A3. Scene Title (judul + "tekan Enter") -> Game
+- [DONE] A3. Scene Title (judul + "tekan Enter") -> Game
 - [TODO] A4. Scene GameOver (tombol respawn) - baru kerangka, dipanggil manual
 
 ## Fase B - Dunia & gerak

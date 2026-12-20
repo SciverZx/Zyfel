@@ -25,6 +25,6 @@ export default class BootScene extends Phaser.Scene {
     box('enemy', 0xb13e53, TILE_SIZE, TILE_SIZE);
     box('tile', 0x6b4a2f, TILE_SIZE, TILE_SIZE);
     g.destroy();
-    this.scene.start('Game');
+    this.scene.start('Title');
   }
 }
