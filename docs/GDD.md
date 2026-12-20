@@ -27,7 +27,7 @@ Keyboard dulu, dirancang supaya tidak butuh mouse.
 | Aksi | Tombol |
 |---|---|
 | Gerak kiri/kanan | A / D atau panah kiri/kanan |
-| Lompat | W / Spasi / panah atas |
+| Lompat | Spasi / panah atas |
 | Aksi utama (gali, tebang, pukul, tanam, pakai item) | J (tahan untuk terus) |
 | Arah aksi | menghadap kiri/kanan; tahan W = atas, tahan S = bawah |
 | Pasang blok / pakai item sekunder | K |
@@ -36,11 +36,14 @@ Keyboard dulu, dirancang supaya tidak butuh mouse.
 | Inventory & crafting | I atau Tab |
 | Menu pause | Esc |
 
+W dan S hanya untuk arah aksi (atas/bawah), bukan lompat, supaya tidak bentrok.
+Prioritas tombol J saat ditekan: (1) musuh hidup dalam jangkauan -> serang; (2) tanaman matang -> panen, lahan kosong + bibit terpilih -> tanam; (3) tile dalam jangkauan -> gali/tebang; (4) selain itu -> ayun/pakai item.
+
 ## 4. Fitur
 **Wajib (vertical slice):**
 - Dunia tile 2D yang bisa digali dan dipasangi blok (satu dunia, dibuat otomatis dari seed atau dibuat manual)
 - Inventory + hotbar 9 slot, item bisa ditumpuk (stack)
-- Menggali dan menebang pohon dengan alat (kayu -> tembaga)
+- Menggali dan menebang pohon dengan alat (kayu -> batu -> tembaga)
 - Farming: cangkul tanah, tanam bibit, tumbuh seiring waktu, panen (2 jenis tanaman)
 - Crafting sederhana (sekitar 8 resep)
 - Combat melee dengan 2 musuh (slime di permukaan, kelelawar di gua)
@@ -81,19 +84,24 @@ Angka adalah titik awal untuk balancing (taruh di file data/config, jangan hardc
 
 | Item | Fungsi | Cara dapat |
 |---|---|---|
-| Pickaxe kayu | Gali tanah, pasir | Craft: 8 kayu |
-| Pickaxe tembaga | Gali batu, bijih tembaga | Craft: 8 kayu + 6 bijih tembaga |
+| Pickaxe kayu | Gali tanah, rumput, batu | Craft: 8 kayu |
+| Pickaxe batu | Gali bijih tembaga | Craft: 8 kayu + 6 batu |
+| Pickaxe tembaga | Gali lebih cepat (upgrade) | Craft: 8 kayu + 6 bijih tembaga |
 | Kapak | Tebang pohon lebih cepat | Craft: 6 kayu |
 | Cangkul | Mengolah tanah jadi lahan tanam | Craft: 5 kayu + 3 batu |
 | Pedang kayu | Melee dasar (damage 6) | Craft: 7 kayu |
 | Pedang tembaga | Melee (damage 12) | Craft: 8 bijih tembaga + 3 kayu |
 
+Urutan tier alat: kayu -> batu -> tembaga (mengikuti Minecraft: tier di bawah harus selesai dulu).
+
 **Tanaman (slice):**
 
 | Tanaman | Bibit | Waktu tumbuh | Harga jual dasar |
 |---|---|---|---|
-| Wortel | Bibit wortel (beli 4 koin, atau drop dari rumput) | 90 detik | 12 koin |
-| Labu | Bibit labu (beli 10 koin) | 180 detik | 35 koin |
+| Wortel | Bibit wortel (beli 4 koin di Pedagang, atau drop dari rumput permukaan - umum) | 90 detik | 12 koin |
+| Labu | Bibit labu (beli 10 koin di Pedagang, atau drop dari rumput di area berbatu/gua - langka) | 180 detik | 35 koin |
+
+Semua bibit bisa dibeli; drop liar hanya bonus. Rarity berbeda per lokasi (wortel umum, labu langka di area batu/gua); angka drop ada di `src/data/crops.js`.
 
 ## 5b. Ekonomi
 Tanpa multiplayer, "ekonomi" diwujudkan sebagai pasar NPC dengan harga dinamis.
@@ -109,13 +117,14 @@ Tanpa multiplayer, "ekonomi" diwujudkan sebagai pasar NPC dengan harga dinamis.
 - Ukuran tile: 32x32 px. Player 32x64 (1x2 tile, muat lorong 1 tile). Musuh 32x32. Ikon item 32x32.
 - Resolusi internal 640x360 (sekitar 20x11 tile terlihat), diskalakan ke layar tanpa blur.
 - Ukuran dunia: 256 x 128 tile (8.192 x 4.096 px pada tile 32 px), ukuran tetap
+- Render hemat: seluruh dunia disimpan di array data (memori); hanya tile di dalam kamera + margin yang digambar. Entity tetap tersimpan di posisinya, hanya di-cull dari render saat di luar kamera.
 - Lapisan vertikal:
   - **Permukaan:** rumput, pohon, area tanam, rumah Pedagang, slime
   - **Gua dangkal:** tanah dan batu, bijih tembaga, cave bat
   - **Gua dalam (opsional untuk slice):** batu padat, bijih lebih langka
 - Blok: tanah, rumput, batu, kayu (pohon), bijih tembaga, lahan olahan, blok kayu (bisa dipasang)
 - Pembuatan dunia: noise/heightmap sederhana + gua acak, dengan seed. Jika sulit, buat satu peta manual dulu.
-- Teknis: satu tilemap layer dinamis (Phaser) agar tile bisa ditambah/dihapus saat main.
+- Teknis: dua tilemap layer dinamis (Phaser): foreground (tile yang bisa digali) dan wall latar ala Terraria (lebih gelap, tidak digali di slice). Tile bisa ditambah/dihapus saat main di layer foreground.
 
 ## 7. UI
 - **HUD:** bar HP, jumlah koin, hotbar 9 slot (slot aktif disorot), jam/hari (opsional)

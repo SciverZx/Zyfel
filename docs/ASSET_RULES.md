@@ -14,7 +14,8 @@ Aturan ini harus dipatuhi semua aset, siapa pun (model, manusia, tool) yang memb
 - Susunan indeks tile dan item dikunci di `public/assets/ASSETS.md`. Jangan ubah urutan tanpa mengubah data di kode.
 
 ## Visual
-- Palet: maksimal 32 warna, simpan di `palette.hex` (satu warna per baris, RRGGBB). File saat ini baru 16 warna (Sweetie-16); lengkapi sampai 32 pada Tahap 3a.
+- Palet: maksimal 16 warna, simpan di `palette.hex` (satu warna per baris, RRGGBB). Palet dikunci (tema Zyfel: tanah/kayu/batu/rumput/tembaga/UI); jangan tambah warna di luar palet.
+- Peran warna (panduan): gelap hangat = outline/shadow; ramp coklat = tanah/kayu/kulit; ramp hijau = rumput/daun/slime; ramp abu-biru = batu/wall/metal; merah/oranye/kuning/biru/putih hangat = HP/tembaga/koin/langit/UI.
 - Outline: 1px warna gelap dari palet (bukan hitam murni), konsisten untuk semua sprite dan item. Tile dunia tanpa outline (supaya menyambung).
 - Arah cahaya: dari kiri atas. Bayangan jatuh ke kanan bawah.
 - Shading: 3-4 nada per material. Hindari dithering berlebihan.
@@ -40,7 +41,7 @@ Item di tangan: ikon item 32x32 diputar lewat kode saat menyerang/menggali. Tida
 ## UI
 - Panel: 9-slice, border 12px.
 - Slot hotbar/inventory: 40x40 (ikon item 32x32 + border 4px).
-- Font: pixel font berlisensi bebas (OFL/CC0), ukuran kelipatan 8. Cek lisensi sebelum dipakai.
+- Font: pixel font berlisensi bebas (OFL/CC0), ukuran kelipatan 8. Kandidat: `Press Start 2P` (OFL) atau `m5x7` (CC0). Cek lisensi sebelum dipakai.
 - Kontras teks terhadap latar harus jelas.
 
 ## Cek kualitas (checklist tiap aset)

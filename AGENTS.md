@@ -20,7 +20,7 @@ Semua ukuran dan angka dasar ada di `src/config.js`.
 - Angka gameplay (speed, damage, harga, waktu tumbuh) taruh di `src/config.js` atau `src/data/`, jangan hardcode di scene.
 - Definisi item, tile, resep, tanaman, dan musuh = data di `src/data/` (bukan tersebar di kode).
 - Logika murni (inventory, crafting, harga pasar, damage, pertumbuhan tanaman) tulis TERPISAH dari Phaser di `src/logic/` supaya bisa dites tanpa browser.
-- Dunia adalah grid tile 256x128 dalam satu tilemap layer dinamis. Jangan membuat satu GameObject per tile (berat).
+- Dunia adalah grid tile 256x128 dalam tilemap dinamis (layer foreground + layer wall latar). Render hanya area kamera; data dunia tetap di memori. Jangan membuat satu GameObject per tile (berat).
 - Aset belum ada? Pakai placeholder (kotak warna), jangan membuat gambar sendiri.
 - Bug ditemukan tapi bukan bagian task: catat di `docs/BUGS.md`, jangan diperbaiki diam-diam.
 

@@ -9,7 +9,7 @@ Status: TODO / DOING / REVIEW / DONE
 | S0 | Kunci gaya & palet | lengkapi palette.hex (<=32 warna), 1 gambar acuan gaya | 1 | TODO |
 | S1 | tileset dunia | tiles/tileset.png, 32x32, 8 tile awal (urutan di ASSETS.md), seamless | 1 | TODO |
 | S2 | player | sprites/player.png, 32x64, 15 frame (idle 2, jalan 6, lompat, jatuh, serang 4, terluka) | 1 | TODO |
-| S3 | ikon item | ui/items.png, 32x32, 19 ikon (urutan di ASSETS.md) | 1 | TODO |
+| S3 | ikon item | ui/items.png, 32x32, 20 ikon (urutan di ASSETS.md) | 1 | TODO |
 | S4 | slime | sprites/slime.png, 32x32, 4 frame | 2 | TODO |
 | S5 | cave bat | sprites/cave_bat.png, 32x32, 4 frame | 2 | TODO |
 | S6 | tanaman | sprites/crops.png, 32x32, 8 frame (wortel 4 tahap, labu 4 tahap) | 2 | TODO |
