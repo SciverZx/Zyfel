@@ -11,7 +11,7 @@ Status: `belum ada` -> `placeholder` -> `final`
 | cave_bat | sprites/cave_bat.png | 32x32 | 4 | terbang | belum ada |
 | merchant | sprites/merchant.png | 32x64 | 2 | idle | belum ada |
 | crops | sprites/crops.png | 32x32 | 8 | wortel 0-3, labu 4-7 (tahap tumbuh) | belum ada |
-| items | ui/items.png | 32x32 | 20 | ikon item, indeks di bawah | belum ada |
+| items | ui/items.png | 32x32 | 20 | ikon item, indeks di bawah | final |
 | ui_panel | ui/panel.png | 48x48 (9-slice 12px) | 1 | panel menu | belum ada |
 | ui_slot | ui/slot.png | 40x40 | 2 | 0 normal, 1 aktif | belum ada |
 | hud_icons | ui/hud_icons.png | 16x16 | 2 | 0 hati, 1 koin | belum ada |
