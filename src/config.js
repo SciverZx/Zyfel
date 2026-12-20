@@ -55,3 +55,8 @@ export const TREE_DENSITY = 0.12;
 export const UNBREAKABLE_BOTTOM_ROWS = 2; // 2 baris paling bawah tidak bisa digali
 // Hanya untuk uji sementara; akan digantikan hotbar di task C2
 export const TEMP_EQUIPPED_TOOL = 'pickaxe_wood';
+
+// Memasang blok (B7)
+export const PLACE_COOLDOWN = 0.12; // detik jeda saat menahan klik kanan
+// Hanya untuk uji sementara; akan digantikan hotbar di task C2
+export const TEMP_PLACE_TILE = 4; // wood_block
