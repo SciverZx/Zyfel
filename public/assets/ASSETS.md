@@ -5,13 +5,13 @@ Status: `belum ada` -> `placeholder` -> `final`
 ## Daftar file
 | Key (Phaser) | File | Ukuran frame | Jumlah frame | Keterangan | Status |
 |---|---|---|---|---|---|
-| tileset | tiles/tileset.png | 32x32 | 8 (slot 16) | tile dunia, indeks di bawah | placeholder |
+| tileset | tiles/tileset.png | 32x32 | 8 (slot 16) | tile dunia, indeks di bawah | final |
 | player | sprites/player.png | 32x64 | 15 | indeks frame di bawah | placeholder |
 | slime | sprites/slime.png | 32x32 | 4 | idle + lompat | belum ada |
 | cave_bat | sprites/cave_bat.png | 32x32 | 4 | terbang | belum ada |
 | merchant | sprites/merchant.png | 32x64 | 2 | idle | belum ada |
 | crops | sprites/crops.png | 32x32 | 8 | wortel 0-3, labu 4-7 (tahap tumbuh) | belum ada |
-| items | ui/items.png | 32x32 | 19 | ikon item, indeks di bawah | belum ada |
+| items | ui/items.png | 32x32 | 20 | ikon item, indeks di bawah | belum ada |
 | ui_panel | ui/panel.png | 48x48 (9-slice 12px) | 1 | panel menu | belum ada |
 | ui_slot | ui/slot.png | 40x40 | 2 | 0 normal, 1 aktif | belum ada |
 | hud_icons | ui/hud_icons.png | 16x16 | 2 | 0 hati, 1 koin | belum ada |
@@ -48,11 +48,11 @@ Indeks "kosong/udara" = -1 di tilemap (tidak punya gambar).
 |---|---|---|---|
 | 0 | dirt | 10 | pumpkin_seed |
 | 1 | stone | 11 | pickaxe_wood |
-| 2 | wood | 12 | pickaxe_copper |
-| 3 | copper_ore | 13 | axe |
-| 4 | wood_block | 14 | hoe |
-| 5 | gel | 15 | sword_wood |
-| 6 | bat_wing | 16 | sword_copper |
-| 7 | carrot | 17 | zyfel_core |
-| 8 | pumpkin | 18 | coin |
-| 9 | carrot_seed | | |
+| 2 | wood | 12 | pickaxe_batu |
+| 3 | copper_ore | 13 | pickaxe_copper |
+| 4 | wood_block | 14 | axe |
+| 5 | gel | 15 | hoe |
+| 6 | bat_wing | 16 | sword_wood |
+| 7 | carrot | 17 | sword_copper |
+| 8 | pumpkin | 18 | zyfel_core |
+| 9 | carrot_seed | 19 | coin |

@@ -10,7 +10,7 @@ export default class BootScene extends Phaser.Scene {
   preload() {
     // contoh aset asli (aktifkan kalau file sudah ada):
     // this.load.spritesheet('player', 'assets/sprites/player.png', { frameWidth: 32, frameHeight: 64 });
-    // this.load.spritesheet('tileset', 'assets/tiles/tileset.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('tileset', 'assets/tiles/tileset.png', { frameWidth: 32, frameHeight: 32 });
   }
 
   create() {
