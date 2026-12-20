@@ -5,7 +5,7 @@ import {
   WORLD_SEED,
   PLAYER_SPEED, PLAYER_JUMP, PLAYER_W, PLAYER_H,
   PLAYER_BODY_W, PLAYER_BODY_OFFSET_X,
-  GRAVITY_Y, CAMERA_LERP,
+  GRAVITY_Y, SMOOTH_CAMERA_LERP,
   REACH_TILES,
   TEMP_EQUIPPED_TOOL,
   PLACE_COOLDOWN,
@@ -79,6 +79,7 @@ export default class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.player, this.groundLayer);
 
     // Grup drop item memakai collision dunia yang sama dengan player (B8)
+    // Body fisika dipisah dari visual agar animasi mengambang tidak menggetarkan body (B1d)
     this.dropsGroup = this.physics.add.group();
     this.physics.add.collider(this.dropsGroup, this.groundLayer);
     this.drops = [];
@@ -87,7 +88,8 @@ export default class GameScene extends Phaser.Scene {
     this.tempInventory = {};
 
     this.cameras.main.setBounds(0, 0, worldW, worldH);
-    this.cameras.main.startFollow(this.player, true, CAMERA_LERP, CAMERA_LERP);
+    this.cameras.main.setRoundPixels(true);
+    this.cameras.main.startFollow(this.player, true, SMOOTH_CAMERA_LERP, SMOOTH_CAMERA_LERP);
 
     this.createPlayerAnimations();
     this.player.play('player-idle');
@@ -135,34 +137,40 @@ export default class GameScene extends Phaser.Scene {
     // Jika melebihi MAX_DROPS, hapus yang paling tua
     while (this.drops.length >= MAX_DROPS) {
       const oldest = this.drops.shift();
-      oldest.sprite.destroy();
+      oldest.bodyObj.destroy();
+      oldest.visual.destroy();
     }
 
     const x = (col + 0.5) * TILE_SIZE;
     const y = (row + 0.5) * TILE_SIZE;
+    const size = Math.round(TILE_SIZE * DROP_ICON_SCALE);
 
-    let sprite;
-    if (this.textures.exists('items')) {
-      sprite = this.physics.add.sprite(x, y, 'items', itemDef.iconFrame);
-      sprite.setScale(DROP_ICON_SCALE);
-    } else {
-      sprite = this.physics.add.sprite(x, y, 'tile');
-      sprite.setScale(DROP_ICON_SCALE);
-    }
-
-    this.dropsGroup.add(sprite);
-    sprite.setDepth(5);
-    sprite.setCollideWorldBounds(true);
-    sprite.setBounce(0.25);
-    sprite.setDragX(120);
+    // Body fisika tak terlihat (tidak diberi animasi/tween supaya tidak jitter)
+    const bodyObj = this.add.zone(x, y, size, size);
+    this.physics.add.existing(bodyObj);
+    this.dropsGroup.add(bodyObj);
+    bodyObj.body.setCollideWorldBounds(true);
+    bodyObj.body.setBounce(0.25);
+    bodyObj.body.setDragX(120);
     // Lontaran kecil ke atas dan sedikit ke samping
-    sprite.setVelocity(
+    bodyObj.body.setVelocity(
       (Math.random() - 0.5) * 90,
       -160 - Math.random() * 60
     );
 
+    // Visual terpisah mengikuti body + offset sinus piksel bulat
+    let visual;
+    if (this.textures.exists('items')) {
+      visual = this.add.image(Math.round(x), Math.round(y), 'items', itemDef.iconFrame);
+    } else {
+      visual = this.add.image(Math.round(x), Math.round(y), 'tile');
+    }
+    visual.setScale(DROP_ICON_SCALE);
+    visual.setDepth(5);
+
     this.drops.push({
-      sprite,
+      bodyObj,
+      visual,
       itemId: dropInfo.itemId,
       count: dropInfo.count,
       age: 0,
@@ -178,11 +186,12 @@ export default class GameScene extends Phaser.Scene {
 
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const drop = this.drops[i];
-      const sprite = drop.sprite;
+      const { bodyObj, visual } = drop;
       drop.age += dt;
 
       if (shouldDespawn(drop.age, DROP_LIFETIME)) {
-        sprite.destroy();
+        bodyObj.destroy();
+        visual.destroy();
         this.drops.splice(i, 1);
         continue;
       }
@@ -190,37 +199,36 @@ export default class GameScene extends Phaser.Scene {
       const itemDef = ITEMS[drop.itemId];
       const currentCount = this.tempInventory[drop.itemId] ?? 0;
       const canPickUp = itemDef && currentCount + drop.count <= itemDef.maxStack;
-      const dropPos = { x: sprite.x, y: sprite.y };
+      const dropPos = { x: bodyObj.x, y: bodyObj.y };
 
+      let isMagnetized = false;
       if (drop.age >= DROP_PICKUP_DELAY && canPickUp) {
         if (isInRange(dropPos, playerPos, DROP_PICKUP_RADIUS)) {
           this.tempInventory[drop.itemId] = currentCount + drop.count;
           this.updateDropHud();
-          sprite.destroy();
+          bodyObj.destroy();
+          visual.destroy();
           this.drops.splice(i, 1);
           continue;
         }
         if (isInRange(dropPos, playerPos, DROP_MAGNET_RADIUS)) {
           const { vx, vy } = getMagnetVelocity(dropPos, playerPos, DROP_MAGNET_SPEED);
-          sprite.body.setAllowGravity(false);
-          sprite.body.setVelocity(vx, vy);
-          sprite.setOrigin(0.5, 0.5);
-          continue;
+          bodyObj.body.setAllowGravity(false);
+          bodyObj.body.setVelocity(vx, vy);
+          isMagnetized = true;
         }
       }
 
-      // Pastikan gravitasi aktif saat tidak ditarik magnet
-      if (!sprite.body.allowGravity) {
-        sprite.body.setAllowGravity(true);
+      if (!isMagnetized && !bodyObj.body.allowGravity) {
+        bodyObj.body.setAllowGravity(true);
       }
 
-      // Efek mengambang halus saat diam di tanah (pakai origin agar body tidak bergetar)
-      if (sprite.body.blocked.down && Math.abs(sprite.body.velocity.x) < 10) {
-        const bobOffset = Math.sin(time * 0.005 + drop.bobPhase) * 0.14;
-        sprite.setOrigin(0.5, 0.62 + bobOffset);
-      } else {
-        sprite.setOrigin(0.5, 0.5);
+      // Sinkronkan visual terpisah dengan koordinat piksel bulat
+      let bobPx = 0;
+      if (!isMagnetized && bodyObj.body.blocked.down && Math.abs(bodyObj.body.velocity.x) < 10) {
+        bobPx = Math.round(Math.sin(time * 0.005 + drop.bobPhase) * 2) - 2;
       }
+      visual.setPosition(Math.round(bodyObj.x), Math.round(bodyObj.y) + bobPx);
     }
   }
 

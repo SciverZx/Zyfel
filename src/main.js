@@ -11,8 +11,15 @@ const game = new Phaser.Game({
   width: GAME_WIDTH,
   height: GAME_HEIGHT,
   pixelArt: true,
+  render: { roundPixels: true },
   backgroundColor: '#1a1c2c',
-  physics: { default: 'arcade', arcade: { debug: DEBUG_PHYSICS } },
+  physics: {
+    default: 'arcade',
+    arcade: {
+      debug: DEBUG_PHYSICS,
+      fixedStep: false,
+    },
+  },
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   scene: [BootScene, TitleScene, GameScene, GameOverScene],
 });

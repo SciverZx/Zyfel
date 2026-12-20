@@ -19,6 +19,7 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [TODO] B1. Gerak player halus (akselerasi, body 28x64, lompat, cegah nyangkut di sudut)
 - [DONE] B1b. Animasi player (idle 0-1, jalan 2-7, lompat 8, jatuh 9, flipX)
 - [DONE] B1c. Perbaiki hitbox player (body 16x64, offset saat flipX, flag DEBUG_PHYSICS)
+- [DONE] B1d. Perbaiki ghosting/jitter gerakan (fixedStep: false, roundPixels, pisah visual drop dari body fisika)
 - [TODO] B2. Tilemap dinamis 256x128 (array data di memori, render hanya area kamera + margin) + collision + cek FPS
 - [DONE] B5. Kamera mengikuti player, dibatasi tepi dunia
 - [DONE] B3a. Generator dunia permukaan (src/logic/worldgen.js): heightmap bukit landai, rumput/tanah/batu, seed + test
