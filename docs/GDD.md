@@ -10,7 +10,7 @@
   - Terraria: dunia side-view, galian, combat, progresi alat
   - Growtopia / PixelWorld: farming berbasis blok, ekonomi barang dan harga
   - Minecraft: loop gameplay (kumpulkan -> craft -> bangun -> jelajah)
-- Platform: Web (desktop dulu), kontrol keyboard. Mouse sebagai opsi tambahan nanti.
+- Platform: Web (desktop dulu), kontrol keyboard (gerak) + mouse (aksi).
 
 ## 2. Core loop
 1. **Kumpulkan** bahan: gali tanah/batu/bijih, tebang pohon.
@@ -22,22 +22,21 @@
 Dua sumber uang yang saling melengkapi: **farming** (stabil, lambat) dan **menambang/berburu** (cepat, berisiko).
 
 ## 3. Kontrol
-Keyboard dulu, dirancang supaya tidak butuh mouse.
+Keyboard untuk gerak dan mouse untuk membidik serta aksi.
 
-| Aksi | Tombol |
+| Aksi | Input |
 |---|---|
 | Gerak kiri/kanan | A / D atau panah kiri/kanan |
-| Lompat | Spasi / panah atas |
-| Aksi utama (gali, tebang, pukul, tanam, pakai item) | J (tahan untuk terus) |
-| Arah aksi | menghadap kiri/kanan; tahan W = atas, tahan S = bawah |
-| Pasang blok / pakai item sekunder | K |
-| Ganti item hotbar | 1-9 atau Q / E |
+| Lompat | W / Spasi / panah atas |
+| Bidik target | Kursor mouse |
+| Aksi utama (gali, tebang, serang, tanam, pakai item) | Klik kiri (tahan untuk terus) |
+| Pasang blok / pakai item sekunder | Klik kanan |
+| Ganti item hotbar | 1-9 atau scroll mouse |
 | Interaksi (bicara NPC, buka peti) | F |
-| Inventory & crafting | I atau Tab |
+| Inventory & crafting | Tab atau I |
 | Menu pause | Esc |
 
-W dan S hanya untuk arah aksi (atas/bawah), bukan lompat, supaya tidak bentrok.
-Prioritas tombol J saat ditekan: (1) musuh hidup dalam jangkauan -> serang; (2) tanaman matang -> panen, lahan kosong + bibit terpilih -> tanam; (3) tile dalam jangkauan -> gali/tebang; (4) selain itu -> ayun/pakai item.
+Prioritas klik kiri saat ditekan: (1) musuh hidup dalam jangkauan -> serang; (2) tanaman matang -> panen, lahan kosong + bibit terpilih -> tanam; (3) tile dalam jangkauan -> gali/tebang; (4) selain itu -> ayun/pakai item.
 
 ## 4. Fitur
 **Wajib (vertical slice):**
@@ -58,7 +57,7 @@ Prioritas tombol J saat ditekan: (1) musuh hidup dalam jangkauan -> serang; (2) 
 3. Zona kedalaman kedua + bijih baru + musuh baru
 4. Boss pertama
 5. Lebih banyak tanaman, ternak, dan bangunan (rumah, peti)
-6. Dukungan mouse, gamepad
+6. Dukungan gamepad
 7. Audio musik
 
 **TIDAK dibuat (penting untuk menjaga scope):**

@@ -1,11 +1,12 @@
 import { test, expect } from '@playwright/test';
 import {
+  getTileAtPoint,
+  isInReach,
   canMine,
   getMineTime,
   createMiningState,
   resetMiningState,
   advanceMining,
-  findMineTarget,
   isUnbreakableRow,
 } from '../src/logic/mining.js';
 import { TILES } from '../src/data/tiles.js';
@@ -82,28 +83,26 @@ test('mining: 2 baris paling bawah dunia tidak minable', () => {
   expect(res.mineable).toBe(false);
 });
 
-test('mining: findMineTarget memilih terdekat, prioritas kaki jika seri, dan mendeteksi halangan non-minable', () => {
-  const grid = Array.from({ length: 6 }, () => new Array(10).fill(-1));
-  // Player di x=2, headY=2, footY=3
-  // Udara di x=3, lalu batu di x=4 pada kedua baris (seri -> pilih baris kaki y=3)
-  grid[2][4] = TILES.stone.id;
-  grid[3][4] = TILES.dirt.id;
-  const hitTie = findMineTarget(grid, 2, 2, 3, 1, 0, 3);
-  expect(hitTie).toEqual({ x: 4, y: 3, tileId: TILES.dirt.id, dist: 2 });
+test('mining: getTileAtPoint akurat pada batas tile', () => {
+  expect(getTileAtPoint(0, 0, 32)).toEqual({ col: 0, row: 0 });
+  expect(getTileAtPoint(31.999, 31.999, 32)).toEqual({ col: 0, row: 0 });
+  expect(getTileAtPoint(32, 32, 32)).toEqual({ col: 1, row: 1 });
+  expect(getTileAtPoint(64, 95.5, 32)).toEqual({ col: 2, row: 2 });
+  expect(getTileAtPoint(-0.1, 0, 32)).toEqual({ col: -1, row: 0 });
+});
 
-  // Jika batang pohon menghalangi di x=3 baris kaki, tetap berhenti di x=3 (bukan menembus ke x=4)
-  grid[3][3] = TILES.trunk.id;
-  const hitBlocked = findMineTarget(grid, 2, 2, 3, 1, 0, 3);
-  expect(hitBlocked).toEqual({ x: 3, y: 3, tileId: TILES.trunk.id, dist: 1 });
-  expect(canMine(hitBlocked.tileId, TOOLS.pickaxe_copper)).toBe(false);
+test('mining: isInReach akurat di dalam, tepat di batas, dan di luar jangkauan', () => {
+  // Pusat player di pusat tile (5, 5) = (176, 176) dengan tileSize = 32
+  const px = 5.5 * 32;
+  const py = 5.5 * 32;
 
-  // Bidik atas/bawah
-  grid[1][2] = TILES.copper_ore.id;
-  grid[4][2] = TILES.grass.id;
-  expect(findMineTarget(grid, 2, 2, 3, 0, -1, 3)).toEqual({
-    x: 2, y: 1, tileId: TILES.copper_ore.id, dist: 1,
-  });
-  expect(findMineTarget(grid, 2, 2, 3, 0, 1, 3)).toEqual({
-    x: 2, y: 4, tileId: TILES.grass.id, dist: 1,
-  });
+  // Jarak 3 tile tepat (horizontal) -> masih dalam jangkauan
+  expect(isInReach(px, py, 8, 5, 3, 32)).toBe(true);
+  expect(isInReach(px, py, 2, 5, 3, 32)).toBe(true);
+  // Jarak 4 tile -> di luar jangkauan
+  expect(isInReach(px, py, 9, 5, 3, 32)).toBe(false);
+  // Diagonal (2, 2) = sqrt(8) ~= 2.83 tile -> di dalam
+  expect(isInReach(px, py, 7, 7, 3, 32)).toBe(true);
+  // Diagonal (3, 1) = sqrt(10) ~= 3.16 tile -> di luar
+  expect(isInReach(px, py, 8, 6, 3, 32)).toBe(false);
 });

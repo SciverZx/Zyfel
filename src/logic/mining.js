@@ -1,7 +1,33 @@
 import { TILE_BY_ID } from '../data/tiles.js';
-import { REACH_TILES, UNBREAKABLE_BOTTOM_ROWS } from '../config.js';
+import { REACH_TILES, TILE_SIZE, UNBREAKABLE_BOTTOM_ROWS } from '../config.js';
 
-const TILE_AIR = -1;
+/**
+ * Konversi koordinat dunia (piksel) ke koordinat grid tile { col, row }.
+ */
+export function getTileAtPoint(worldX, worldY, tileSize = TILE_SIZE) {
+  return {
+    col: Math.floor(worldX / tileSize),
+    row: Math.floor(worldY / tileSize),
+  };
+}
+
+/**
+ * Cek apakah pusat tile (tileCol, tileRow) berada dalam jangkauan REACH_TILES * tileSize
+ * dari pusat player (playerX, playerY).
+ */
+export function isInReach(
+  playerX,
+  playerY,
+  tileCol,
+  tileRow,
+  reachTiles = REACH_TILES,
+  tileSize = TILE_SIZE
+) {
+  const tileCenterX = (tileCol + 0.5) * tileSize;
+  const tileCenterY = (tileRow + 0.5) * tileSize;
+  const dist = Math.hypot(tileCenterX - playerX, tileCenterY - playerY);
+  return dist <= reachTiles * tileSize;
+}
 
 /**
  * Cek apakah baris tile termasuk baris dasar dunia yang tidak bisa dihancurkan.
@@ -86,52 +112,4 @@ export function advanceMining(state, targetX, targetY, tileId, tool, dt, worldHe
     ratio: duration > 0 ? Math.min(1, state.progress / duration) : 1,
     mineable: true,
   };
-}
-
-/**
- * Pindai satu garis dari (startX, startY) sepanjang arah (dx, dy) maksimal reachTiles.
- * Udara dilewati; tile non-udara pertama yang ditemui menjadi kandidat (meski tidak minable).
- */
-function scanDirection(worldData, startX, startY, dx, dy, reachTiles) {
-  const height = worldData.length;
-  const width = worldData[0].length;
-  for (let dist = 1; dist <= reachTiles; dist++) {
-    const tx = startX + dx * dist;
-    const ty = startY + dy * dist;
-    if (tx < 0 || tx >= width || ty < 0 || ty >= height) break;
-    const tileId = worldData[ty][tx];
-    if (tileId === TILE_AIR) continue;
-    return { x: tx, y: ty, tileId, dist };
-  }
-  return null;
-}
-
-/**
- * Cari target tile terdekat sepanjang arah bidikan dalam REACH_TILES dari player.
- * Untuk arah horizontal, periksa baris kepala dan kaki; jika jarak sama, pilih baris kaki.
- * Tile udara dilewati; jika tile pertama yang ditemui tidak minable, return tile tsb (untuk tanda merah).
- */
-export function findMineTarget(
-  worldData,
-  playerTileX,
-  headTileY,
-  footTileY,
-  aimX,
-  aimY,
-  reachTiles = REACH_TILES
-) {
-  if (aimY < 0) {
-    return scanDirection(worldData, playerTileX, headTileY, 0, -1, reachTiles);
-  }
-  if (aimY > 0) {
-    return scanDirection(worldData, playerTileX, footTileY, 0, 1, reachTiles);
-  }
-  if (aimX !== 0) {
-    const footHit = scanDirection(worldData, playerTileX, footTileY, aimX, 0, reachTiles);
-    const headHit = scanDirection(worldData, playerTileX, headTileY, aimX, 0, reachTiles);
-    if (!footHit) return headHit;
-    if (!headHit) return footHit;
-    return footHit.dist <= headHit.dist ? footHit : headHit;
-  }
-  return null;
 }

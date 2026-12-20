@@ -25,15 +25,15 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [DONE] B3b. Generator dunia gua
 - [DONE] B3c. Generator dunia bijih tembaga
 - [DONE] B4. Pohon di generator (batang + daun sebagai tile)
-- [DONE] B6. Gali tile: tahan J, progres kerusakan, tile hilang, tier alat membatasi (kayu < batu < tembaga)
-- [TODO] B7. Pasang blok (K): jangkauan 3 tile, sorotan tile target, tidak boleh menimpa player
+- [DONE] B6. Gali tile (mouse): bidik kursor, tahan klik kiri, progres kerusakan, tile hilang, tier alat membatasi (kayu < batu < tembaga)
+- [TODO] B7. Pasang blok (klik kanan pada tile di bawah kursor): jangkauan 3 tile, sorotan tile target, tidak boleh menimpa player
 - [TODO] B8. Drop item dari tile (item jatuh, bisa diambil dengan mendekat)
 - [TODO] B9. Layer wall latar ala Terraria (layer kedua, lebih gelap, tidak digali)
 - [TODO] B10. Drop bibit dari rumput liar (rarity per lokasi: wortel umum di permukaan, labu langka di area batu/gua)
 
 ## Fase C - Inventory & crafting
 - [TODO] C1. Model inventory (src/logic/inventory.js): stack, tambah/kurang, hotbar 9 + 27 slot + test
-- [TODO] C2. HUD hotbar (pilih 1-9 / Q / E, slot aktif disorot)
+- [TODO] C2. HUD hotbar (pilih 1-9 / scroll mouse, slot aktif disorot)
 - [TODO] C3. Panel inventory (Tab/I): lihat dan pindah item
 - [TODO] C4. Crafting (src/logic/crafting.js): resep dari data + test
 - [TODO] C5. Panel crafting: daftar resep, tombol buat, cek bahan
@@ -49,7 +49,7 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 
 ## Fase E - Combat
 - [TODO] E1. Logika HP & damage (src/logic/combat.js) + test
-- [TODO] E2. Serangan melee (J dengan pedang): hitbox di depan, cooldown, knockback
+- [TODO] E2. Serangan melee (klik kiri dengan pedang mengarah ke posisi kursor, player menghadap kursor): hitbox di depan, cooldown, knockback
 - [TODO] E3. Slime: lompat mendekati player, damage saat bersentuhan
 - [TODO] E4. Cave Bat: terbang mengejar jika dekat
 - [TODO] E5. Spawner musuh (batas jumlah, jauh dari player, sesuai zona) + drop loot

@@ -17,14 +17,15 @@ import {
 import { SOLID_TILE_IDS, TILE_BY_ID } from '../data/tiles.js';
 import { TOOLS } from '../data/tools.js';
 import {
+  getTileAtPoint,
+  isInReach,
   canMine,
   createMiningState,
   resetMiningState,
   advanceMining,
-  findMineTarget,
 } from '../logic/mining.js';
 
-// Scene utama gameplay: dunia dari worldgen.js + tilemap Phaser + animasi player + gali tile (B6).
+// Scene utama gameplay: dunia dari worldgen.js + tilemap Phaser + animasi player + gali tile mouse (B6).
 export default class GameScene extends Phaser.Scene {
   constructor() { super('Game'); }
 
@@ -33,6 +34,9 @@ export default class GameScene extends Phaser.Scene {
     const worldH = WORLD_TILES_H * TILE_SIZE;
     this.physics.world.gravity.y = GRAVITY_Y;
     this.physics.world.setBounds(0, 0, worldW, worldH);
+
+    // Nonaktifkan menu klik kanan browser agar klik kanan bebas dipakai game (B7)
+    this.input.mouse.disableContextMenu();
 
     // Buat data dunia deterministik (permukaan, gua, bijih, pohon)
     this.worldData = generateWorld(WORLD_SEED, WORLD_TILES_W, WORLD_TILES_H);
@@ -69,7 +73,7 @@ export default class GameScene extends Phaser.Scene {
     this.mineOverlay = this.add.graphics().setDepth(10);
 
     this.cursors = this.input.keyboard.createCursorKeys();
-    this.keys = this.input.keyboard.addKeys('W,A,S,D,J,SPACE,ONE,TWO');
+    this.keys = this.input.keyboard.addKeys('W,A,D,SPACE,ONE,TWO');
 
     this.hudText = this.add.text(6, 6, '', {
       fontSize: '12px', color: '#f4f0e0', stroke: '#1a1410', strokeThickness: 3,
@@ -79,7 +83,7 @@ export default class GameScene extends Phaser.Scene {
 
   updateHud() {
     this.hudText.setText(
-      `Zyfel - Alat: ${this.currentToolId} (1/2 sementara)\nA/D gerak, Spasi lompat, J gali, W/S arah`
+      `Zyfel - Alat: ${this.currentToolId} (1/2 sementara)\nA/D gerak, W/Spasi lompat, Klik kiri gali`
     );
   }
 
@@ -118,25 +122,35 @@ export default class GameScene extends Phaser.Scene {
     }
   }
 
-  drawMineOverlay(target, mineable, ratio) {
+  setPlayerFacing(faceLeft) {
+    if (faceLeft && !this.player.flipX) {
+      this.player.setFlipX(true);
+      this.player.body.setOffset(PLAYER_W - PLAYER_BODY_W - PLAYER_BODY_OFFSET_X, 0);
+    } else if (!faceLeft && this.player.flipX) {
+      this.player.setFlipX(false);
+      this.player.body.setOffset(PLAYER_BODY_OFFSET_X, 0);
+    }
+  }
+
+  drawMineOverlay(col, row, inBounds, canDigNow, ratio) {
     const g = this.mineOverlay;
     g.clear();
-    if (!target) return;
+    if (!inBounds) return;
 
-    const px = target.x * TILE_SIZE;
-    const py = target.y * TILE_SIZE;
+    const px = col * TILE_SIZE;
+    const py = row * TILE_SIZE;
 
-    if (!mineable) {
-      // Tanda merah jika tile tidak minable / tier alat kurang / baris dasar
+    if (!canDigNow) {
+      // Merah jika di luar jangkauan, tidak minable, atau tier alat kurang
       g.lineStyle(2, 0xe04848, 0.9);
       g.strokeRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
-      g.fillStyle(0xe04848, 0.2);
+      g.fillStyle(0xe04848, 0.16);
       g.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
       return;
     }
 
-    // Kotak outline tipis sorotan target
-    g.lineStyle(1, 0xf8f0d0, 0.95);
+    // Kotak outline tipis putih/kuning jika tile bisa digali
+    g.lineStyle(1, 0xf8f0a0, 0.95);
     g.strokeRect(px + 0.5, py + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
 
     // Overlay retakan sederhana seiring bertambahnya progres kerusakan
@@ -182,16 +196,20 @@ export default class GameScene extends Phaser.Scene {
     const dir = (c.right.isDown || k.D.isDown ? 1 : 0) - (c.left.isDown || k.A.isDown ? 1 : 0);
     player.setVelocityX(dir * PLAYER_SPEED);
 
-    if (dir < 0 && !player.flipX) {
-      player.setFlipX(true);
-      player.body.setOffset(PLAYER_W - PLAYER_BODY_W - PLAYER_BODY_OFFSET_X, 0);
-    } else if (dir > 0 && player.flipX) {
-      player.setFlipX(false);
-      player.body.setOffset(PLAYER_BODY_OFFSET_X, 0);
+    const pointer = this.input.activePointer;
+    const worldPoint = pointer.positionToCamera(this.cameras.main);
+    const leftDown = pointer.leftButtonDown();
+
+    if (leftDown) {
+      // Saat menahan klik kiri, player menghadap ke sisi kursor
+      this.setPlayerFacing(worldPoint.x < player.body.center.x);
+    } else if (dir !== 0) {
+      this.setPlayerFacing(dir < 0);
     }
 
     const wantJump =
       Phaser.Input.Keyboard.JustDown(c.up) ||
+      Phaser.Input.Keyboard.JustDown(k.W) ||
       Phaser.Input.Keyboard.JustDown(k.SPACE);
     if (wantJump && player.body.blocked.down) player.setVelocityY(-PLAYER_JUMP);
 
@@ -204,51 +222,38 @@ export default class GameScene extends Phaser.Scene {
       player.anims.play('player-idle', true);
     }
 
-    // Arah bidikan gali: W = atas, S = bawah, selain itu sesuai hadap player
-    let aimX = 0;
-    let aimY = 0;
-    if (k.W.isDown) aimY = -1;
-    else if (k.S.isDown) aimY = 1;
-    else aimX = player.flipX ? -1 : 1;
-
-    const playerTileX = Math.floor(player.body.center.x / TILE_SIZE);
-    const headTileY = Math.floor((player.body.top + 8) / TILE_SIZE);
-    const footTileY = Math.floor((player.body.bottom - 8) / TILE_SIZE);
-
-    const target = findMineTarget(
-      this.worldData,
-      playerTileX,
-      headTileY,
-      footTileY,
-      aimX,
-      aimY,
-      REACH_TILES
-    );
+    // Bidik dengan mouse: hitung tile di bawah kursor dari koordinat dunia kamera
+    const { col, row } = getTileAtPoint(worldPoint.x, worldPoint.y, TILE_SIZE);
+    const inBounds = col >= 0 && col < WORLD_TILES_W && row >= 0 && row < WORLD_TILES_H;
+    const tileId = inBounds ? this.worldData[row][col] : TILE_AIR;
     const tool = TOOLS[this.currentToolId];
-    const mineable = target ? canMine(target.tileId, tool, target.y, WORLD_TILES_H) : false;
+    const inReach =
+      inBounds && isInReach(player.body.center.x, player.body.center.y, col, row, REACH_TILES, TILE_SIZE);
+    const mineable = inBounds && tileId !== TILE_AIR && canMine(tileId, tool, row, WORLD_TILES_H);
+    const canDigNow = inBounds && inReach && mineable;
 
-    if (k.J.isDown && target) {
+    if (leftDown && canDigNow) {
       const result = advanceMining(
         this.miningState,
-        target.x,
-        target.y,
-        target.tileId,
+        col,
+        row,
+        tileId,
         tool,
         dt,
         WORLD_TILES_H
       );
       if (result.broken) {
-        const brokenKey = TILE_BY_ID[target.tileId]?.key ?? target.tileId;
-        this.worldData[target.y][target.x] = TILE_AIR;
-        this.groundLayer.removeTileAt(target.x, target.y);
-        console.log(`[B6] Tile hancur: ${brokenKey} (${target.x}, ${target.y})`);
-        this.drawMineOverlay(null, false, 0);
+        const brokenKey = TILE_BY_ID[tileId]?.key ?? tileId;
+        this.worldData[row][col] = TILE_AIR;
+        this.groundLayer.removeTileAt(col, row);
+        console.log(`[B6] Tile hancur: ${brokenKey} (${col}, ${row})`);
+        this.drawMineOverlay(col, row, true, false, 0);
       } else {
-        this.drawMineOverlay(target, mineable, result.ratio);
+        this.drawMineOverlay(col, row, true, true, result.ratio);
       }
     } else {
       resetMiningState(this.miningState);
-      this.drawMineOverlay(target, mineable, 0);
+      this.drawMineOverlay(col, row, inBounds, canDigNow, 0);
     }
   }
 }
