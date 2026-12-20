@@ -23,17 +23,12 @@ import {
   INVENTORY_SIZE,
   HOTBAR_SIZE,
   STARTING_ITEMS,
+  HAND_FALLBACK_ANCHOR,
+  SWING_IMPACT_FRAME,
+  HELD_BLOCK_SCALE,
   HELD_TOOL_SCALE,
-  HELD_ITEM_SCALE,
-  HELD_REST_ANGLE_DEG,
-  SWING_START_DEG,
-  SWING_END_DEG,
   PLACE_POKE_TIME,
-  PLACE_POKE_DEG,
-  HAND_OFFSET_X_STAND,
-  HAND_OFFSET_Y_STAND,
-  HAND_OFFSET_X_CROUCH,
-  HAND_OFFSET_Y_CROUCH,
+  DEBUG_USE_ANCHOR_DRAFT,
 } from '../config.js';
 import {
   generateWorld,
@@ -43,6 +38,7 @@ import {
 import { TILES, SOLID_TILE_IDS, TILE_BY_ID } from '../data/tiles.js';
 import { TOOLS, getToolByItemId } from '../data/tools.js';
 import { ITEMS } from '../data/items.js';
+import handAnchorsDefault from '../data/handAnchors.json';
 import { RECIPES } from '../data/recipes.js';
 import { validateRecipes } from '../logic/crafting.js';
 import {
@@ -58,8 +54,10 @@ import { canStand, nextStance, getMoveSpeed, canJump } from '../logic/crouch.js'
 import { getFellResult } from '../logic/trees.js';
 import {
   getSwingProgress,
-  getHeldPose,
   shouldSwing,
+  getAnchor,
+  getHeldTransform,
+  validateAnchors,
 } from '../logic/heldItem.js';
 import {
   getDropForTile,
@@ -148,10 +146,6 @@ export default class GameScene extends Phaser.Scene {
         this.heldItemImage.destroy();
         this.heldItemImage = null;
       }
-      if (this.handDebugDot) {
-        this.handDebugDot.destroy();
-        this.handDebugDot = null;
-      }
     });
 
     this.cameras.main.setBounds(0, 0, worldW, worldH);
@@ -161,15 +155,18 @@ export default class GameScene extends Phaser.Scene {
     this.createPlayerAnimations();
     this.player.play('player-idle');
 
-    // Item di tangan (C6): buat satu kali di create() jika texture 'items' tersedia
+    // Muat data anchor tangan (opsi draft localStorage saat DEBUG_USE_ANCHOR_DRAFT true)
+    this.handAnchors = this.loadHandAnchors();
+
+    // Item di tangan (C6b): buat satu kali di create() jika texture 'items' tersedia
     this.swingElapsed = 0;
+    this.swingItemId = null;
+    this.swingPrevFrame = -1;
+    this.swingImpactEmitted = false;
     this.pokeTimer = 0;
     this.heldItemFrame = -1;
     this.heldItemImage = this.textures.exists('items')
       ? this.add.image(0, 0, 'items', 0).setDepth(this.player.depth + 1).setVisible(false)
-      : null;
-    this.handDebugDot = DEBUG_PHYSICS
-      ? this.add.graphics().setDepth(this.player.depth + 2)
       : null;
 
     this.stance = 'stand';
@@ -404,6 +401,30 @@ export default class GameScene extends Phaser.Scene {
         repeat: -1,
       });
     }
+    if (!this.anims.exists('attack')) {
+      this.anims.create({
+        key: 'attack',
+        frames: this.anims.generateFrameNumbers('player', { start: 10, end: 13 }),
+        frameRate: 10,
+        repeat: -1,
+      });
+    }
+  }
+
+  loadHandAnchors() {
+    if (DEBUG_USE_ANCHOR_DRAFT) {
+      try {
+        const raw = window.localStorage.getItem('zyfel_anchor_draft');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const errs = validateAnchors(parsed, { player: 15, player_crouch: 8 });
+          if (errs.length === 0) return parsed;
+        }
+      } catch {
+        // Fallback ke handAnchors.json bawaan
+      }
+    }
+    return handAnchorsDefault;
   }
 
   getHitboxMetrics(stance = this.stance) {
@@ -576,7 +597,50 @@ export default class GameScene extends Phaser.Scene {
       this.jumpAnimTimer = JUMP_ANIM_MIN_TIME;
     }
 
-    if (this.stance === 'crouch') {
+    const uiScene = this.scene.get('UI');
+    const panelOpen = Boolean(uiScene && uiScene.panelOpen);
+    const equippedSlot = this.inventory.slots[this.selectedSlot];
+    const equippedItemId = equippedSlot?.itemId ?? null;
+    const equippedItemDef = equippedItemId ? ITEMS[equippedItemId] : null;
+    const isCrouch = this.stance === 'crouch';
+
+    const swinging = shouldSwing({
+      style: equippedItemDef?.heldStyle ?? null,
+      leftDown,
+      overUI,
+      panelOpen,
+      holdingItem,
+    });
+    if (swinging) {
+      this.swingElapsed += dt;
+    } else {
+      this.swingElapsed = 0;
+      this.swingItemId = null;
+      this.swingPrevFrame = -1;
+      this.swingImpactEmitted = false;
+    }
+    this.pokeTimer = Math.max(0, this.pokeTimer - dt);
+
+    // Pilih animasi player (animasi 'attack' menimpa idle/jalan/lompat/jatuh selama mengayun berdiri)
+    if (swinging && !isCrouch) {
+      const swingTime = equippedItemDef?.swingTime ?? 0.35;
+      const attackAnim = this.anims.get('attack');
+      const targetFrameRate = 4 / swingTime;
+      if (attackAnim) {
+        attackAnim.frameRate = targetFrameRate;
+      }
+      if (this.swingItemId !== equippedItemId || player.anims.currentAnim?.key !== 'attack') {
+        player.anims.play('attack', false);
+        this.swingItemId = equippedItemId;
+        this.swingPrevFrame = -1;
+        this.swingImpactEmitted = false;
+      }
+    } else if (!isCrouch && this.pokeTimer > 0) {
+      const pokeProgress = Math.max(0, Math.min(1, 1 - this.pokeTimer / PLACE_POKE_TIME));
+      const pokeFrame = 10 + Math.min(2, Math.floor(pokeProgress * 3));
+      player.anims.stop();
+      player.setTexture('player', pokeFrame);
+    } else if (isCrouch) {
       this.jumpAnimTimer = 0;
       if (onGround && dir !== 0) {
         player.anims.play('crawl', true);
@@ -607,33 +671,15 @@ export default class GameScene extends Phaser.Scene {
 
     this.updateDrops(time, dt);
 
-    const uiScene = this.scene.get('UI');
-    const panelOpen = Boolean(uiScene && uiScene.panelOpen);
-    const equippedSlot = this.inventory.slots[this.selectedSlot];
-    const equippedItemId = equippedSlot?.itemId ?? null;
-    const equippedItemDef = equippedItemId ? ITEMS[equippedItemId] : null;
-    const isCrawling = this.stance === 'crouch' && onGround && dir !== 0;
-
-    // Timer ayunan & poke (C6): berjalan terlepas dari ada tidaknya target gali valid
-    const swinging = shouldSwing({
-      style: equippedItemDef?.heldStyle ?? null,
-      leftDown,
-      overUI,
-      panelOpen,
-      holdingItem,
-    });
-    if (swinging) {
-      this.swingElapsed += dt;
-    } else {
-      this.swingElapsed = 0;
-    }
-    this.pokeTimer = Math.max(0, this.pokeTimer - dt);
+    // Tentukan apakah ada target gali valid saat ini (dipakai juga oleh event swing-impact)
+    let hasValidDigTarget = false;
 
     // Jangan menggali, memasang blok, atau menggambar sorot bidik jika kursor di atas UI atau memegang item
     if (overUI || holdingItem) {
       resetMiningState(this.miningState);
       this.targetOverlay.clear();
-      this.updateHeldItem(equippedItemDef, isCrawling, swinging);
+      this.emitSwingEvents(equippedItemDef, swinging, hasValidDigTarget, isCrouch);
+      this.updateHeldItem(equippedItemDef, swinging, isCrouch);
       return;
     }
 
@@ -673,17 +719,20 @@ export default class GameScene extends Phaser.Scene {
         removeFromSlot(this.inventory, this.selectedSlot, 1);
         this.placeCooldown = PLACE_COOLDOWN;
         this.pokeTimer = PLACE_POKE_TIME;
+        this.events.emit('place-poke');
         this.drawTargetOverlay(col, row, true, false, false, 0);
       } else {
         this.drawTargetOverlay(col, row, inBounds, true, canPlaceNow, 0);
       }
-      this.updateHeldItem(equippedItemDef, isCrawling, swinging);
+      this.emitSwingEvents(equippedItemDef, swinging, hasValidDigTarget, isCrouch);
+      this.updateHeldItem(equippedItemDef, swinging, isCrouch);
       return;
     }
 
     const tool = getToolByItemId(equippedItemId) ?? TOOLS.hand;
     const mineable = inBounds && canMine(tileId, tool, row, WORLD_TILES_H);
     const canDigNow = inBounds && inReach && mineable;
+    hasValidDigTarget = canDigNow;
 
     if (leftDown && canDigNow) {
       const result = advanceMining(
@@ -728,27 +777,62 @@ export default class GameScene extends Phaser.Scene {
       this.drawTargetOverlay(col, row, inBounds, false, canDigNow, 0);
     }
 
-    this.updateHeldItem(equippedItemDef, isCrawling, swinging);
+    this.emitSwingEvents(equippedItemDef, swinging, hasValidDigTarget, isCrouch);
+    this.updateHeldItem(equippedItemDef, swinging, isCrouch);
   }
 
-  updateHeldItem(itemDef, isCrawling, swinging) {
-    const facing = this.player.flipX ? -1 : 1;
-    const isCrouch = this.stance === 'crouch';
-    const offsetX = isCrouch ? HAND_OFFSET_X_CROUCH : HAND_OFFSET_X_STAND;
-    const offsetY = isCrouch ? HAND_OFFSET_Y_CROUCH : HAND_OFFSET_Y_STAND;
-    const handX = Math.round(this.player.body.center.x + facing * offsetX);
-    const handY = Math.round(this.player.body.bottom + offsetY);
+  emitSwingEvents(itemDef, swinging, hasTarget, isCrouch) {
+    if (!swinging || !itemDef) return;
+    const payload = { itemId: itemDef.id, style: itemDef.heldStyle };
 
-    if (this.handDebugDot) {
-      this.handDebugDot.clear();
-      this.handDebugDot.fillStyle(0xff40ff, 1);
-      this.handDebugDot.fillRect(handX - 2, handY - 2, 4, 4);
+    if (!isCrouch) {
+      const frameIdx = Number(this.player.frame?.name ?? -1);
+      if (frameIdx === 10 && this.swingPrevFrame !== 10) {
+        this.swingImpactEmitted = false;
+        this.events.emit('swing-start', payload);
+      }
+      if (frameIdx === SWING_IMPACT_FRAME && !this.swingImpactEmitted) {
+        this.swingImpactEmitted = true;
+        this.events.emit('swing-impact', { ...payload, hasTarget });
+      }
+      this.swingPrevFrame = frameIdx;
+      return;
     }
 
+    const progress = getSwingProgress(this.swingElapsed, itemDef.swingTime ?? 0.35);
+    const step = Math.floor(progress * 4);
+    if (step === 0 && this.swingPrevFrame !== 0) {
+      this.swingImpactEmitted = false;
+      this.events.emit('swing-start', payload);
+    }
+    if (step === 2 && !this.swingImpactEmitted) {
+      this.swingImpactEmitted = true;
+      this.events.emit('swing-impact', { ...payload, hasTarget });
+    }
+    this.swingPrevFrame = step;
+  }
+
+  updateHeldItem(itemDef, swinging, isCrouch) {
     if (!this.heldItemImage) return;
-    if (!itemDef || isCrawling) {
+    if (!itemDef) {
       this.heldItemImage.setVisible(false);
       return;
+    }
+
+    const sheetKey = this.player.texture?.key ?? 'player';
+    const rawFrame = this.player.frame?.name;
+    const frameIdx = Number.isNaN(Number(rawFrame)) ? 0 : Number(rawFrame);
+    const baseAnchor = getAnchor(this.handAnchors, sheetKey, frameIdx, HAND_FALLBACK_ANCHOR);
+
+    if (baseAnchor.hidden) {
+      this.heldItemImage.setVisible(false);
+      return;
+    }
+
+    const anchor = { ...baseAnchor };
+    if (isCrouch && swinging) {
+      const progress = getSwingProgress(this.swingElapsed, itemDef.swingTime ?? 0.35);
+      anchor.angle = -40 + progress * 80;
     }
 
     if (itemDef.iconFrame !== this.heldItemFrame) {
@@ -756,35 +840,25 @@ export default class GameScene extends Phaser.Scene {
       this.heldItemFrame = itemDef.iconFrame;
     }
 
-    const style = itemDef.heldStyle ?? 'item';
-    const poking = !swinging && (style === 'block' || style === 'item') && this.pokeTimer > 0;
-    let progress = 0;
-    if (swinging) {
-      progress = getSwingProgress(this.swingElapsed, itemDef.swingTime ?? 0.35);
-    } else if (poking) {
-      progress = Math.max(0, Math.min(1, 1 - this.pokeTimer / PLACE_POKE_TIME));
-    }
-
-    const pose = getHeldPose({
-      style,
+    const facing = this.player.flipX ? -1 : 1;
+    const topLeft = this.player.getTopLeft();
+    const isToolOrWeapon = itemDef.heldStyle === 'tool' || itemDef.heldStyle === 'weapon';
+    const scale = isToolOrWeapon ? HELD_TOOL_SCALE : HELD_BLOCK_SCALE;
+    const t = getHeldTransform({
+      frameLeft: topLeft.x,
+      frameTop: topLeft.y,
+      frameW: PLAYER_W,
+      anchor,
       facing,
-      swinging,
-      poking,
-      progress,
-      restDeg: HELD_REST_ANGLE_DEG,
-      startDeg: SWING_START_DEG,
-      endDeg: SWING_END_DEG,
-      pokeDeg: PLACE_POKE_DEG,
-      toolScale: HELD_TOOL_SCALE,
-      itemScale: HELD_ITEM_SCALE,
+      grip: itemDef.grip ?? { x: 0.5, y: 0.5 },
     });
 
     this.heldItemImage.setVisible(true);
-    this.heldItemImage.setOrigin(pose.flipX ? 1 : 0, 1);
-    this.heldItemImage.setFlipX(pose.flipX);
-    this.heldItemImage.setScale(pose.scale);
-    this.heldItemImage.setAngle(pose.angleDeg);
-    this.heldItemImage.setPosition(handX, handY);
+    this.heldItemImage.setOrigin(t.originX, t.originY);
+    this.heldItemImage.setFlipX(t.flipX);
+    this.heldItemImage.setScale(scale);
+    this.heldItemImage.setAngle(t.angleDeg);
+    this.heldItemImage.setPosition(Math.round(t.x), Math.round(t.y));
     this.heldItemImage.setDepth(this.player.depth + 1);
   }
 

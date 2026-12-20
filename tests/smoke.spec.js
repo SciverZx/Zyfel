@@ -34,3 +34,24 @@ test('game boots tanpa error', async ({ page }) => {
 
   expect(errors).toEqual([]);
 });
+
+test('editor anchor terbuka tanpa error', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+
+  await page.goto('/?anchors');
+  await page.waitForFunction(
+    () => window.__game && window.__game.scene.isActive('AnchorEditor'),
+    null,
+    { timeout: 10000 }
+  );
+  await page.waitForTimeout(1000);
+
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(200);
+
+  expect(errors).toEqual([]);
+});

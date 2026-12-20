@@ -1,12 +1,17 @@
 import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
 import {
   getSwingProgress,
-  getSwingAngleDeg,
-  getHeldPose,
   shouldSwing,
+  getAnchor,
+  getHeldTransform,
+  validateAnchors,
 } from '../src/logic/heldItem.js';
 import { ITEMS } from '../src/data/items.js';
-import { HELD_TOOL_SCALE, HELD_ITEM_SCALE } from '../src/config.js';
+
+const handAnchors = JSON.parse(
+  fs.readFileSync(new URL('../src/data/handAnchors.json', import.meta.url), 'utf8')
+);
 
 test('heldItem: getSwingProgress mulai dari 0, loop setelah 1 siklus, tidak negatif', () => {
   expect(getSwingProgress(0, 0.4)).toBe(0);
@@ -17,85 +22,64 @@ test('heldItem: getSwingProgress mulai dari 0, loop setelah 1 siklus, tidak nega
   expect(getSwingProgress(0.1, 0)).toBe(0);
 });
 
-test('heldItem: getSwingAngleDeg mulai di start, mencapai end sekitar 0.7, kembali ke start di 1.0', () => {
-  const start = -80;
-  const end = 70;
-  expect(getSwingAngleDeg(0, start, end)).toBeCloseTo(start);
-  expect(getSwingAngleDeg(0.7, start, end)).toBeCloseTo(end);
-  expect(getSwingAngleDeg(1.0, start, end)).toBeCloseTo(start);
-
-  for (let i = 0; i <= 20; i += 1) {
-    const p = i / 20;
-    const angle = getSwingAngleDeg(p, start, end);
-    expect(angle).toBeGreaterThanOrEqual(start);
-    expect(angle).toBeLessThanOrEqual(end);
-  }
+test('heldItem: getAnchor membaca data, fallback saat tidak ada, dan hidden terbaca', () => {
+  const fb = { x: 10, y: 20, angle: -5 };
+  expect(getAnchor(handAnchors, 'player', 10, fb)).toEqual({
+    x: 20,
+    y: 30,
+    angle: -40,
+    hidden: false,
+  });
+  expect(getAnchor(handAnchors, 'player', 14, fb).hidden).toBe(true);
+  expect(getAnchor(handAnchors, 'player_crouch', 2, fb).hidden).toBe(true);
+  expect(getAnchor(handAnchors, 'unknown_sheet', 0, fb)).toEqual({
+    x: 10,
+    y: 20,
+    angle: -5,
+    hidden: false,
+  });
 });
 
-test('heldItem: getHeldPose simetris kiri/kanan, skala sesuai style, block/item tidak berayun, poke benar', () => {
-  const rightRest = getHeldPose({
-    style: 'tool',
-    facing: 1,
-    swinging: false,
-    restDeg: -10,
-  });
-  const leftRest = getHeldPose({
-    style: 'tool',
-    facing: -1,
-    swinging: false,
-    restDeg: -10,
-  });
-  expect(rightRest.flipX).toBe(false);
-  expect(leftRest.flipX).toBe(true);
-  expect(rightRest.angleDeg).toBe(-10);
-  expect(leftRest.angleDeg).toBe(10);
-  expect(rightRest.scale).toBe(HELD_TOOL_SCALE);
-  expect(leftRest.scale).toBe(HELD_TOOL_SCALE);
+test('heldItem: getHeldTransform akurat dan simetris kiri/kanan', () => {
+  const anchor = { x: 24, y: 32, angle: -20 };
+  const grip = { x: 0.12, y: 0.88 };
+  const frameLeft = 100;
+  const frameTop = 200;
+  const frameW = 32;
 
-  const rightSwing = getHeldPose({
-    style: 'weapon',
-    facing: 1,
-    swinging: true,
-    progress: 0.7,
-    startDeg: -80,
-    endDeg: 70,
-  });
-  const leftSwing = getHeldPose({
-    style: 'weapon',
-    facing: -1,
-    swinging: true,
-    progress: 0.7,
-    startDeg: -80,
-    endDeg: 70,
-  });
-  expect(rightSwing.angleDeg).toBeCloseTo(-leftSwing.angleDeg);
-  expect(rightSwing.scale).toBe(HELD_TOOL_SCALE);
+  const right = getHeldTransform({ frameLeft, frameTop, frameW, anchor, facing: 1, grip });
+  const left = getHeldTransform({ frameLeft, frameTop, frameW, anchor, facing: -1, grip });
 
-  // block dan item tidak pernah berayun
-  const blockSwing = getHeldPose({
-    style: 'block',
-    facing: 1,
-    swinging: true,
-    progress: 0.5,
-  });
-  const itemSwing = getHeldPose({
-    style: 'item',
-    facing: 1,
-    swinging: true,
-    progress: 0.5,
-  });
-  expect(blockSwing.angleDeg).toBe(0);
-  expect(blockSwing.scale).toBe(HELD_ITEM_SCALE);
-  expect(itemSwing.angleDeg).toBe(0);
-  expect(itemSwing.scale).toBe(HELD_ITEM_SCALE);
+  expect(right.x).toBe(frameLeft + 24);
+  expect(right.y).toBe(frameTop + 32);
+  expect(right.angleDeg).toBe(-20);
+  expect(right.flipX).toBe(false);
+  expect(right.originX).toBeCloseTo(0.12);
+  expect(right.originY).toBeCloseTo(0.88);
 
-  // poke: 0 di awal/akhir, pokeDeg di tengah
-  const pokeStart = getHeldPose({ style: 'block', facing: 1, poking: true, progress: 0, pokeDeg: 25 });
-  const pokeMid = getHeldPose({ style: 'block', facing: 1, poking: true, progress: 0.5, pokeDeg: 25 });
-  const pokeEnd = getHeldPose({ style: 'block', facing: 1, poking: true, progress: 1, pokeDeg: 25 });
-  expect(pokeStart.angleDeg).toBeCloseTo(0);
-  expect(pokeMid.angleDeg).toBeCloseTo(25);
-  expect(pokeEnd.angleDeg).toBeCloseTo(0);
+  expect(left.x).toBe(frameLeft + (frameW - 24));
+  expect(left.y).toBe(right.y);
+  expect(left.angleDeg).toBe(20);
+  expect(left.flipX).toBe(true);
+  expect(left.originX).toBeCloseTo(1 - 0.12);
+  expect(left.originY).toBeCloseTo(0.88);
+
+  // Simetri terhadap garis tengah frame
+  const midX = frameLeft + frameW / 2;
+  expect((right.x + left.x) / 2).toBeCloseTo(midX);
+});
+
+test('heldItem: validateAnchors lolos untuk handAnchors.json asli dan menangkap error', () => {
+  const counts = { player: 15, player_crouch: 8 };
+  expect(validateAnchors(handAnchors, counts)).toEqual([]);
+
+  const bad = {
+    player: {
+      99: { x: 40, y: -2, angle: 'bukan_angka' },
+    },
+  };
+  const errs = validateAnchors(bad, counts);
+  expect(errs.length).toBeGreaterThanOrEqual(4);
 });
 
 test('heldItem: shouldSwing hanya true untuk tool/weapon saat aksi dunia valid', () => {
@@ -110,10 +94,11 @@ test('heldItem: shouldSwing hanya true untuk tool/weapon saat aksi dunia valid',
   expect(shouldSwing({ style: 'tool', leftDown: true, overUI: false, panelOpen: false, holdingItem: true })).toBe(false);
 });
 
-test('items: setiap item punya heldStyle valid dan tool/weapon punya swingTime > 0', () => {
-  const validStyles = new Set(['tool', 'weapon', 'block', 'item']);
+test('items: setiap item tool/weapon punya grip dan swingTime valid', () => {
   for (const item of Object.values(ITEMS)) {
-    expect(validStyles.has(item.heldStyle)).toBe(true);
+    expect(item.grip).toBeTruthy();
+    expect(typeof item.grip.x).toBe('number');
+    expect(typeof item.grip.y).toBe('number');
     if (item.heldStyle === 'tool' || item.heldStyle === 'weapon') {
       expect(typeof item.swingTime).toBe('number');
       expect(item.swingTime).toBeGreaterThan(0);

@@ -43,6 +43,7 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [DONE] C5. Panel crafting: daftar resep, tombol buat, cek bahan
 - [DONE] D5. Tebang pohon dengan kapak (lebih cepat) -> kayu
 - [DONE] C6. Item di tangan: ikon alat diputar saat J (animasi ayun lewat kode)
+- [DONE] C6b. Item menempel di tangan + ayunan lewat animasi lengan
 - [TODO] C7. Animasi player (idle, jalan, lompat/jatuh, serang, terluka) dari frame spritesheet
 
 ## Fase D - Farming

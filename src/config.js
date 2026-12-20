@@ -103,16 +103,10 @@ export const CRAFT_PANEL_GAP = 8;
 export const CRAFT_FEEDBACK_TIME = 1.2;
 export const CRAFT_DIM_ALPHA = 0.35;
 
-// Item di tangan (C6)
-export const HELD_TOOL_SCALE = 0.8;
-export const HELD_ITEM_SCALE = 0.5;
-export const HELD_REST_ANGLE_DEG = -10;
-export const SWING_START_DEG = -80;
-export const SWING_END_DEG = 70;
+// Item di tangan (C6b)
+export const HAND_FALLBACK_ANCHOR = { x: 22, y: 38, angle: -10 };
+export const SWING_IMPACT_FRAME = 12;
+export const HELD_BLOCK_SCALE = 0.5;
+export const HELD_TOOL_SCALE = 1.0;
 export const PLACE_POKE_TIME = 0.15;
-export const PLACE_POKE_DEG = 25;
-// Posisi tangan relatif terhadap titik tengah-bawah body fisika player (dasar kaki)
-export const HAND_OFFSET_X_STAND = 4;
-export const HAND_OFFSET_Y_STAND = -24;
-export const HAND_OFFSET_X_CROUCH = 6;
-export const HAND_OFFSET_Y_CROUCH = -12;
+export const DEBUG_USE_ANCHOR_DRAFT = false;
