@@ -1,10 +1,10 @@
 // Definisi item Zyfel. Indeks iconFrame sesuai tabel di public/assets/ASSETS.md (ui/items.png).
 export const ITEMS = {
-  dirt: { id: 'dirt', name: 'Tanah', iconFrame: 0, maxStack: 99 },
-  stone: { id: 'stone', name: 'Batu', iconFrame: 1, maxStack: 99 },
+  dirt: { id: 'dirt', name: 'Tanah', iconFrame: 0, maxStack: 99, placesTile: 0 },
+  stone: { id: 'stone', name: 'Batu', iconFrame: 1, maxStack: 99, placesTile: 2 },
   wood: { id: 'wood', name: 'Kayu', iconFrame: 2, maxStack: 99 },
   copper_ore: { id: 'copper_ore', name: 'Bijih Tembaga', iconFrame: 3, maxStack: 99 },
-  wood_block: { id: 'wood_block', name: 'Blok Kayu', iconFrame: 4, maxStack: 99 },
+  wood_block: { id: 'wood_block', name: 'Blok Kayu', iconFrame: 4, maxStack: 99, placesTile: 4 },
   gel: { id: 'gel', name: 'Gel Slime', iconFrame: 5, maxStack: 99 },
   bat_wing: { id: 'bat_wing', name: 'Sayap Kelelawar', iconFrame: 6, maxStack: 99 },
   carrot: { id: 'carrot', name: 'Wortel', iconFrame: 7, maxStack: 99 },

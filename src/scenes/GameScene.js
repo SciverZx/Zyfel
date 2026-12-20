@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import {
+  GAME_WIDTH, GAME_HEIGHT,
   TILE_SIZE,
   WORLD_TILES_W, WORLD_TILES_H,
   WORLD_SEED,
@@ -7,9 +8,7 @@ import {
   PLAYER_BODY_W, PLAYER_BODY_OFFSET_X,
   GRAVITY_Y, SMOOTH_CAMERA_LERP,
   REACH_TILES,
-  TEMP_EQUIPPED_TOOL,
   PLACE_COOLDOWN,
-  TEMP_PLACE_TILE,
   DROP_PICKUP_RADIUS,
   DROP_MAGNET_RADIUS,
   DROP_MAGNET_SPEED,
@@ -18,15 +17,17 @@ import {
   MAX_DROPS,
   DROP_ICON_SCALE,
   INVENTORY_SIZE,
+  HOTBAR_SIZE,
   STARTING_ITEMS,
+  SHOW_TEMP_INVENTORY_TEXT,
 } from '../config.js';
 import {
   generateWorld,
   findSurfaceRow,
   TILE_AIR,
 } from '../logic/worldgen.js';
-import { TILES, SOLID_TILE_IDS, TILE_BY_ID } from '../data/tiles.js';
-import { TOOLS } from '../data/tools.js';
+import { SOLID_TILE_IDS, TILE_BY_ID } from '../data/tiles.js';
+import { TOOLS, getToolByItemId } from '../data/tools.js';
 import { ITEMS } from '../data/items.js';
 import {
   getTileAtPoint,
@@ -47,11 +48,16 @@ import {
   createInventory,
   addItem,
   canAddItem,
-  removeItem,
-  countItem,
+  removeFromSlot,
 } from '../logic/inventory.js';
+import {
+  cycleSlot,
+  slotFromKeyNumber,
+  getHotbarLayout,
+  hitTestHotbar,
+} from '../logic/hotbar.js';
 
-// Scene utama gameplay: dunia, animasi player, gali (B6), pasang (B7), drop (B8), dan inventory (C1).
+// Scene utama gameplay: dunia, player, gali (B6), pasang (B7), drop (B8), inventory (C1), hotbar (C2).
 export default class GameScene extends Phaser.Scene {
   constructor() { super('Game'); }
 
@@ -93,13 +99,23 @@ export default class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.dropsGroup, this.groundLayer);
     this.drops = [];
 
-    // Inventory utama (C1), mudah diakses scene UI nanti lewat scene.inventory
+    // Inventory utama (C1) & slot hotbar terpilih (C2)
     this.inventory = createInventory(INVENTORY_SIZE);
     for (const entry of STARTING_ITEMS) {
       if (entry && entry.itemId && entry.count > 0) {
         addItem(this.inventory, entry.itemId, entry.count);
       }
     }
+    this.selectedSlot = 0;
+    this.hotbarLayout = getHotbarLayout(GAME_WIDTH, GAME_HEIGHT);
+
+    // Luncurkan scene UI hotbar terpisah dan hentikan saat GameScene berhenti
+    this.scene.launch('UI', { game: this });
+    this.events.once('shutdown', () => {
+      if (this.scene.isActive('UI')) {
+        this.scene.stop('UI');
+      }
+    });
 
     this.cameras.main.setBounds(0, 0, worldW, worldH);
     this.cameras.main.setRoundPixels(true);
@@ -108,38 +124,64 @@ export default class GameScene extends Phaser.Scene {
     this.createPlayerAnimations();
     this.player.play('player-idle');
 
-    // Alat & blok sementara untuk uji (akan digantikan hotbar di task C2)
-    this.currentToolId = TEMP_EQUIPPED_TOOL;
-    this.currentPlaceTileId = TEMP_PLACE_TILE;
     this.placeCooldown = 0;
     this.miningState = createMiningState();
     this.targetOverlay = this.add.graphics().setDepth(10);
+    this.prevLeftDown = false;
 
     this.cursors = this.input.keyboard.createCursorKeys();
-    this.keys = this.input.keyboard.addKeys('W,A,S,D,SPACE,ONE,TWO,THREE,FOUR');
+    this.keys = this.input.keyboard.addKeys('W,A,S,D,SPACE');
+    this.numKeys = [
+      this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ONE),
+      this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.TWO),
+      this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.THREE),
+      this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.FOUR),
+      this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.FIVE),
+      this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SIX),
+      this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SEVEN),
+      this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.EIGHT),
+      this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.NINE),
+    ];
 
-    this.hudText = this.add.text(6, 6, '', {
-      fontSize: '12px', color: '#f4f0e0', stroke: '#1a1410', strokeThickness: 3,
+    // Scroll mouse untuk mengganti slot hotbar (scroll turun = slot berikutnya)
+    this.input.on('wheel', (_pointer, _gameObjects, _dx, dy) => {
+      if (dy === 0) return;
+      const step = dy > 0 ? 1 : -1;
+      this.selectHotbarSlot(cycleSlot(this.selectedSlot, step, HOTBAR_SIZE));
+    });
+
+    this.hudText = this.add.text(6, 6, 'A/D gerak, W/Spasi lompat, 1-9/Scroll hotbar\nKlik kiri gali, Klik kanan pasang', {
+      fontSize: '11px', color: '#f4f0e0', stroke: '#1a1410', strokeThickness: 3,
     }).setScrollFactor(0).setDepth(20);
 
-    // Teks sementara; akan digantikan hotbar dan panel inventory di task C2 dan C3
+    // Teks inventory sementara dari C1; hapus di task C3
     this.dropHudText = this.add.text(6, 36, '', {
       fontSize: '11px', color: '#f8e090', stroke: '#1a1410', strokeThickness: 3,
-    }).setScrollFactor(0).setDepth(20);
+    }).setScrollFactor(0).setDepth(20).setVisible(SHOW_TEMP_INVENTORY_TEXT);
 
-    this.updateHud();
     this.updateDropHud();
   }
 
-  updateHud() {
-    const blockName = TILE_BY_ID[this.currentPlaceTileId]?.key ?? this.currentPlaceTileId;
-    this.hudText.setText(
-      `Zyfel - Alat: ${this.currentToolId} (1/2) | Blok: ${blockName} (3/4)\nA/D gerak, W/Spasi lompat, Klik kiri gali, Klik kanan pasang`
-    );
+  selectHotbarSlot(slotIndex) {
+    if (slotIndex === this.selectedSlot) return;
+    this.selectedSlot = slotIndex;
+    resetMiningState(this.miningState);
   }
 
-  // Teks sementara; akan digantikan hotbar dan panel inventory di task C2 dan C3
+  /**
+   * Cek apakah posisi kursor berada di atas area hotbar UI.
+   */
+  isPointerOverUI(pointer) {
+    const b = this.hotbarLayout.bounds;
+    if (pointer.x >= b.x && pointer.x < b.x + b.w && pointer.y >= b.y && pointer.y < b.y + b.h) {
+      return true;
+    }
+    return hitTestHotbar(this.hotbarLayout, pointer.x, pointer.y) !== -1;
+  }
+
+  // Teks inventory sementara dari C1; hapus di task C3
   updateDropHud() {
+    if (!SHOW_TEMP_INVENTORY_TEXT) return;
     const totals = {};
     let usedSlots = 0;
     for (const slot of this.inventory.slots) {
@@ -311,7 +353,7 @@ export default class GameScene extends Phaser.Scene {
 
   /**
    * Sistem sorot terpadu B6 (gali) + B7 (pasang):
-   * - Udara: hijau tipis jika bisa dipasang (termasuk stok >= 1), merah jika tidak.
+   * - Udara: hijau tipis jika bisa dipasang (termasuk item placesTile), merah jika tidak.
    * - Non-udara: kuning tipis jika bisa digali, merah jika tidak.
    */
   drawTargetOverlay(col, row, inBounds, isAir, canAct, ratio) {
@@ -373,21 +415,12 @@ export default class GameScene extends Phaser.Scene {
     const dt = Math.min(0.1, delta / 1000);
     this.placeCooldown = Math.max(0, this.placeCooldown - dt);
 
-    // Ganti alat & blok uji sementara (akan digantikan hotbar di task C2)
-    if (Phaser.Input.Keyboard.JustDown(k.ONE)) {
-      this.currentToolId = 'pickaxe_wood';
-      resetMiningState(this.miningState);
-      this.updateHud();
-    } else if (Phaser.Input.Keyboard.JustDown(k.TWO)) {
-      this.currentToolId = 'pickaxe_copper';
-      resetMiningState(this.miningState);
-      this.updateHud();
-    } else if (Phaser.Input.Keyboard.JustDown(k.THREE)) {
-      this.currentPlaceTileId = TILES.dirt.id;
-      this.updateHud();
-    } else if (Phaser.Input.Keyboard.JustDown(k.FOUR)) {
-      this.currentPlaceTileId = TILES.wood_block.id;
-      this.updateHud();
+    // Tombol angka 1-9 memilih slot hotbar
+    for (let i = 0; i < this.numKeys.length; i++) {
+      if (Phaser.Input.Keyboard.JustDown(this.numKeys[i])) {
+        const idx = slotFromKeyNumber(i + 1);
+        if (idx !== null) this.selectHotbarSlot(idx);
+      }
     }
 
     const dir = (c.right.isDown || k.D.isDown ? 1 : 0) - (c.left.isDown || k.A.isDown ? 1 : 0);
@@ -397,9 +430,21 @@ export default class GameScene extends Phaser.Scene {
     const worldPoint = pointer.positionToCamera(this.cameras.main);
     const leftDown = pointer.leftButtonDown();
     const rightDown = pointer.rightButtonDown();
+    const leftJustDown = leftDown && !this.prevLeftDown;
+    this.prevLeftDown = leftDown;
 
-    if (leftDown || rightDown) {
-      // Saat menahan klik kiri/kanan, player menghadap ke sisi kursor
+    const overUI = this.isPointerOverUI(pointer);
+
+    // Klik kiri pada slot hotbar memilih slot tersebut (tidak menggali dunia)
+    if (leftJustDown && overUI) {
+      const hitIdx = hitTestHotbar(this.hotbarLayout, pointer.x, pointer.y);
+      if (hitIdx !== -1) {
+        this.selectHotbarSlot(hitIdx);
+      }
+    }
+
+    if (!overUI && (leftDown || rightDown)) {
+      // Saat menahan klik kiri/kanan di dunia, player menghadap ke sisi kursor
       this.setPlayerFacing(worldPoint.x < player.body.center.x);
     } else if (dir !== 0) {
       this.setPlayerFacing(dir < 0);
@@ -422,6 +467,13 @@ export default class GameScene extends Phaser.Scene {
 
     this.updateDrops(time, dt);
 
+    // Jangan menggali, memasang blok, atau menggambar sorot bidik jika kursor di atas hotbar
+    if (overUI) {
+      resetMiningState(this.miningState);
+      this.targetOverlay.clear();
+      return;
+    }
+
     // Bidik dengan mouse (dipakai bersama oleh B6 gali & B7 pasang)
     const { col, row } = getTileAtPoint(worldPoint.x, worldPoint.y, TILE_SIZE);
     const inBounds = col >= 0 && col < WORLD_TILES_W && row >= 0 && row < WORLD_TILES_H;
@@ -429,6 +481,10 @@ export default class GameScene extends Phaser.Scene {
     const isAir = tileId === TILE_AIR;
     const inReach =
       inBounds && isInReach(player.body.center.x, player.body.center.y, col, row, REACH_TILES, TILE_SIZE);
+
+    const equippedSlot = this.inventory.slots[this.selectedSlot];
+    const equippedItemId = equippedSlot?.itemId ?? null;
+    const equippedItemDef = equippedItemId ? ITEMS[equippedItemId] : null;
 
     if (isAir) {
       resetMiningState(this.miningState);
@@ -438,18 +494,24 @@ export default class GameScene extends Phaser.Scene {
         w: player.body.width,
         h: player.body.height,
       };
-      const placeItemId = TILE_BY_ID[this.currentPlaceTileId]?.drop ?? TILE_BY_ID[this.currentPlaceTileId]?.key;
-      const hasStock = Boolean(placeItemId && countItem(this.inventory, placeItemId) >= 1);
+      const placeTileId =
+        equippedItemDef && equippedItemDef.placesTile !== undefined
+          ? equippedItemDef.placesTile
+          : null;
       const canPlaceNow =
-        inBounds && inReach && hasStock && canPlace(this.worldData, col, row, [playerRect], TILE_SIZE);
+        inBounds &&
+        inReach &&
+        placeTileId !== null &&
+        equippedSlot.count >= 1 &&
+        canPlace(this.worldData, col, row, [playerRect], TILE_SIZE);
 
       if (rightDown && canPlaceNow && this.placeCooldown <= 0) {
-        this.worldData[row][col] = this.currentPlaceTileId;
-        const placedTile = this.groundLayer.putTileAt(this.currentPlaceTileId, col, row);
-        if (placedTile && TILE_BY_ID[this.currentPlaceTileId]?.solid) {
+        this.worldData[row][col] = placeTileId;
+        const placedTile = this.groundLayer.putTileAt(placeTileId, col, row);
+        if (placedTile && TILE_BY_ID[placeTileId]?.solid) {
           placedTile.setCollision(true);
         }
-        removeItem(this.inventory, placeItemId, 1);
+        removeFromSlot(this.inventory, this.selectedSlot, 1);
         this.updateDropHud();
         this.placeCooldown = PLACE_COOLDOWN;
         this.drawTargetOverlay(col, row, true, false, false, 0);
@@ -459,7 +521,7 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
 
-    const tool = TOOLS[this.currentToolId];
+    const tool = getToolByItemId(equippedItemId) ?? TOOLS.hand;
     const mineable = inBounds && canMine(tileId, tool, row, WORLD_TILES_H);
     const canDigNow = inBounds && inReach && mineable;
 

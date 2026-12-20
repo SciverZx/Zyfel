@@ -54,13 +54,9 @@ export const TREE_DENSITY = 0.12;
 
 // Menggali (B6)
 export const UNBREAKABLE_BOTTOM_ROWS = 2; // 2 baris paling bawah tidak bisa digali
-// Hanya untuk uji sementara; akan digantikan hotbar di task C2
-export const TEMP_EQUIPPED_TOOL = 'pickaxe_wood';
 
 // Memasang blok (B7)
 export const PLACE_COOLDOWN = 0.12; // detik jeda saat menahan klik kanan
-// Hanya untuk uji sementara; akan digantikan hotbar di task C2
-export const TEMP_PLACE_TILE = 4; // wood_block
 
 // Drop item (B8)
 export const DROP_PICKUP_RADIUS = 32;  // ~1 tile
@@ -74,5 +70,15 @@ export const DROP_ICON_SCALE = 0.5;    // ikon 32px tampil 16px
 // Inventory (C1)
 export const INVENTORY_SIZE = 36; // slot 0-8 = hotbar, 9-35 = tas utama
 export const HOTBAR_SIZE = 9;
-// Item awal saat game mulai. Bisa diisi untuk uji, mis.: [{ itemId: 'wood', count: 20 }]
-export const STARTING_ITEMS = [];
+// SEMENTARA untuk uji, dirapikan di task I2 (balancing)
+export const STARTING_ITEMS = [
+  { itemId: 'pickaxe_wood', count: 1 },
+  { itemId: 'pickaxe_copper', count: 1 },
+];
+
+// Hotbar (C2)
+export const HOTBAR_SLOT_SIZE = 40;
+export const HOTBAR_SLOT_GAP = 2;
+export const HOTBAR_BOTTOM_MARGIN = 6;
+// Teks inventory sementara dari C1; hapus di task C3
+export const SHOW_TEMP_INVENTORY_TEXT = true;
