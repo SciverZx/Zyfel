@@ -6,14 +6,25 @@ import {
   PLAYER_SPEED, PLAYER_JUMP, PLAYER_W, PLAYER_H,
   PLAYER_BODY_W, PLAYER_BODY_OFFSET_X,
   GRAVITY_Y, CAMERA_LERP,
+  REACH_TILES,
+  TEMP_EQUIPPED_TOOL,
 } from '../config.js';
 import {
   generateWorld,
   findSurfaceRow,
+  TILE_AIR,
 } from '../logic/worldgen.js';
-import { SOLID_TILE_IDS } from '../data/tiles.js';
+import { SOLID_TILE_IDS, TILE_BY_ID } from '../data/tiles.js';
+import { TOOLS } from '../data/tools.js';
+import {
+  canMine,
+  createMiningState,
+  resetMiningState,
+  advanceMining,
+  findMineTarget,
+} from '../logic/mining.js';
 
-// Scene utama gameplay: dunia permukaan dari worldgen.js + tilemap Phaser + animasi player.
+// Scene utama gameplay: dunia dari worldgen.js + tilemap Phaser + animasi player + gali tile (B6).
 export default class GameScene extends Phaser.Scene {
   constructor() { super('Game'); }
 
@@ -52,12 +63,24 @@ export default class GameScene extends Phaser.Scene {
     this.createPlayerAnimations();
     this.player.play('player-idle');
 
-    this.cursors = this.input.keyboard.createCursorKeys();
-    this.keys = this.input.keyboard.addKeys('W,A,D,SPACE');
+    // Alat sementara untuk uji (akan digantikan hotbar di task C2)
+    this.currentToolId = TEMP_EQUIPPED_TOOL;
+    this.miningState = createMiningState();
+    this.mineOverlay = this.add.graphics().setDepth(10);
 
-    this.add.text(6, 6, 'Zyfel - Dunia Permukaan (B3a)\nA/D gerak, W/Spasi lompat', {
+    this.cursors = this.input.keyboard.createCursorKeys();
+    this.keys = this.input.keyboard.addKeys('W,A,S,D,J,SPACE,ONE,TWO');
+
+    this.hudText = this.add.text(6, 6, '', {
       fontSize: '12px', color: '#f4f0e0', stroke: '#1a1410', strokeThickness: 3,
-    }).setScrollFactor(0);
+    }).setScrollFactor(0).setDepth(20);
+    this.updateHud();
+  }
+
+  updateHud() {
+    this.hudText.setText(
+      `Zyfel - Alat: ${this.currentToolId} (1/2 sementara)\nA/D gerak, Spasi lompat, J gali, W/S arah`
+    );
   }
 
   createPlayerAnimations() {
@@ -95,8 +118,67 @@ export default class GameScene extends Phaser.Scene {
     }
   }
 
-  update() {
+  drawMineOverlay(target, mineable, ratio) {
+    const g = this.mineOverlay;
+    g.clear();
+    if (!target) return;
+
+    const px = target.x * TILE_SIZE;
+    const py = target.y * TILE_SIZE;
+
+    if (!mineable) {
+      // Tanda merah jika tile tidak minable / tier alat kurang / baris dasar
+      g.lineStyle(2, 0xe04848, 0.9);
+      g.strokeRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+      g.fillStyle(0xe04848, 0.2);
+      g.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+      return;
+    }
+
+    // Kotak outline tipis sorotan target
+    g.lineStyle(1, 0xf8f0d0, 0.95);
+    g.strokeRect(px + 0.5, py + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
+
+    // Overlay retakan sederhana seiring bertambahnya progres kerusakan
+    if (ratio > 0) {
+      g.fillStyle(0x1a1410, 0.15 + ratio * 0.45);
+      g.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+
+      g.lineStyle(2, 0x1a1410, 0.4 + ratio * 0.55);
+      g.beginPath();
+      g.moveTo(px + 16, py + 16);
+      g.lineTo(px + 16 - 10 * ratio, py + 16 - 8 * ratio);
+      if (ratio > 0.25) {
+        g.moveTo(px + 16, py + 16);
+        g.lineTo(px + 16 + 11 * ratio, py + 16 - 10 * ratio);
+      }
+      if (ratio > 0.5) {
+        g.moveTo(px + 16, py + 16);
+        g.lineTo(px + 16 + 9 * ratio, py + 16 + 12 * ratio);
+      }
+      if (ratio > 0.75) {
+        g.moveTo(px + 16, py + 16);
+        g.lineTo(px + 16 - 12 * ratio, py + 16 + 10 * ratio);
+      }
+      g.strokePath();
+    }
+  }
+
+  update(_time, delta) {
     const { cursors: c, keys: k, player } = this;
+    const dt = Math.min(0.1, delta / 1000);
+
+    // Ganti alat uji sementara (akan digantikan hotbar di task C2)
+    if (Phaser.Input.Keyboard.JustDown(k.ONE)) {
+      this.currentToolId = 'pickaxe_wood';
+      resetMiningState(this.miningState);
+      this.updateHud();
+    } else if (Phaser.Input.Keyboard.JustDown(k.TWO)) {
+      this.currentToolId = 'pickaxe_copper';
+      resetMiningState(this.miningState);
+      this.updateHud();
+    }
+
     const dir = (c.right.isDown || k.D.isDown ? 1 : 0) - (c.left.isDown || k.A.isDown ? 1 : 0);
     player.setVelocityX(dir * PLAYER_SPEED);
 
@@ -110,7 +192,6 @@ export default class GameScene extends Phaser.Scene {
 
     const wantJump =
       Phaser.Input.Keyboard.JustDown(c.up) ||
-      Phaser.Input.Keyboard.JustDown(k.W) ||
       Phaser.Input.Keyboard.JustDown(k.SPACE);
     if (wantJump && player.body.blocked.down) player.setVelocityY(-PLAYER_JUMP);
 
@@ -121,6 +202,53 @@ export default class GameScene extends Phaser.Scene {
       player.anims.play('player-walk', true);
     } else {
       player.anims.play('player-idle', true);
+    }
+
+    // Arah bidikan gali: W = atas, S = bawah, selain itu sesuai hadap player
+    let aimX = 0;
+    let aimY = 0;
+    if (k.W.isDown) aimY = -1;
+    else if (k.S.isDown) aimY = 1;
+    else aimX = player.flipX ? -1 : 1;
+
+    const playerTileX = Math.floor(player.body.center.x / TILE_SIZE);
+    const headTileY = Math.floor((player.body.top + 8) / TILE_SIZE);
+    const footTileY = Math.floor((player.body.bottom - 8) / TILE_SIZE);
+
+    const target = findMineTarget(
+      this.worldData,
+      playerTileX,
+      headTileY,
+      footTileY,
+      aimX,
+      aimY,
+      REACH_TILES
+    );
+    const tool = TOOLS[this.currentToolId];
+    const mineable = target ? canMine(target.tileId, tool, target.y, WORLD_TILES_H) : false;
+
+    if (k.J.isDown && target) {
+      const result = advanceMining(
+        this.miningState,
+        target.x,
+        target.y,
+        target.tileId,
+        tool,
+        dt,
+        WORLD_TILES_H
+      );
+      if (result.broken) {
+        const brokenKey = TILE_BY_ID[target.tileId]?.key ?? target.tileId;
+        this.worldData[target.y][target.x] = TILE_AIR;
+        this.groundLayer.removeTileAt(target.x, target.y);
+        console.log(`[B6] Tile hancur: ${brokenKey} (${target.x}, ${target.y})`);
+        this.drawMineOverlay(null, false, 0);
+      } else {
+        this.drawMineOverlay(target, mineable, result.ratio);
+      }
+    } else {
+      resetMiningState(this.miningState);
+      this.drawMineOverlay(target, mineable, 0);
     }
   }
 }

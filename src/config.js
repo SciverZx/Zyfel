@@ -50,3 +50,8 @@ export const TREE_TRUNK_MIN = 4;
 export const TREE_TRUNK_MAX = 7;
 export const TREE_MIN_SPACING = 4;
 export const TREE_DENSITY = 0.12;
+
+// Menggali (B6)
+export const UNBREAKABLE_BOTTOM_ROWS = 2; // 2 baris paling bawah tidak bisa digali
+// Hanya untuk uji sementara; akan digantikan hotbar di task C2
+export const TEMP_EQUIPPED_TOOL = 'pickaxe_wood';

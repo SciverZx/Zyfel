@@ -84,9 +84,9 @@ Angka adalah titik awal untuk balancing (taruh di file data/config, jangan hardc
 
 | Item | Fungsi | Cara dapat |
 |---|---|---|
-| Pickaxe kayu | Gali tanah, rumput, batu | Craft: 8 kayu |
+| Pickaxe kayu | Gali tanah, batu, bijih tembaga (lambat) | Craft: 8 kayu |
 | Pickaxe batu | Gali bijih tembaga | Craft: 8 kayu + 6 batu |
-| Pickaxe tembaga | Gali lebih cepat (upgrade) | Craft: 8 kayu + 6 bijih tembaga |
+| Pickaxe tembaga | Gali semua blok, 2x lebih cepat | Craft: 8 kayu + 6 bijih tembaga |
 | Kapak | Tebang pohon lebih cepat | Craft: 6 kayu |
 | Cangkul | Mengolah tanah jadi lahan tanam | Craft: 5 kayu + 3 batu |
 | Pedang kayu | Melee dasar (damage 6) | Craft: 7 kayu |

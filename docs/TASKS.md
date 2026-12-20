@@ -25,7 +25,7 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [DONE] B3b. Generator dunia gua
 - [DONE] B3c. Generator dunia bijih tembaga
 - [DONE] B4. Pohon di generator (batang + daun sebagai tile)
-- [TODO] B6. Gali tile: tahan J, progres kerusakan, tile hilang, tier alat membatasi (kayu < batu < tembaga)
+- [DONE] B6. Gali tile: tahan J, progres kerusakan, tile hilang, tier alat membatasi (kayu < batu < tembaga)
 - [TODO] B7. Pasang blok (K): jangkauan 3 tile, sorotan tile target, tidak boleh menimpa player
 - [TODO] B8. Drop item dari tile (item jatuh, bisa diambil dengan mendekat)
 - [TODO] B9. Layer wall latar ala Terraria (layer kedua, lebih gelap, tidak digali)
