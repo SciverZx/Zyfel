@@ -17,6 +17,7 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 
 ## Fase B - Dunia & gerak
 - [TODO] B1. Gerak player halus (akselerasi, body 28x64, lompat, cegah nyangkut di sudut)
+- [DONE] B1b. Animasi player (idle 0-1, jalan 2-7, lompat 8, jatuh 9, flipX)
 - [TODO] B2. Tilemap dinamis 256x128 (array data di memori, render hanya area kamera + margin) + collision + cek FPS
 - [TODO] B3. Generator dunia (src/logic/worldgen.js): heightmap permukaan, tanah/batu, gua, bijih tembaga, seed + test
 - [TODO] B4. Pohon di generator (batang + daun sebagai tile) 

@@ -24,6 +24,9 @@ export default class GameScene extends Phaser.Scene {
     this.player.setCollideWorldBounds(true);
     this.physics.add.collider(this.player, this.ground);
 
+    this.createPlayerAnimations();
+    this.player.play('player-idle');
+
     this.cursors = this.input.keyboard.createCursorKeys();
     this.keys = this.input.keyboard.addKeys('W,A,D,SPACE');
 
@@ -32,15 +35,62 @@ export default class GameScene extends Phaser.Scene {
     });
   }
 
+  createPlayerAnimations() {
+    if (!this.anims.exists('player-idle')) {
+      this.anims.create({
+        key: 'player-idle',
+        frames: this.anims.generateFrameNumbers('player', { start: 0, end: 1 }),
+        frameRate: 4,
+        repeat: -1,
+      });
+    }
+    if (!this.anims.exists('player-walk')) {
+      this.anims.create({
+        key: 'player-walk',
+        frames: this.anims.generateFrameNumbers('player', { start: 2, end: 7 }),
+        frameRate: 10,
+        repeat: -1,
+      });
+    }
+    if (!this.anims.exists('player-jump')) {
+      this.anims.create({
+        key: 'player-jump',
+        frames: [{ key: 'player', frame: 8 }],
+        frameRate: 1,
+        repeat: 0,
+      });
+    }
+    if (!this.anims.exists('player-fall')) {
+      this.anims.create({
+        key: 'player-fall',
+        frames: [{ key: 'player', frame: 9 }],
+        frameRate: 1,
+        repeat: 0,
+      });
+    }
+  }
+
   update() {
     const { cursors: c, keys: k, player } = this;
     const dir = (c.right.isDown || k.D.isDown ? 1 : 0) - (c.left.isDown || k.A.isDown ? 1 : 0);
     player.setVelocityX(dir * PLAYER_SPEED);
+
+    if (dir < 0) player.setFlipX(true);
+    else if (dir > 0) player.setFlipX(false);
 
     const wantJump =
       Phaser.Input.Keyboard.JustDown(c.up) ||
       Phaser.Input.Keyboard.JustDown(k.W) ||
       Phaser.Input.Keyboard.JustDown(k.SPACE);
     if (wantJump && player.body.blocked.down) player.setVelocityY(-PLAYER_JUMP);
+
+    const onGround = player.body.blocked.down;
+    if (!onGround) {
+      player.anims.play(player.body.velocity.y < 0 ? 'player-jump' : 'player-fall', true);
+    } else if (dir !== 0) {
+      player.anims.play('player-walk', true);
+    } else {
+      player.anims.play('player-idle', true);
+    }
   }
 }
