@@ -7,6 +7,11 @@ import {
   CAVE_RADIUS_MAX,
   CAVE_ENTRANCES,
   SPAWN_SAFE_HALF_WIDTH,
+  COPPER_VEIN_COUNT,
+  COPPER_VEIN_SIZE_MIN,
+  COPPER_VEIN_SIZE_MAX,
+  COPPER_MIN_DEPTH,
+  COPPER_EXPOSED_RATIO,
 } from '../config.js';
 
 // Indeks tile sesuai public/assets/ASSETS.md
@@ -14,9 +19,16 @@ export const TILE_AIR = -1;
 export const TILE_DIRT = 0;
 export const TILE_GRASS = 1;
 export const TILE_STONE = 2;
+export const TILE_COPPER_ORE = 3;
 
 const WORLD_MARGIN_X = 3;
 const BOTTOM_SOLID_ROWS = 2;
+const CARDINAL_DIRS = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
 
 /**
  * PRNG deterministik sederhana (Mulberry32).
@@ -153,9 +165,88 @@ function pickEntranceColumns(rng, width, spawnCol, count) {
 }
 
 /**
- * Buat dunia 2D (array [y][x]) berisi indeks tile (-1, 0, 1, 2).
+ * Cek apakah tile (x, y) bersebelahan langsung (4 arah) dengan tile udara.
+ */
+function isAdjacentToAir(grid, x, y) {
+  const height = grid.length;
+  const width = grid[0].length;
+  for (const [dx, dy] of CARDINAL_DIRS) {
+    const nx = x + dx;
+    const ny = y + dy;
+    if (nx >= 0 && nx < width && ny >= 0 && ny < height && grid[ny][nx] === TILE_AIR) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Tempatkan gumpalan (vein) bijih tembaga hanya pada tile batu setelah gua selesai digali.
+ */
+function placeCopperOre(grid, rng, surfaceRows, width, height) {
+  const spawnCol = Math.floor(width / 2);
+  const maxY = height - BOTTOM_SOLID_ROWS - 1;
+  const maxX = width - WORLD_MARGIN_X - 1;
+
+  const isEligible = (tx, ty) => {
+    if (tx < WORLD_MARGIN_X || tx > maxX) return false;
+    if (ty < 0 || ty > maxY) return false;
+    if (ty < surfaceRows[tx] + COPPER_MIN_DEPTH) return false;
+    if (Math.abs(tx - spawnCol) <= SPAWN_SAFE_HALF_WIDTH && ty < surfaceRows[tx] + COPPER_MIN_DEPTH + 4) {
+      return false;
+    }
+    return grid[ty][tx] === TILE_STONE;
+  };
+
+  const findStartPoint = (preferExposed) => {
+    const maxAttempts = preferExposed ? 120 : 40;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const tx = WORLD_MARGIN_X + Math.floor(rng() * Math.max(1, maxX - WORLD_MARGIN_X + 1));
+      const minY = surfaceRows[tx] + COPPER_MIN_DEPTH;
+      if (minY > maxY) continue;
+      const ty = minY + Math.floor(rng() * (maxY - minY + 1));
+      if (!isEligible(tx, ty)) continue;
+      if (!preferExposed || isAdjacentToAir(grid, tx, ty)) {
+        return { x: tx, y: ty };
+      }
+    }
+    return null;
+  };
+
+  const targetExposed = Math.round(COPPER_VEIN_COUNT * COPPER_EXPOSED_RATIO);
+
+  for (let v = 0; v < COPPER_VEIN_COUNT; v++) {
+    const preferExposed = v < targetExposed;
+    const start = findStartPoint(preferExposed) || (preferExposed ? findStartPoint(false) : null);
+    if (!start) continue;
+
+    const targetSize =
+      COPPER_VEIN_SIZE_MIN +
+      Math.floor(rng() * (COPPER_VEIN_SIZE_MAX - COPPER_VEIN_SIZE_MIN + 1));
+
+    const veinTiles = [start];
+    grid[start.y][start.x] = TILE_COPPER_ORE;
+
+    // Random walk menempel pada tile batu yang sudah terisi dalam vein ini
+    let attempts = 0;
+    while (veinTiles.length < targetSize && attempts < targetSize * 8) {
+      attempts++;
+      const base = veinTiles[Math.floor(rng() * veinTiles.length)];
+      const [dx, dy] = CARDINAL_DIRS[Math.floor(rng() * CARDINAL_DIRS.length)];
+      const nx = base.x + dx;
+      const ny = base.y + dy;
+      if (isEligible(nx, ny)) {
+        grid[ny][nx] = TILE_COPPER_ORE;
+        veinTiles.push({ x: nx, y: ny });
+      }
+    }
+  }
+}
+
+/**
+ * Buat dunia 2D (array [y][x]) berisi indeks tile (-1, 0, 1, 2, 3).
  * Lapisan: udara -> 1 baris rumput -> 5-8 baris tanah -> batu sampai dasar,
- * ditambah gua worm dan pintu masuk miring dari permukaan.
+ * ditambah gua worm, pintu masuk miring dari permukaan, dan gumpalan bijih tembaga.
  */
 export function generateWorld(seed, width, height) {
   const { rng, surfaceRows } = computeSurfaceAndRng(seed, width, height);
@@ -313,6 +404,9 @@ export function generateWorld(seed, width, height) {
       }
     }
   }
+
+  // 3) Bijih tembaga (B3c): gumpalan menempel di batu setelah gua dibuat
+  placeCopperOre(grid, rng, surfaceRows, width, height);
 
   return grid;
 }

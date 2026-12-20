@@ -37,3 +37,10 @@ export const CAVE_RADIUS_MIN = 2;
 export const CAVE_RADIUS_MAX = 3;
 export const CAVE_ENTRANCES = 3;
 export const SPAWN_SAFE_HALF_WIDTH = 8;
+
+// Bijih tembaga (B3c)
+export const COPPER_VEIN_COUNT = 90;
+export const COPPER_VEIN_SIZE_MIN = 4;
+export const COPPER_VEIN_SIZE_MAX = 9;
+export const COPPER_MIN_DEPTH = 12;
+export const COPPER_EXPOSED_RATIO = 0.3;

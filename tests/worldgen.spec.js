@@ -7,14 +7,22 @@ import {
   TILE_DIRT,
   TILE_GRASS,
   TILE_STONE,
+  TILE_COPPER_ORE,
 } from '../src/logic/worldgen.js';
 import {
   CAVE_MIN_DEPTH,
   CAVE_ENTRANCES,
   SPAWN_SAFE_HALF_WIDTH,
+  COPPER_MIN_DEPTH,
 } from '../src/config.js';
 
-const VALID_TILES = new Set([TILE_AIR, TILE_DIRT, TILE_GRASS, TILE_STONE]);
+const VALID_TILES = new Set([
+  TILE_AIR,
+  TILE_DIRT,
+  TILE_GRASS,
+  TILE_STONE,
+  TILE_COPPER_ORE,
+]);
 
 test('worldgen: deterministik dengan seed yang sama', () => {
   const a = generateWorld(1337, 64, 128);
@@ -70,7 +78,7 @@ test('worldgen: lapisan rumput (1 baris), tanah (5-8 baris), batu sampai dasar',
       expect(grid[sy][x]).toBe(TILE_GRASS);
     }
 
-    // Tile solid di bawah rumput: tanah 5-8 baris lalu batu
+    // Tile solid di bawah rumput: tanah 5-8 baris lalu batu / bijih tembaga
     let dirtCount = 0;
     let seenStone = false;
     for (let y = sy + 1; y < h; y++) {
@@ -80,7 +88,7 @@ test('worldgen: lapisan rumput (1 baris), tanah (5-8 baris), batu sampai dasar',
         dirtCount++;
       } else {
         seenStone = true;
-        expect(tile).toBe(TILE_STONE);
+        expect(tile === TILE_STONE || tile === TILE_COPPER_ORE).toBe(true);
       }
     }
     // Pada kolom tanpa pintu masuk di dekat permukaan, jumlah tanah 5..8
@@ -228,4 +236,88 @@ test('worldgen B3b: minimal satu tile gua dalam terhubung ke udara permukaan lew
   }
 
   expect(reachedDeepCave).toBe(true);
+});
+
+test('worldgen B3c: jumlah bijih tembaga wajar (0.5%-6% dari semua tile batu)', () => {
+  const w = 256;
+  const h = 128;
+  const grid = generateWorld(1337, w, h);
+
+  let stoneCount = 0;
+  let copperCount = 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (grid[y][x] === TILE_STONE) stoneCount++;
+      else if (grid[y][x] === TILE_COPPER_ORE) copperCount++;
+    }
+  }
+
+  const ratio = copperCount / (stoneCount + copperCount);
+  expect(ratio).toBeGreaterThan(0.005);
+  expect(ratio).toBeLessThan(0.06);
+});
+
+test('worldgen B3c: tidak ada bijih di atas COPPER_MIN_DEPTH maupun di area spawn', () => {
+  const w = 256;
+  const h = 128;
+  const seed = 1337;
+  const surfaceRows = getSurfaceRows(seed, w, h);
+  const grid = generateWorld(seed, w, h);
+  const spawnCol = Math.floor(w / 2);
+
+  for (let x = 0; x < w; x++) {
+    for (let y = 0; y < Math.min(h, surfaceRows[x] + COPPER_MIN_DEPTH); y++) {
+      expect(grid[y][x]).not.toBe(TILE_COPPER_ORE);
+    }
+  }
+
+  for (let x = spawnCol - SPAWN_SAFE_HALF_WIDTH; x <= spawnCol + SPAWN_SAFE_HALF_WIDTH; x++) {
+    for (let y = surfaceRows[x]; y < Math.min(h, surfaceRows[x] + COPPER_MIN_DEPTH + 4); y++) {
+      expect(grid[y][x]).not.toBe(TILE_COPPER_ORE);
+    }
+  }
+});
+
+test('worldgen B3c: 2 baris bawah dan margin kiri-kanan tidak mengandung bijih', () => {
+  const w = 256;
+  const h = 128;
+  const grid = generateWorld(1337, w, h);
+
+  for (let y = h - 2; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      expect(grid[y][x]).toBe(TILE_STONE);
+    }
+  }
+  for (const x of [0, 1, 2, w - 3, w - 2, w - 1]) {
+    for (let y = 0; y < h; y++) {
+      expect(grid[y][x]).not.toBe(TILE_COPPER_ORE);
+    }
+  }
+});
+
+test('worldgen B3c: minimal 5 tile bijih bersebelahan langsung dengan udara gua', () => {
+  const w = 256;
+  const h = 128;
+  const grid = generateWorld(1337, w, h);
+  const dirs = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+
+  let exposed = 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (grid[y][x] !== TILE_COPPER_ORE) continue;
+      const touchesAir = dirs.some(([dx, dy]) => {
+        const nx = x + dx;
+        const ny = y + dy;
+        return nx >= 0 && nx < w && ny >= 0 && ny < h && grid[ny][nx] === TILE_AIR;
+      });
+      if (touchesAir) exposed++;
+    }
+  }
+
+  expect(exposed).toBeGreaterThanOrEqual(5);
 });
