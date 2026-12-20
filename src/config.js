@@ -59,6 +59,7 @@ export const TREE_TRUNK_MIN = 4;
 export const TREE_TRUNK_MAX = 7;
 export const TREE_MIN_SPACING = 4;
 export const TREE_DENSITY = 0.12;
+export const TREE_LEAF_SUPPORT_RADIUS = 2;
 
 // Menggali (B6)
 export const UNBREAKABLE_BOTTOM_ROWS = 2; // 2 baris paling bawah tidak bisa digali
@@ -82,6 +83,9 @@ export const HOTBAR_SIZE = 9;
 export const STARTING_ITEMS = [
   { itemId: 'pickaxe_wood', count: 1 },
   { itemId: 'pickaxe_copper', count: 1 },
+  { itemId: 'wood', count: 30 },
+  { itemId: 'copper_ore', count: 20 },
+  { itemId: 'stone', count: 10 },
 ];
 
 // Hotbar (C2) & Inventory panel (C3)

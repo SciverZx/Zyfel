@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import {
   getTileAtPoint,
   isInReach,
+  getEffectiveTool,
   canMine,
   getMineTime,
   createMiningState,
@@ -10,7 +11,7 @@ import {
   isUnbreakableRow,
 } from '../src/logic/mining.js';
 import { TILES } from '../src/data/tiles.js';
-import { TOOLS } from '../src/data/tools.js';
+import { TOOLS, getToolByItemId } from '../src/data/tools.js';
 
 test('mining: waktu gali sesuai rumus hardness / power', () => {
   expect(getMineTime(TILES.dirt.id, TOOLS.pickaxe_wood)).toBeCloseTo(0.6);
@@ -35,9 +36,41 @@ test('mining: canMine menghormati tier alat dan status minable', () => {
   expect(canMine(TILES.stone.id, TOOLS.pickaxe_wood)).toBe(true);
   expect(canMine(TILES.copper_ore.id, TOOLS.pickaxe_wood)).toBe(true);
 
-  // Batang dan daun pohon belum minable (task D5)
-  expect(canMine(TILES.trunk.id, TOOLS.pickaxe_copper)).toBe(false);
+  // Batang pohon minable (termasuk oleh tangan / alat lain via fallback hand), daun tetap tidak
+  expect(canMine(TILES.trunk.id, TOOLS.hand)).toBe(true);
+  expect(canMine(TILES.trunk.id, TOOLS.axe)).toBe(true);
+  expect(canMine(TILES.trunk.id, TOOLS.pickaxe_copper)).toBe(true);
   expect(canMine(TILES.leaves.id, TOOLS.pickaxe_copper)).toBe(false);
+  expect(canMine(TILES.leaves.id, TOOLS.axe)).toBe(false);
+});
+
+test('mining: aturan kind dan getEffectiveTool bekerja benar', () => {
+  expect(getToolByItemId('axe')).toBe(TOOLS.axe);
+  expect(getToolByItemId('hoe')).toBeNull();
+  expect(getToolByItemId('sword_wood')).toBeNull();
+
+  // Kapak cocok dengan trunk, jatuh ke hand di stone dan dirt
+  expect(getEffectiveTool(TOOLS.axe, TILES.trunk)).toBe(TOOLS.axe);
+  expect(getEffectiveTool(TOOLS.axe, TILES.stone)).toBe(TOOLS.hand);
+  expect(getEffectiveTool(TOOLS.axe, TILES.dirt)).toBe(TOOLS.axe);
+  expect(getEffectiveTool(TOOLS.pickaxe_copper, TILES.trunk)).toBe(TOOLS.hand);
+
+  // Kapak lebih cepat daripada tangan pada trunk sesuai rasio power (2.0 vs 0.5 -> 0.5s vs 2.0s)
+  const axeTrunkTime = getMineTime(TILES.trunk.id, TOOLS.axe);
+  const handTrunkTime = getMineTime(TILES.trunk.id, TOOLS.hand);
+  expect(axeTrunkTime).toBeCloseTo(0.5);
+  expect(handTrunkTime).toBeCloseTo(2.0);
+  expect(handTrunkTime / axeTrunkTime).toBeCloseTo(TOOLS.axe.power / TOOLS.hand.power);
+
+  // Pickaxe di trunk sama dengan tangan
+  expect(getMineTime(TILES.trunk.id, TOOLS.pickaxe_copper)).toBeCloseTo(handTrunkTime);
+
+  // Kapak tidak bisa menggali stone / copper_ore
+  expect(canMine(TILES.stone.id, TOOLS.axe)).toBe(false);
+  expect(canMine(TILES.copper_ore.id, TOOLS.axe)).toBe(false);
+
+  // Kapak di dirt (kind: 'any') memakai power kapak apa adanya (0.6 / 2.0 = 0.3s)
+  expect(getMineTime(TILES.dirt.id, TOOLS.axe)).toBeCloseTo(TILES.dirt.hardness / TOOLS.axe.power);
 });
 
 test('mining: progres bertambah, hancur saat penuh, dan reset saat ganti target atau dilepas', () => {

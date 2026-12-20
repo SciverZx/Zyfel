@@ -41,7 +41,7 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [DONE] C3b. Perbaiki crash UIScene saat masuk game
 - [DONE] C4. Crafting (src/logic/crafting.js): resep dari data + test
 - [DONE] C5. Panel crafting: daftar resep, tombol buat, cek bahan
-- [TODO] D5. Tebang pohon dengan kapak (lebih cepat) -> kayu
+- [DONE] D5. Tebang pohon dengan kapak (lebih cepat) -> kayu
 - [TODO] C6. Item di tangan: ikon alat diputar saat J (animasi ayun lewat kode)
 - [TODO] C7. Animasi player (idle, jalan, lompat/jatuh, serang, terluka) dari frame spritesheet
 

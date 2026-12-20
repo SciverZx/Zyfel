@@ -17,7 +17,7 @@ test('drops: getDropForTile benar untuk semua jenis tile', () => {
   expect(getDropForTile(TILES.wood_block.id)).toEqual({ itemId: 'wood_block', count: 1 });
 
   expect(getDropForTile(-1)).toBeNull();
-  expect(getDropForTile(TILES.trunk.id)).toBeNull();
+  expect(getDropForTile(TILES.trunk.id)).toEqual({ itemId: 'wood', count: 1 });
   expect(getDropForTile(TILES.leaves.id)).toBeNull();
   expect(getDropForTile(999)).toBeNull();
 });

@@ -1,8 +1,9 @@
-// Definisi alat untuk menggali (B6).
+// Definisi alat untuk menggali dan menebang (B6, D5).
 export const TOOLS = {
-  hand: { id: 'hand', key: 'hand', tier: 0, power: 0.5 },
-  pickaxe_wood: { id: 'pickaxe_wood', key: 'pickaxe_wood', tier: 1, power: 1 },
-  pickaxe_copper: { id: 'pickaxe_copper', key: 'pickaxe_copper', tier: 2, power: 2 },
+  hand: { id: 'hand', key: 'hand', kind: 'hand', tier: 0, power: 0.5 },
+  pickaxe_wood: { id: 'pickaxe_wood', key: 'pickaxe_wood', kind: 'pickaxe', tier: 1, power: 1 },
+  pickaxe_copper: { id: 'pickaxe_copper', key: 'pickaxe_copper', kind: 'pickaxe', tier: 2, power: 2 },
+  axe: { id: 'axe', key: 'axe', kind: 'axe', tier: 1, power: 2.0 },
 };
 
 /**

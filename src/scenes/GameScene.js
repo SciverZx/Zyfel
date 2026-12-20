@@ -4,6 +4,7 @@ import {
   TILE_SIZE,
   WORLD_TILES_W, WORLD_TILES_H,
   WORLD_SEED,
+  TREE_LEAF_SUPPORT_RADIUS,
   PLAYER_SPEED, CRAWL_SPEED_FACTOR, PLAYER_JUMP, PLAYER_W, PLAYER_H,
   PLAYER_BODY_W, PLAYER_BODY_H, PLAYER_BODY_OFFSET_X, PLAYER_BODY_OFFSET_Y,
   CROUCH_BODY_W, CROUCH_BODY_H, CROUCH_BODY_OFFSET_X, CROUCH_BODY_OFFSET_Y,
@@ -28,7 +29,7 @@ import {
   findSurfaceRow,
   TILE_AIR,
 } from '../logic/worldgen.js';
-import { SOLID_TILE_IDS, TILE_BY_ID } from '../data/tiles.js';
+import { TILES, SOLID_TILE_IDS, TILE_BY_ID } from '../data/tiles.js';
 import { TOOLS, getToolByItemId } from '../data/tools.js';
 import { ITEMS } from '../data/items.js';
 import { RECIPES } from '../data/recipes.js';
@@ -43,6 +44,7 @@ import {
 } from '../logic/mining.js';
 import { canPlace } from '../logic/building.js';
 import { canStand, nextStance, getMoveSpeed, canJump } from '../logic/crouch.js';
+import { getFellResult } from '../logic/trees.js';
 import {
   getDropForTile,
   isInRange,
@@ -638,11 +640,28 @@ export default class GameScene extends Phaser.Scene {
         WORLD_TILES_H
       );
       if (result.broken) {
-        const dropInfo = getDropForTile(tileId);
-        this.worldData[row][col] = TILE_AIR;
-        this.groundLayer.removeTileAt(col, row);
-        if (dropInfo) {
-          this.spawnDrop(col, row, dropInfo);
+        if (tileId === TILES.trunk.id) {
+          const fell = getFellResult(
+            this.worldData,
+            col,
+            row,
+            (id) => id === TILES.trunk.id,
+            (id) => id === TILES.leaves.id,
+            TREE_LEAF_SUPPORT_RADIUS
+          );
+          for (const t of fell.trunks) {
+            this.removeTile(t.col, t.row);
+            this.spawnDrop(t.col, t.row, { itemId: 'wood', count: 1 });
+          }
+          for (const l of fell.leaves) {
+            this.removeTile(l.col, l.row);
+          }
+        } else {
+          const dropInfo = getDropForTile(tileId);
+          this.removeTile(col, row);
+          if (dropInfo) {
+            this.spawnDrop(col, row, dropInfo);
+          }
         }
         this.drawTargetOverlay(col, row, true, true, false, 0);
       } else {
@@ -652,5 +671,10 @@ export default class GameScene extends Phaser.Scene {
       resetMiningState(this.miningState);
       this.drawTargetOverlay(col, row, inBounds, false, canDigNow, 0);
     }
+  }
+
+  removeTile(col, row) {
+    this.worldData[row][col] = TILE_AIR;
+    this.groundLayer.removeTileAt(col, row);
   }
 }

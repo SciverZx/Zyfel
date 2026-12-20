@@ -1,4 +1,5 @@
 import { TILE_BY_ID } from '../data/tiles.js';
+import { TOOLS } from '../data/tools.js';
 import { REACH_TILES, TILE_SIZE, UNBREAKABLE_BOTTOM_ROWS } from '../config.js';
 
 /**
@@ -37,6 +38,20 @@ export function isUnbreakableRow(tileY, worldHeight, unbreakableBottomRows = UNB
 }
 
 /**
+ * Tentukan alat efektif berdasarkan kecocokan properti `kind`.
+ * Jika tileDef.kind === 'any' atau tool.kind === tileDef.kind, pakai alat itu apa adanya;
+ * selain itu gunakan tangan kosong (tier 0, power 0.5).
+ */
+export function getEffectiveTool(tool, tileDef) {
+  const current = tool ?? TOOLS.hand;
+  if (!tileDef) return TOOLS.hand;
+  if (tileDef.kind === 'any' || (current.kind && current.kind === tileDef.kind)) {
+    return current;
+  }
+  return TOOLS.hand;
+}
+
+/**
  * Cek apakah tile tertentu bisa digali dengan alat yang diberikan.
  */
 export function canMine(tileId, tool, tileY = null, worldHeight = null) {
@@ -45,7 +60,8 @@ export function canMine(tileId, tool, tileY = null, worldHeight = null) {
   if (tileY !== null && worldHeight !== null && isUnbreakableRow(tileY, worldHeight)) {
     return false;
   }
-  const tier = tool?.tier ?? 0;
+  const effectiveTool = getEffectiveTool(tool, tile);
+  const tier = effectiveTool.tier ?? 0;
   return tier >= tile.minTier;
 }
 
@@ -56,7 +72,8 @@ export function canMine(tileId, tool, tileY = null, worldHeight = null) {
 export function getMineTime(tileId, tool) {
   if (!canMine(tileId, tool)) return Infinity;
   const tile = TILE_BY_ID[tileId];
-  const power = tool?.power ?? 0.5;
+  const effectiveTool = getEffectiveTool(tool, tile);
+  const power = effectiveTool.power ?? 0.5;
   if (power <= 0) return Infinity;
   return tile.hardness / power;
 }

@@ -1,12 +1,12 @@
 // Definisi tile dunia Zyfel. Indeks sesuai public/assets/ASSETS.md (tiles/tileset.png).
 export const TILES = {
-  dirt: { id: 0, key: 'dirt', solid: true, minable: true, hardness: 0.6, minTier: 0, drop: 'dirt' },
-  grass: { id: 1, key: 'grass', solid: true, minable: true, hardness: 0.6, minTier: 0, drop: 'dirt' },
-  stone: { id: 2, key: 'stone', solid: true, minable: true, hardness: 1.6, minTier: 1, drop: 'stone' },
-  copper_ore: { id: 3, key: 'copper_ore', solid: true, minable: true, hardness: 2.2, minTier: 1, drop: 'copper_ore' },
-  wood_block: { id: 4, key: 'wood_block', solid: true, minable: true, hardness: 0.8, minTier: 0, drop: 'wood_block' },
-  farmland: { id: 5, key: 'farmland', solid: true, minable: true, hardness: 0.6, minTier: 0, drop: 'dirt' },
-  trunk: { id: 6, key: 'trunk', solid: false, minable: false, hardness: 0, minTier: 0, drop: null },
+  dirt: { id: 0, key: 'dirt', solid: true, minable: true, kind: 'any', hardness: 0.6, minTier: 0, drop: 'dirt' },
+  grass: { id: 1, key: 'grass', solid: true, minable: true, kind: 'any', hardness: 0.6, minTier: 0, drop: 'dirt' },
+  stone: { id: 2, key: 'stone', solid: true, minable: true, kind: 'pickaxe', hardness: 1.6, minTier: 1, drop: 'stone' },
+  copper_ore: { id: 3, key: 'copper_ore', solid: true, minable: true, kind: 'pickaxe', hardness: 2.2, minTier: 1, drop: 'copper_ore' },
+  wood_block: { id: 4, key: 'wood_block', solid: true, minable: true, kind: 'any', hardness: 0.8, minTier: 0, drop: 'wood_block' },
+  farmland: { id: 5, key: 'farmland', solid: true, minable: true, kind: 'any', hardness: 0.6, minTier: 0, drop: 'dirt' },
+  trunk: { id: 6, key: 'trunk', solid: false, minable: true, kind: 'axe', hardness: 1.0, minTier: 0, drop: 'wood' },
   leaves: { id: 7, key: 'leaves', solid: false, minable: false, hardness: 0, minTier: 0, drop: null },
 };
 
