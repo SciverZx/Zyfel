@@ -110,3 +110,7 @@ export const HELD_BLOCK_SCALE = 0.5;
 export const HELD_TOOL_SCALE = 1.0;
 export const PLACE_POKE_TIME = 0.15;
 export const DEBUG_USE_ANCHOR_DRAFT = false;
+export const HELD_FLOAT_AMPLITUDE_PX = 2;
+export const HELD_FLOAT_PERIOD = 1.8;
+export const HELD_FLOAT_ANGLE_DEG = 3;
+export const HELD_FLOAT_BLEND_TIME = 0.15;

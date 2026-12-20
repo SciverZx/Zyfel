@@ -6,6 +6,9 @@ import {
   getAnchor,
   getHeldTransform,
   validateAnchors,
+  getFloatOffset,
+  isFloatIdle,
+  stepFloatWeight,
 } from '../src/logic/heldItem.js';
 import { ITEMS } from '../src/data/items.js';
 
@@ -92,6 +95,44 @@ test('heldItem: shouldSwing hanya true untuk tool/weapon saat aksi dunia valid',
   expect(shouldSwing({ style: 'tool', leftDown: true, overUI: true, panelOpen: false, holdingItem: false })).toBe(false);
   expect(shouldSwing({ style: 'tool', leftDown: true, overUI: false, panelOpen: true, holdingItem: false })).toBe(false);
   expect(shouldSwing({ style: 'tool', leftDown: true, overUI: false, panelOpen: false, holdingItem: true })).toBe(false);
+});
+
+test('heldItem: getFloatOffset periodik dengan fase dy dan dAngle benar', () => {
+  expect(getFloatOffset(0, 2, 0, 3)).toEqual({ dy: 0, dAngle: 0 });
+  const t0 = getFloatOffset(0, 2, 1.8, 3);
+  expect(t0.dy).toBeCloseTo(0);
+  expect(t0.dAngle).toBeCloseTo(3);
+
+  const tQuarter = getFloatOffset(1.8 * 0.25, 2, 1.8, 3);
+  expect(tQuarter.dy).toBeCloseTo(2);
+  expect(tQuarter.dAngle).toBeCloseTo(0);
+
+  const tHalf = getFloatOffset(1.8 * 0.5, 2, 1.8, 3);
+  expect(tHalf.dy).toBeCloseTo(0);
+  expect(tHalf.dAngle).toBeCloseTo(-3);
+
+  const tFull = getFloatOffset(1.8, 2, 1.8, 3);
+  expect(tFull.dy).toBeCloseTo(t0.dy);
+  expect(tFull.dAngle).toBeCloseTo(t0.dAngle);
+});
+
+test('heldItem: isFloatIdle hanya true saat diam di tanah tanpa aksi', () => {
+  expect(isFloatIdle({ onGround: true, speedX: 0, swinging: false, poking: false, jumpAnimActive: false })).toBe(true);
+  expect(isFloatIdle({ onGround: true, speedX: 0.5, swinging: false, poking: false, jumpAnimActive: false })).toBe(true);
+  expect(isFloatIdle({ onGround: false, speedX: 0, swinging: false, poking: false, jumpAnimActive: false })).toBe(false);
+  expect(isFloatIdle({ onGround: true, speedX: 10, swinging: false, poking: false, jumpAnimActive: false })).toBe(false);
+  expect(isFloatIdle({ onGround: true, speedX: 0, swinging: true, poking: false, jumpAnimActive: false })).toBe(false);
+  expect(isFloatIdle({ onGround: true, speedX: 0, swinging: false, poking: true, jumpAnimActive: false })).toBe(false);
+  expect(isFloatIdle({ onGround: true, speedX: 0, swinging: false, poking: false, jumpAnimActive: true })).toBe(false);
+});
+
+test('heldItem: stepFloatWeight bergerak bertahap dan ter-clamp 0..1', () => {
+  expect(stepFloatWeight(0, true, 0.05, 0.2)).toBeCloseTo(0.25);
+  expect(stepFloatWeight(0.9, true, 0.1, 0.2)).toBe(1);
+  expect(stepFloatWeight(1, false, 0.05, 0.2)).toBeCloseTo(0.75);
+  expect(stepFloatWeight(0.1, false, 0.5, 0.2)).toBe(0);
+  expect(stepFloatWeight(0.3, true, 0.05, 0)).toBe(1);
+  expect(stepFloatWeight(0.7, false, 0.05, 0)).toBe(0);
 });
 
 test('items: setiap item tool/weapon punya grip dan swingTime valid', () => {

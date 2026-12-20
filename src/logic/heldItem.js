@@ -113,3 +113,39 @@ export function validateAnchors(data, frameCounts) {
 
   return errors;
 }
+
+/**
+ * Hitung offset mengambang item di tangan saat diam.
+ * dy > 0 berarti turun. dAngle memakai fase +pi/2.
+ */
+export function getFloatOffset(timeSec, amplitudePx, periodSec, angleDeg) {
+  if (!periodSec || periodSec <= 0) {
+    return { dy: 0, dAngle: 0 };
+  }
+  const phase = (2 * Math.PI * timeSec) / periodSec;
+  const dy = Math.sin(phase) * amplitudePx;
+  const dAngle = Math.sin(phase + Math.PI / 2) * angleDeg;
+  return {
+    dy: dy === 0 ? 0 : dy,
+    dAngle: dAngle === 0 ? 0 : dAngle,
+  };
+}
+
+/**
+ * True jika player diam di tanah dan tidak sedang mengayun, poke, atau lompat.
+ */
+export function isFloatIdle({ onGround, speedX, swinging, poking, jumpAnimActive }) {
+  return Boolean(onGround) && Math.abs(speedX ?? 0) < 1 && !swinging && !poking && !jumpAnimActive;
+}
+
+/**
+ * Gerakkan weight mengambang (0..1) menuju 1 saat idle atau 0 saat tidak idle
+ * dengan laju dt / blendTime.
+ */
+export function stepFloatWeight(weight, idle, dt, blendTime) {
+  const target = idle ? 1 : 0;
+  if (!blendTime || blendTime <= 0) return target;
+  const step = Math.max(0, dt) / blendTime;
+  if (idle) return Math.min(1, weight + step);
+  return Math.max(0, weight - step);
+}

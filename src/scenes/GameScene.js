@@ -29,6 +29,10 @@ import {
   HELD_TOOL_SCALE,
   PLACE_POKE_TIME,
   DEBUG_USE_ANCHOR_DRAFT,
+  HELD_FLOAT_AMPLITUDE_PX,
+  HELD_FLOAT_PERIOD,
+  HELD_FLOAT_ANGLE_DEG,
+  HELD_FLOAT_BLEND_TIME,
 } from '../config.js';
 import {
   generateWorld,
@@ -58,6 +62,9 @@ import {
   getAnchor,
   getHeldTransform,
   validateAnchors,
+  getFloatOffset,
+  isFloatIdle,
+  stepFloatWeight,
 } from '../logic/heldItem.js';
 import {
   getDropForTile,
@@ -164,6 +171,8 @@ export default class GameScene extends Phaser.Scene {
     this.swingPrevFrame = -1;
     this.swingImpactEmitted = false;
     this.pokeTimer = 0;
+    this.floatTime = 0;
+    this.floatWeight = 0;
     this.heldItemFrame = -1;
     this.heldItemImage = this.textures.exists('items')
       ? this.add.image(0, 0, 'items', 0).setDepth(this.player.depth + 1).setVisible(false)
@@ -621,6 +630,23 @@ export default class GameScene extends Phaser.Scene {
     }
     this.pokeTimer = Math.max(0, this.pokeTimer - dt);
 
+    const idle = isFloatIdle({
+      onGround,
+      speedX: player.body.velocity.x,
+      swinging,
+      poking: this.pokeTimer > 0,
+      jumpAnimActive: this.jumpAnimTimer > 0,
+    });
+    this.floatWeight = stepFloatWeight(this.floatWeight, idle, dt, HELD_FLOAT_BLEND_TIME);
+    if (this.floatWeight > 0) {
+      this.floatTime += dt;
+    } else {
+      this.floatTime = 0;
+    }
+    if (DEBUG_PHYSICS && this.stanceDebugText) {
+      this.stanceDebugText.setText(`stance: ${this.stance}\nfloat: weight ${this.floatWeight.toFixed(2)}`);
+    }
+
     // Pilih animasi player (animasi 'attack' menimpa idle/jalan/lompat/jatuh selama mengayun berdiri)
     if (swinging && !isCrouch) {
       const swingTime = equippedItemDef?.swingTime ?? 0.35;
@@ -853,12 +879,23 @@ export default class GameScene extends Phaser.Scene {
       grip: itemDef.grip ?? { x: 0.5, y: 0.5 },
     });
 
+    const floatOffset = this.floatWeight > 0
+      ? getFloatOffset(
+          this.floatTime,
+          HELD_FLOAT_AMPLITUDE_PX,
+          HELD_FLOAT_PERIOD,
+          HELD_FLOAT_ANGLE_DEG
+        )
+      : { dy: 0, dAngle: 0 };
+    const floatDy = Math.round(floatOffset.dy * this.floatWeight);
+    const floatAngle = (facing < 0 ? -floatOffset.dAngle : floatOffset.dAngle) * this.floatWeight;
+
     this.heldItemImage.setVisible(true);
     this.heldItemImage.setOrigin(t.originX, t.originY);
     this.heldItemImage.setFlipX(t.flipX);
     this.heldItemImage.setScale(scale);
-    this.heldItemImage.setAngle(t.angleDeg);
-    this.heldItemImage.setPosition(Math.round(t.x), Math.round(t.y));
+    this.heldItemImage.setAngle(t.angleDeg + floatAngle);
+    this.heldItemImage.setPosition(Math.round(t.x), Math.round(t.y) + floatDy);
     this.heldItemImage.setDepth(this.player.depth + 1);
   }
 
