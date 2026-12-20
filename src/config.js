@@ -60,3 +60,12 @@ export const TEMP_EQUIPPED_TOOL = 'pickaxe_wood';
 export const PLACE_COOLDOWN = 0.12; // detik jeda saat menahan klik kanan
 // Hanya untuk uji sementara; akan digantikan hotbar di task C2
 export const TEMP_PLACE_TILE = 4; // wood_block
+
+// Drop item (B8)
+export const DROP_PICKUP_RADIUS = 32;  // ~1 tile
+export const DROP_MAGNET_RADIUS = 80;  // ~2,5 tile
+export const DROP_MAGNET_SPEED = 220;  // px/detik
+export const DROP_PICKUP_DELAY = 0.4;  // detik setelah muncul
+export const DROP_LIFETIME = 300;      // detik sebelum despawn
+export const MAX_DROPS = 150;
+export const DROP_ICON_SCALE = 0.5;    // ikon 32px tampil 16px

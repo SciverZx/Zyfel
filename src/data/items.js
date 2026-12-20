@@ -1,2 +1,22 @@
-// Definisi item Zyfel. Diisi bertahap sesuai docs/GDD.md dan public/assets/ASSETS.md.
-export const ITEMS = {};
+// Definisi item Zyfel. Indeks iconFrame sesuai tabel di public/assets/ASSETS.md (ui/items.png).
+export const ITEMS = {
+  dirt: { id: 'dirt', name: 'Tanah', iconFrame: 0, maxStack: 99 },
+  stone: { id: 'stone', name: 'Batu', iconFrame: 1, maxStack: 99 },
+  wood: { id: 'wood', name: 'Kayu', iconFrame: 2, maxStack: 99 },
+  copper_ore: { id: 'copper_ore', name: 'Bijih Tembaga', iconFrame: 3, maxStack: 99 },
+  wood_block: { id: 'wood_block', name: 'Blok Kayu', iconFrame: 4, maxStack: 99 },
+  gel: { id: 'gel', name: 'Gel Slime', iconFrame: 5, maxStack: 99 },
+  bat_wing: { id: 'bat_wing', name: 'Sayap Kelelawar', iconFrame: 6, maxStack: 99 },
+  carrot: { id: 'carrot', name: 'Wortel', iconFrame: 7, maxStack: 99 },
+  pumpkin: { id: 'pumpkin', name: 'Labu', iconFrame: 8, maxStack: 99 },
+  carrot_seed: { id: 'carrot_seed', name: 'Bibit Wortel', iconFrame: 9, maxStack: 99 },
+  pumpkin_seed: { id: 'pumpkin_seed', name: 'Bibit Labu', iconFrame: 10, maxStack: 99 },
+  pickaxe_wood: { id: 'pickaxe_wood', name: 'Pickaxe Kayu', iconFrame: 11, maxStack: 1 },
+  pickaxe_copper: { id: 'pickaxe_copper', name: 'Pickaxe Tembaga', iconFrame: 12, maxStack: 1 },
+  axe: { id: 'axe', name: 'Kapak', iconFrame: 13, maxStack: 1 },
+  hoe: { id: 'hoe', name: 'Cangkul', iconFrame: 14, maxStack: 1 },
+  sword_wood: { id: 'sword_wood', name: 'Pedang Kayu', iconFrame: 15, maxStack: 1 },
+  sword_copper: { id: 'sword_copper', name: 'Pedang Tembaga', iconFrame: 16, maxStack: 1 },
+  zyfel_core: { id: 'zyfel_core', name: 'Zyfel Core', iconFrame: 17, maxStack: 1 },
+  coin: { id: 'coin', name: 'Koin', iconFrame: 18, maxStack: 9999 },
+};

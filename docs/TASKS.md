@@ -27,7 +27,7 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [DONE] B4. Pohon di generator (batang + daun sebagai tile)
 - [DONE] B6. Gali tile (mouse): bidik kursor, tahan klik kiri, progres kerusakan, tile hilang, tier alat membatasi (kayu < batu < tembaga)
 - [DONE] B7. Pasang blok (klik kanan pada tile di bawah kursor): jangkauan 3 tile, sorotan tile target, tidak boleh menimpa player
-- [TODO] B8. Drop item dari tile (item jatuh, bisa diambil dengan mendekat)
+- [DONE] B8. Drop item dari tile (item jatuh, bisa diambil dengan mendekat)
 - [TODO] B9. Layer wall latar ala Terraria (layer kedua, lebih gelap, tidak digali)
 - [TODO] B10. Drop bibit dari rumput liar (rarity per lokasi: wortel umum di permukaan, labu langka di area batu/gua)
 

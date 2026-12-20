@@ -10,6 +10,13 @@ import {
   TEMP_EQUIPPED_TOOL,
   PLACE_COOLDOWN,
   TEMP_PLACE_TILE,
+  DROP_PICKUP_RADIUS,
+  DROP_MAGNET_RADIUS,
+  DROP_MAGNET_SPEED,
+  DROP_PICKUP_DELAY,
+  DROP_LIFETIME,
+  MAX_DROPS,
+  DROP_ICON_SCALE,
 } from '../config.js';
 import {
   generateWorld,
@@ -18,6 +25,7 @@ import {
 } from '../logic/worldgen.js';
 import { TILES, SOLID_TILE_IDS, TILE_BY_ID } from '../data/tiles.js';
 import { TOOLS } from '../data/tools.js';
+import { ITEMS } from '../data/items.js';
 import {
   getTileAtPoint,
   isInReach,
@@ -27,8 +35,14 @@ import {
   advanceMining,
 } from '../logic/mining.js';
 import { canPlace } from '../logic/building.js';
+import {
+  getDropForTile,
+  isInRange,
+  getMagnetVelocity,
+  shouldDespawn,
+} from '../logic/drops.js';
 
-// Scene utama gameplay: dunia, animasi player, gali tile (B6), dan pasang blok (B7).
+// Scene utama gameplay: dunia, animasi player, gali (B6), pasang (B7), dan drop item (B8).
 export default class GameScene extends Phaser.Scene {
   constructor() { super('Game'); }
 
@@ -64,6 +78,14 @@ export default class GameScene extends Phaser.Scene {
     this.player.setCollideWorldBounds(true);
     this.physics.add.collider(this.player, this.groundLayer);
 
+    // Grup drop item memakai collision dunia yang sama dengan player (B8)
+    this.dropsGroup = this.physics.add.group();
+    this.physics.add.collider(this.dropsGroup, this.groundLayer);
+    this.drops = [];
+
+    // Penghitung sementara (akan digantikan inventory di task C1 dan C2)
+    this.tempInventory = {};
+
     this.cameras.main.setBounds(0, 0, worldW, worldH);
     this.cameras.main.startFollow(this.player, true, CAMERA_LERP, CAMERA_LERP);
 
@@ -83,7 +105,13 @@ export default class GameScene extends Phaser.Scene {
     this.hudText = this.add.text(6, 6, '', {
       fontSize: '12px', color: '#f4f0e0', stroke: '#1a1410', strokeThickness: 3,
     }).setScrollFactor(0).setDepth(20);
+
+    this.dropHudText = this.add.text(6, 36, '', {
+      fontSize: '11px', color: '#f8e090', stroke: '#1a1410', strokeThickness: 3,
+    }).setScrollFactor(0).setDepth(20);
+
     this.updateHud();
+    this.updateDropHud();
   }
 
   updateHud() {
@@ -91,6 +119,109 @@ export default class GameScene extends Phaser.Scene {
     this.hudText.setText(
       `Zyfel - Alat: ${this.currentToolId} (1/2) | Blok: ${blockName} (3/4)\nA/D gerak, W/Spasi lompat, Klik kiri gali, Klik kanan pasang`
     );
+  }
+
+  updateDropHud() {
+    const parts = Object.entries(this.tempInventory)
+      .filter(([, count]) => count > 0)
+      .map(([itemId, count]) => `${ITEMS[itemId]?.name ?? itemId} x${count}`);
+    this.dropHudText.setText(parts.join('  '));
+  }
+
+  spawnDrop(col, row, dropInfo) {
+    const itemDef = ITEMS[dropInfo.itemId];
+    if (!itemDef) return;
+
+    // Jika melebihi MAX_DROPS, hapus yang paling tua
+    while (this.drops.length >= MAX_DROPS) {
+      const oldest = this.drops.shift();
+      oldest.sprite.destroy();
+    }
+
+    const x = (col + 0.5) * TILE_SIZE;
+    const y = (row + 0.5) * TILE_SIZE;
+
+    let sprite;
+    if (this.textures.exists('items')) {
+      sprite = this.physics.add.sprite(x, y, 'items', itemDef.iconFrame);
+      sprite.setScale(DROP_ICON_SCALE);
+    } else {
+      sprite = this.physics.add.sprite(x, y, 'tile');
+      sprite.setScale(DROP_ICON_SCALE);
+    }
+
+    this.dropsGroup.add(sprite);
+    sprite.setDepth(5);
+    sprite.setCollideWorldBounds(true);
+    sprite.setBounce(0.25);
+    sprite.setDragX(120);
+    // Lontaran kecil ke atas dan sedikit ke samping
+    sprite.setVelocity(
+      (Math.random() - 0.5) * 90,
+      -160 - Math.random() * 60
+    );
+
+    this.drops.push({
+      sprite,
+      itemId: dropInfo.itemId,
+      count: dropInfo.count,
+      age: 0,
+      bobPhase: Math.random() * Math.PI * 2,
+    });
+  }
+
+  updateDrops(time, dt) {
+    const playerPos = {
+      x: this.player.body.center.x,
+      y: this.player.body.center.y,
+    };
+
+    for (let i = this.drops.length - 1; i >= 0; i--) {
+      const drop = this.drops[i];
+      const sprite = drop.sprite;
+      drop.age += dt;
+
+      if (shouldDespawn(drop.age, DROP_LIFETIME)) {
+        sprite.destroy();
+        this.drops.splice(i, 1);
+        continue;
+      }
+
+      const itemDef = ITEMS[drop.itemId];
+      const currentCount = this.tempInventory[drop.itemId] ?? 0;
+      const canPickUp = itemDef && currentCount + drop.count <= itemDef.maxStack;
+      const dropPos = { x: sprite.x, y: sprite.y };
+
+      if (drop.age >= DROP_PICKUP_DELAY && canPickUp) {
+        if (isInRange(dropPos, playerPos, DROP_PICKUP_RADIUS)) {
+          this.tempInventory[drop.itemId] = currentCount + drop.count;
+          this.updateDropHud();
+          sprite.destroy();
+          this.drops.splice(i, 1);
+          continue;
+        }
+        if (isInRange(dropPos, playerPos, DROP_MAGNET_RADIUS)) {
+          const { vx, vy } = getMagnetVelocity(dropPos, playerPos, DROP_MAGNET_SPEED);
+          sprite.body.setAllowGravity(false);
+          sprite.body.setVelocity(vx, vy);
+          sprite.setOrigin(0.5, 0.5);
+          continue;
+        }
+      }
+
+      // Pastikan gravitasi aktif saat tidak ditarik magnet
+      if (!sprite.body.allowGravity) {
+        sprite.body.setAllowGravity(true);
+      }
+
+      // Efek mengambang halus saat diam di tanah (pakai origin agar body tidak bergetar)
+      if (sprite.body.blocked.down && Math.abs(sprite.body.velocity.x) < 10) {
+        const bobOffset = Math.sin(time * 0.005 + drop.bobPhase) * 0.14;
+        sprite.setOrigin(0.5, 0.62 + bobOffset);
+      } else {
+        sprite.setOrigin(0.5, 0.5);
+      }
+    }
   }
 
   createPlayerAnimations() {
@@ -197,7 +328,7 @@ export default class GameScene extends Phaser.Scene {
     }
   }
 
-  update(_time, delta) {
+  update(time, delta) {
     const { cursors: c, keys: k, player } = this;
     const dt = Math.min(0.1, delta / 1000);
     this.placeCooldown = Math.max(0, this.placeCooldown - dt);
@@ -249,6 +380,8 @@ export default class GameScene extends Phaser.Scene {
       player.anims.play('player-idle', true);
     }
 
+    this.updateDrops(time, dt);
+
     // Bidik dengan mouse (dipakai bersama oleh B6 gali & B7 pasang)
     const { col, row } = getTileAtPoint(worldPoint.x, worldPoint.y, TILE_SIZE);
     const inBounds = col >= 0 && col < WORLD_TILES_W && row >= 0 && row < WORLD_TILES_H;
@@ -297,10 +430,12 @@ export default class GameScene extends Phaser.Scene {
         WORLD_TILES_H
       );
       if (result.broken) {
-        const brokenKey = TILE_BY_ID[tileId]?.key ?? tileId;
+        const dropInfo = getDropForTile(tileId);
         this.worldData[row][col] = TILE_AIR;
         this.groundLayer.removeTileAt(col, row);
-        console.log(`[B6] Tile hancur: ${brokenKey} (${col}, ${row})`);
+        if (dropInfo) {
+          this.spawnDrop(col, row, dropInfo);
+        }
         this.drawTargetOverlay(col, row, true, true, false, 0);
       } else {
         this.drawTargetOverlay(col, row, true, false, true, result.ratio);
