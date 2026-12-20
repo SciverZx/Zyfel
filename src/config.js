@@ -29,3 +29,11 @@ export const CAMERA_LERP = 0.1;    // kehalusan gerak kamera mengikuti player
 export const WORLD_SEED = 1337;
 export const SURFACE_ROW = 40;
 export const SURFACE_HILL_AMPLITUDE = 8;
+
+// Gua (B3b)
+export const CAVE_COUNT = 14;
+export const CAVE_MIN_DEPTH = 10;
+export const CAVE_RADIUS_MIN = 2;
+export const CAVE_RADIUS_MAX = 3;
+export const CAVE_ENTRANCES = 3;
+export const SPAWN_SAFE_HALF_WIDTH = 8;

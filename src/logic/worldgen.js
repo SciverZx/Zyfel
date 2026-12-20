@@ -1,10 +1,22 @@
-import { SURFACE_ROW, SURFACE_HILL_AMPLITUDE } from '../config.js';
+import {
+  SURFACE_ROW,
+  SURFACE_HILL_AMPLITUDE,
+  CAVE_COUNT,
+  CAVE_MIN_DEPTH,
+  CAVE_RADIUS_MIN,
+  CAVE_RADIUS_MAX,
+  CAVE_ENTRANCES,
+  SPAWN_SAFE_HALF_WIDTH,
+} from '../config.js';
 
 // Indeks tile sesuai public/assets/ASSETS.md
 export const TILE_AIR = -1;
 export const TILE_DIRT = 0;
 export const TILE_GRASS = 1;
 export const TILE_STONE = 2;
+
+const WORLD_MARGIN_X = 3;
+const BOTTOM_SOLID_ROWS = 2;
 
 /**
  * PRNG deterministik sederhana (Mulberry32).
@@ -51,10 +63,10 @@ function clampStepHeight(heights) {
 }
 
 /**
- * Buat dunia permukaan 2D (array [y][x]) berisi indeks tile (-1, 0, 1, 2).
- * Lapisan: udara -> 1 baris rumput -> 5-8 baris tanah -> batu sampai dasar.
+ * Hitung array baris permukaan awal (sebelum gua/pintu masuk digali).
+ * Menggunakan PRNG & noise yang sama persis dengan generateWorld.
  */
-export function generateWorld(seed, width, height) {
+function computeSurfaceAndRng(seed, width, height) {
   const rng = createRng(seed);
   const noiseLarge = createValueNoise1D(rng, Math.max(8, Math.ceil(width / 24) + 2));
   const noiseDetail = createValueNoise1D(rng, Math.max(16, Math.ceil(width / 8) + 2));
@@ -63,13 +75,90 @@ export function generateWorld(seed, width, height) {
   const maxRow = Math.max(minRow, height - 15);
   const baseRow = Math.min(maxRow, Math.max(minRow, SURFACE_ROW));
 
-  const surfaceHeights = new Array(width);
+  const surfaceRows = new Array(width);
   for (let x = 0; x < width; x++) {
     const n = noiseLarge(x, width) * 0.75 + noiseDetail(x, width) * 0.25;
     const raw = Math.round(baseRow + n * SURFACE_HILL_AMPLITUDE);
-    surfaceHeights[x] = Math.max(minRow, Math.min(maxRow, raw));
+    surfaceRows[x] = Math.max(minRow, Math.min(maxRow, raw));
   }
-  clampStepHeight(surfaceHeights);
+  clampStepHeight(surfaceRows);
+
+  return { rng, surfaceRows };
+}
+
+/**
+ * Kembalikan baris permukaan per kolom untuk seed & ukuran dunia tertentu.
+ */
+export function getSurfaceRows(seed, width, height) {
+  return computeSurfaceAndRng(seed, width, height).surfaceRows;
+}
+
+/**
+ * Gali lingkaran tile udara pada (cx, cy) jika lolos fungsi canCarve.
+ */
+function carveCircle(grid, cx, cy, radius, canCarve) {
+  const r2 = radius * radius + 0.25;
+  const ix = Math.round(cx);
+  const iy = Math.round(cy);
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      if (dx * dx + dy * dy <= r2) {
+        const tx = ix + dx;
+        const ty = iy + dy;
+        if (canCarve(tx, ty)) {
+          grid[ty][tx] = TILE_AIR;
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Pilih kolom awal pintu masuk gua yang terpisah rapi dan di luar area spawn.
+ */
+function pickEntranceColumns(rng, width, spawnCol, count) {
+  const minX = WORLD_MARGIN_X + CAVE_RADIUS_MAX + 2;
+  const maxX = width - WORLD_MARGIN_X - CAVE_RADIUS_MAX - 3;
+  const candidates = [];
+  for (let x = minX; x <= maxX; x++) {
+    if (Math.abs(x - spawnCol) > SPAWN_SAFE_HALF_WIDTH + CAVE_RADIUS_MAX + 2) {
+      candidates.push(x);
+    }
+  }
+  if (candidates.length === 0) return [];
+
+  const chosen = [];
+  const minSpacing = Math.max(12, Math.floor(candidates.length / (count + 1)));
+
+  // Bagi kandidat jadi beberapa segmen supaya pintu masuk tersebar di dunia
+  const actualCount = Math.min(count, candidates.length);
+  for (let i = 0; i < actualCount; i++) {
+    const segStart = Math.floor((i * candidates.length) / actualCount);
+    const segEnd = Math.floor(((i + 1) * candidates.length) / actualCount);
+    const pool = [];
+    for (let j = segStart; j < segEnd; j++) {
+      const cx = candidates[j];
+      if (chosen.every((other) => Math.abs(cx - other) >= minSpacing)) {
+        pool.push(cx);
+      }
+    }
+    if (pool.length > 0) {
+      chosen.push(pool[Math.floor(rng() * pool.length)]);
+    } else if (segEnd > segStart) {
+      chosen.push(candidates[Math.floor((segStart + segEnd) / 2)]);
+    }
+  }
+
+  return chosen;
+}
+
+/**
+ * Buat dunia 2D (array [y][x]) berisi indeks tile (-1, 0, 1, 2).
+ * Lapisan: udara -> 1 baris rumput -> 5-8 baris tanah -> batu sampai dasar,
+ * ditambah gua worm dan pintu masuk miring dari permukaan.
+ */
+export function generateWorld(seed, width, height) {
+  const { rng, surfaceRows } = computeSurfaceAndRng(seed, width, height);
 
   // Kedalaman tanah 5..8 baris (sedikit bervariasi dengan noise)
   const dirtNoise = createValueNoise1D(rng, Math.max(8, Math.ceil(width / 16) + 2));
@@ -83,7 +172,7 @@ export function generateWorld(seed, width, height) {
   const grid = Array.from({ length: height }, () => new Array(width).fill(TILE_AIR));
 
   for (let x = 0; x < width; x++) {
-    const sy = surfaceHeights[x];
+    const sy = surfaceRows[x];
     const dirtEnd = Math.min(height - 1, sy + dirtDepths[x]);
     if (sy >= 0 && sy < height) {
       grid[sy][x] = TILE_GRASS;
@@ -93,6 +182,135 @@ export function generateWorld(seed, width, height) {
     }
     for (let y = dirtEnd + 1; y < height; y++) {
       grid[y][x] = TILE_STONE;
+    }
+  }
+
+  const spawnCol = Math.floor(width / 2);
+  const maxCarveY = height - BOTTOM_SOLID_ROWS - 1;
+  const maxCarveX = width - WORLD_MARGIN_X - 1;
+
+  const isInBounds = (tx, ty) =>
+    tx >= WORLD_MARGIN_X &&
+    tx <= maxCarveX &&
+    ty >= 0 &&
+    ty <= maxCarveY;
+
+  const isSpawnProtected = (tx, ty) =>
+    Math.abs(tx - spawnCol) <= SPAWN_SAFE_HALF_WIDTH &&
+    ty < surfaceRows[tx] + CAVE_MIN_DEPTH + 4;
+
+  // 1) Pintu masuk gua miring dari permukaan (maks sekitar 45 derajat)
+  const entranceCols = pickEntranceColumns(rng, width, spawnCol, CAVE_ENTRANCES);
+  const entranceCenters = [];
+
+  for (const startX of entranceCols) {
+    const startY = surfaceRows[startX];
+    // Arahkan miring menjauhi spawn supaya area spawn tidak tergali
+    const dirX = startX < spawnCol ? -1 : 1;
+    const radius = CAVE_RADIUS_MIN;
+    const targetDepth = Math.min(
+      maxCarveY - radius,
+      startY + CAVE_MIN_DEPTH + 14 + Math.floor(rng() * 14)
+    );
+
+    let cx = startX;
+    let cy = startY;
+    const maxSteps = 80;
+    for (let step = 0; step < maxSteps && cy < targetDepth; step++) {
+      const pastShallow = cy > surfaceRows[Math.max(0, Math.min(width - 1, Math.round(cx)))] + CAVE_MIN_DEPTH + radius;
+      carveCircle(grid, cx, cy, radius, (tx, ty) => {
+        if (!isInBounds(tx, ty)) return false;
+        if (Math.abs(tx - spawnCol) <= SPAWN_SAFE_HALF_WIDTH) return false;
+        if (pastShallow && ty < surfaceRows[tx] + CAVE_MIN_DEPTH) return false;
+        return ty >= surfaceRows[tx];
+      });
+      // Maks ~45 derajat: perpindahan vertikal selalu <= perpindahan horizontal
+      const dx = dirX * (0.75 + rng() * 0.25);
+      const dy = 0.65 + rng() * 0.25;
+      const safeDy = Math.min(dy, Math.abs(dx));
+      cx += dx;
+      cy += safeDy;
+      // Balik arah jika mendekati tepi dunia
+      if (cx < WORLD_MARGIN_X + radius + 2 || cx > maxCarveX - radius - 2) {
+        cx = Math.max(WORLD_MARGIN_X + radius + 2, Math.min(maxCarveX - radius - 2, cx));
+        break;
+      }
+    }
+    entranceCenters.push({ x: cx, y: cy });
+  }
+
+  // 2) Gua biasa (worm) di bawah kedalaman CAVE_MIN_DEPTH
+  const canCarveRegular = (tx, ty) => {
+    if (!isInBounds(tx, ty)) return false;
+    if (isSpawnProtected(tx, ty)) return false;
+    return ty >= surfaceRows[tx] + CAVE_MIN_DEPTH;
+  };
+
+  for (let i = 0; i < CAVE_COUNT; i++) {
+    let startX;
+    let startY;
+
+    // Pastikan gua pertama terhubung dengan salah satu pintu masuk jika ada
+    if (i < entranceCenters.length) {
+      startX = entranceCenters[i].x;
+      startY = entranceCenters[i].y;
+    } else {
+      startX = WORLD_MARGIN_X + CAVE_RADIUS_MAX +
+        Math.floor(rng() * Math.max(1, maxCarveX - WORLD_MARGIN_X - CAVE_RADIUS_MAX * 2));
+      const minY = surfaceRows[startX] + CAVE_MIN_DEPTH + CAVE_RADIUS_MIN;
+      const maxY = maxCarveY - CAVE_RADIUS_MAX;
+      if (minY >= maxY) continue;
+      startY = minY + Math.floor(rng() * (maxY - minY + 1));
+    }
+
+    const length = 60 + Math.floor(rng() * 81); // 60..140 langkah
+    let radius = CAVE_RADIUS_MIN + Math.floor(rng() * (CAVE_RADIUS_MAX - CAVE_RADIUS_MIN + 1));
+
+    let cx = startX;
+    let cy = startY;
+    // Arah cenderung mendatar dengan sedikit miring
+    let vx = (rng() < 0.5 ? -1 : 1) * (0.85 + rng() * 0.25);
+    let vy = (rng() * 2 - 1) * 0.3;
+
+    for (let step = 0; step < length; step++) {
+      // Variasi radius halus antar segmen
+      if (step % 20 === 0 && step > 0) {
+        radius = CAVE_RADIUS_MIN + Math.floor(rng() * (CAVE_RADIUS_MAX - CAVE_RADIUS_MIN + 1));
+      }
+
+      carveCircle(grid, cx, cy, radius, canCarveRegular);
+
+      // Belokan acak kecil, tetap cenderung mendatar
+      vx += (rng() * 2 - 1) * 0.25;
+      vy += (rng() * 2 - 1) * 0.22;
+
+      if (Math.abs(vx) < 0.55) {
+        vx = vx < 0 ? -0.55 : 0.55;
+      }
+      vy = Math.max(-0.55, Math.min(0.55, vy));
+
+      const len = Math.hypot(vx, vy) || 1;
+      vx /= len;
+      vy /= len;
+
+      cx += vx;
+      cy += vy;
+
+      // Pantulkan dari batas aman agar tidak menumpuk di tepi
+      if (cx < WORLD_MARGIN_X + radius + 1 || cx > maxCarveX - radius - 1) {
+        vx = -vx;
+        cx = Math.max(WORLD_MARGIN_X + radius + 1, Math.min(maxCarveX - radius - 1, cx));
+      }
+      const curX = Math.max(0, Math.min(width - 1, Math.round(cx)));
+      const minAllowedY = surfaceRows[curX] + CAVE_MIN_DEPTH + radius;
+      const maxAllowedY = maxCarveY - radius;
+      if (cy < minAllowedY) {
+        vy = Math.abs(vy);
+        cy = minAllowedY;
+      } else if (cy > maxAllowedY) {
+        vy = -Math.abs(vy);
+        cy = maxAllowedY;
+      }
     }
   }
 
