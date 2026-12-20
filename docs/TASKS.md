@@ -38,6 +38,7 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [DONE] C1. Model inventory (src/logic/inventory.js): stack, tambah/kurang, hotbar 9 + 27 slot + test
 - [DONE] C2. HUD hotbar (pilih 1-9 / scroll mouse, slot aktif disorot)
 - [DONE] C3. Panel inventory (Tab/I): lihat dan pindah item
+- [DONE] C3b. Perbaiki crash UIScene saat masuk game
 - [TODO] C4. Crafting (src/logic/crafting.js): resep dari data + test
 - [TODO] C5. Panel crafting: daftar resep, tombol buat, cek bahan
 - [TODO] C6. Item di tangan: ikon alat diputar saat J (animasi ayun lewat kode)

@@ -80,7 +80,6 @@ export default class UIScene extends Phaser.Scene {
       showNumbers: true,
       maxNumberCount: HOTBAR_SIZE,
     });
-    this.setPanelViewsVisible(false);
 
     // Tooltip nama item saat hover slot berisi dan tidak memegang item
     this.tooltipBg = this.add.graphics().setDepth(130).setVisible(false);
@@ -124,6 +123,7 @@ export default class UIScene extends Phaser.Scene {
     });
 
     this.lastSignature = null;
+    this.setPanelViewsVisible(false);
     this.drawPanelBackground();
     this.refreshUI();
   }
