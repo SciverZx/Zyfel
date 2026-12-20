@@ -7,6 +7,7 @@ Status: `belum ada` -> `placeholder` -> `final`
 |---|---|---|---|---|---|
 | tileset | tiles/tileset.png | 32x32 | 8 (slot 16) | tile dunia, indeks di bawah | final |
 | player | sprites/player.png | 32x64 | 15 | indeks frame di bawah | final |
+| player_crouch | sprites/player_crouch.png | 32x64 | 8 | jongkok 0-1, crawl 2-7 | belum ada |
 | slime | sprites/slime.png | 32x32 | 4 | idle + lompat | belum ada |
 | cave_bat | sprites/cave_bat.png | 32x32 | 4 | terbang | belum ada |
 | merchant | sprites/merchant.png | 32x64 | 2 | idle | belum ada |

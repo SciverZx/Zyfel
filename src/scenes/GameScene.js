@@ -5,7 +5,8 @@ import {
   WORLD_TILES_W, WORLD_TILES_H,
   WORLD_SEED,
   PLAYER_SPEED, PLAYER_JUMP, PLAYER_W, PLAYER_H,
-  PLAYER_BODY_W, PLAYER_BODY_OFFSET_X,
+  PLAYER_BODY_W, PLAYER_BODY_H, PLAYER_BODY_OFFSET_X, PLAYER_BODY_OFFSET_Y,
+  JUMP_ANIM_MIN_TIME,
   GRAVITY_Y, SMOOTH_CAMERA_LERP,
   REACH_TILES,
   PLACE_COOLDOWN,
@@ -85,11 +86,11 @@ export default class GameScene extends Phaser.Scene {
     const spawnCol = Math.floor(WORLD_TILES_W / 2);
     const surfaceRow = findSurfaceRow(this.worldData, spawnCol);
     const spawnX = spawnCol * TILE_SIZE + TILE_SIZE / 2;
-    const spawnY = surfaceRow * TILE_SIZE - PLAYER_H / 2;
+    const spawnY = surfaceRow * TILE_SIZE - (PLAYER_BODY_OFFSET_Y + PLAYER_BODY_H - PLAYER_H / 2);
 
     this.player = this.physics.add.sprite(spawnX, spawnY, 'player');
-    this.player.body.setSize(PLAYER_BODY_W, PLAYER_H);
-    this.player.body.setOffset(PLAYER_BODY_OFFSET_X, 0);
+    this.player.body.setSize(PLAYER_BODY_W, PLAYER_BODY_H);
+    this.player.body.setOffset(PLAYER_BODY_OFFSET_X, PLAYER_BODY_OFFSET_Y);
     this.player.setCollideWorldBounds(true);
     this.physics.add.collider(this.player, this.groundLayer);
 
@@ -125,6 +126,7 @@ export default class GameScene extends Phaser.Scene {
     this.player.play('player-idle');
 
     this.placeCooldown = 0;
+    this.jumpAnimTimer = 0;
     this.miningState = createMiningState();
     this.targetOverlay = this.add.graphics().setDepth(10);
     this.prevLeftDown = false;
@@ -344,10 +346,10 @@ export default class GameScene extends Phaser.Scene {
   setPlayerFacing(faceLeft) {
     if (faceLeft && !this.player.flipX) {
       this.player.setFlipX(true);
-      this.player.body.setOffset(PLAYER_W - PLAYER_BODY_W - PLAYER_BODY_OFFSET_X, 0);
+      this.player.body.setOffset(PLAYER_W - PLAYER_BODY_W - PLAYER_BODY_OFFSET_X, PLAYER_BODY_OFFSET_Y);
     } else if (!faceLeft && this.player.flipX) {
       this.player.setFlipX(false);
-      this.player.body.setOffset(PLAYER_BODY_OFFSET_X, 0);
+      this.player.body.setOffset(PLAYER_BODY_OFFSET_X, PLAYER_BODY_OFFSET_Y);
     }
   }
 
@@ -414,6 +416,7 @@ export default class GameScene extends Phaser.Scene {
     const { cursors: c, keys: k, player } = this;
     const dt = Math.min(0.1, delta / 1000);
     this.placeCooldown = Math.max(0, this.placeCooldown - dt);
+    this.jumpAnimTimer = Math.max(0, this.jumpAnimTimer - dt);
 
     // Tombol angka 1-9 memilih slot hotbar
     for (let i = 0; i < this.numKeys.length; i++) {
@@ -454,10 +457,15 @@ export default class GameScene extends Phaser.Scene {
       Phaser.Input.Keyboard.JustDown(c.up) ||
       Phaser.Input.Keyboard.JustDown(k.W) ||
       Phaser.Input.Keyboard.JustDown(k.SPACE);
-    if (wantJump && player.body.blocked.down) player.setVelocityY(-PLAYER_JUMP);
+    if (wantJump && player.body.blocked.down) {
+      player.setVelocityY(-PLAYER_JUMP);
+      this.jumpAnimTimer = JUMP_ANIM_MIN_TIME;
+    }
 
     const onGround = player.body.blocked.down;
-    if (!onGround) {
+    if (this.jumpAnimTimer > 0) {
+      player.anims.play('player-jump', true);
+    } else if (!onGround) {
       player.anims.play(player.body.velocity.y < 0 ? 'player-jump' : 'player-fall', true);
     } else if (dir !== 0) {
       player.anims.play('player-walk', true);
