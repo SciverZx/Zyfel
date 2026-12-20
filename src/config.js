@@ -19,3 +19,8 @@ export const PLAYER_SPEED = 140;   // px/detik
 export const PLAYER_JUMP = 380;    // kecepatan lompat awal (sekitar 2,5 tile)
 export const REACH_TILES = 3;      // jangkauan gali/pasang
 export const CAMERA_LERP = 0.1;    // kehalusan gerak kamera mengikuti player
+
+// Generator dunia (B3a)
+export const WORLD_SEED = 1337;
+export const SURFACE_ROW = 40;
+export const SURFACE_HILL_AMPLITUDE = 8;

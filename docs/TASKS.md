@@ -20,7 +20,9 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [DONE] B1b. Animasi player (idle 0-1, jalan 2-7, lompat 8, jatuh 9, flipX)
 - [TODO] B2. Tilemap dinamis 256x128 (array data di memori, render hanya area kamera + margin) + collision + cek FPS
 - [DONE] B5. Kamera mengikuti player, dibatasi tepi dunia
-- [TODO] B3. Generator dunia (src/logic/worldgen.js): heightmap permukaan, tanah/batu, gua, bijih tembaga, seed + test
+- [DONE] B3a. Generator dunia permukaan (src/logic/worldgen.js): heightmap bukit landai, rumput/tanah/batu, seed + test
+- [TODO] B3b. Generator dunia gua
+- [TODO] B3c. Generator dunia bijih tembaga
 - [TODO] B4. Pohon di generator (batang + daun sebagai tile) 
 - [TODO] B6. Gali tile: tahan J, progres kerusakan, tile hilang, tier alat membatasi (kayu < batu < tembaga)
 - [TODO] B7. Pasang blok (K): jangkauan 3 tile, sorotan tile target, tidak boleh menimpa player
