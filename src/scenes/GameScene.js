@@ -10,8 +10,8 @@ import {
 import {
   generateWorld,
   findSurfaceRow,
-  TILE_DIRT, TILE_GRASS, TILE_STONE,
 } from '../logic/worldgen.js';
+import { SOLID_TILE_IDS } from '../data/tiles.js';
 
 // Scene utama gameplay: dunia permukaan dari worldgen.js + tilemap Phaser + animasi player.
 export default class GameScene extends Phaser.Scene {
@@ -23,7 +23,7 @@ export default class GameScene extends Phaser.Scene {
     this.physics.world.gravity.y = GRAVITY_Y;
     this.physics.world.setBounds(0, 0, worldW, worldH);
 
-    // Buat data dunia permukaan deterministik (B3a)
+    // Buat data dunia deterministik (permukaan, gua, bijih, pohon)
     this.worldData = generateWorld(WORLD_SEED, WORLD_TILES_W, WORLD_TILES_H);
     this.map = this.make.tilemap({
       data: this.worldData,
@@ -32,7 +32,7 @@ export default class GameScene extends Phaser.Scene {
     });
     const tileset = this.map.addTilesetImage('tileset', 'tileset', TILE_SIZE, TILE_SIZE, 0, 0);
     this.groundLayer = this.map.createLayer(0, tileset, 0, 0);
-    this.groundLayer.setCollision([TILE_DIRT, TILE_GRASS, TILE_STONE]);
+    this.groundLayer.setCollision(SOLID_TILE_IDS);
 
     // Letakkan player di atas permukaan dekat tengah dunia
     const spawnCol = Math.floor(WORLD_TILES_W / 2);

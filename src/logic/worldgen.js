@@ -12,6 +12,10 @@ import {
   COPPER_VEIN_SIZE_MAX,
   COPPER_MIN_DEPTH,
   COPPER_EXPOSED_RATIO,
+  TREE_TRUNK_MIN,
+  TREE_TRUNK_MAX,
+  TREE_MIN_SPACING,
+  TREE_DENSITY,
 } from '../config.js';
 
 // Indeks tile sesuai public/assets/ASSETS.md
@@ -20,6 +24,8 @@ export const TILE_DIRT = 0;
 export const TILE_GRASS = 1;
 export const TILE_STONE = 2;
 export const TILE_COPPER_ORE = 3;
+export const TILE_TRUNK = 6;
+export const TILE_LEAVES = 7;
 
 const WORLD_MARGIN_X = 3;
 const BOTTOM_SOLID_ROWS = 2;
@@ -244,9 +250,79 @@ function placeCopperOre(grid, rng, surfaceRows, width, height) {
 }
 
 /**
- * Buat dunia 2D (array [y][x]) berisi indeks tile (-1, 0, 1, 2, 3).
- * Lapisan: udara -> 1 baris rumput -> 5-8 baris tanah -> batu sampai dasar,
- * ditambah gua worm, pintu masuk miring dari permukaan, dan gumpalan bijih tembaga.
+ * Tempatkan pohon di atas permukaan rumput (setelah gua dan bijih).
+ * Daun hanya mengisi sel udara dan tidak menimpa batang atau tanah.
+ */
+function placeTrees(grid, rng, surfaceRows, entranceCols, width, height) {
+  const spawnCol = Math.floor(width / 2);
+  let lastTreeX = -Infinity;
+
+  // Tandai kolom pintu masuk gua yang terbuka di permukaan
+  const isNearEntrance = (tx) => {
+    if (entranceCols.some((ex) => Math.abs(tx - ex) <= 2)) return true;
+    for (let dx = -2; dx <= 2; dx++) {
+      const cx = tx + dx;
+      if (cx >= 0 && cx < width && grid[surfaceRows[cx]][cx] === TILE_AIR) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  for (let x = WORLD_MARGIN_X; x < width - WORLD_MARGIN_X; x++) {
+    if (x - lastTreeX < TREE_MIN_SPACING) continue;
+    // Pastikan batang & tajuk daun tidak masuk area spawn atau tepi dunia
+    if (Math.abs(x - spawnCol) <= SPAWN_SAFE_HALF_WIDTH + 2) continue;
+    if (x - 2 < 0 || x + 2 >= width) continue;
+    if (isNearEntrance(x)) continue;
+
+    const sy = surfaceRows[x];
+    if (sy < 0 || sy >= height || grid[sy][x] !== TILE_GRASS) continue;
+    if (rng() >= TREE_DENSITY) continue;
+
+    const trunkH =
+      TREE_TRUNK_MIN +
+      Math.floor(rng() * (TREE_TRUNK_MAX - TREE_TRUNK_MIN + 1));
+    const topY = sy - trunkH;
+    // Pastikan tajuk daun (baris topY - 1..topY + 1) tidak keluar atas dunia
+    if (topY - 1 < 0) continue;
+
+    // Pastikan kolom batang masih udara
+    let blocked = false;
+    for (let y = topY; y < sy; y++) {
+      if (grid[y][x] !== TILE_AIR) {
+        blocked = true;
+        break;
+      }
+    }
+    if (blocked) continue;
+
+    // Pasang batang
+    for (let y = topY; y < sy; y++) {
+      grid[y][x] = TILE_TRUNK;
+    }
+
+    // Pasang tajuk daun sekitar 5 kolom x 3 baris menutupi puncak batang
+    for (let ly = topY - 1; ly <= topY + 1; ly++) {
+      for (let lx = x - 2; lx <= x + 2; lx++) {
+        if (lx < 0 || lx >= width || ly < 0 || ly >= height) continue;
+        // Bulatkan sudut atas tajuk daun
+        if (ly === topY - 1 && Math.abs(lx - x) === 2) continue;
+        if (ly >= surfaceRows[lx]) continue;
+        if (grid[ly][lx] === TILE_AIR) {
+          grid[ly][lx] = TILE_LEAVES;
+        }
+      }
+    }
+
+    lastTreeX = x;
+  }
+}
+
+/**
+ * Buat dunia 2D (array [y][x]) berisi indeks tile (-1, 0, 1, 2, 3, 6, 7).
+ * Lapisan: udara -> pohon (6, 7) -> 1 baris rumput -> 5-8 baris tanah -> batu & bijih tembaga,
+ * ditambah gua worm dan pintu masuk miring dari permukaan.
  */
 export function generateWorld(seed, width, height) {
   const { rng, surfaceRows } = computeSurfaceAndRng(seed, width, height);
@@ -407,6 +483,9 @@ export function generateWorld(seed, width, height) {
 
   // 3) Bijih tembaga (B3c): gumpalan menempel di batu setelah gua dibuat
   placeCopperOre(grid, rng, surfaceRows, width, height);
+
+  // 4) Pohon (B4): batang & daun di atas rumput setelah gua dan bijih
+  placeTrees(grid, rng, surfaceRows, entranceCols, width, height);
 
   return grid;
 }

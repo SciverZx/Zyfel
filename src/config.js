@@ -44,3 +44,9 @@ export const COPPER_VEIN_SIZE_MIN = 4;
 export const COPPER_VEIN_SIZE_MAX = 9;
 export const COPPER_MIN_DEPTH = 12;
 export const COPPER_EXPOSED_RATIO = 0.3;
+
+// Pohon (B4)
+export const TREE_TRUNK_MIN = 4;
+export const TREE_TRUNK_MAX = 7;
+export const TREE_MIN_SPACING = 4;
+export const TREE_DENSITY = 0.12;

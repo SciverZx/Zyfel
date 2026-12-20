@@ -8,13 +8,17 @@ import {
   TILE_GRASS,
   TILE_STONE,
   TILE_COPPER_ORE,
+  TILE_TRUNK,
+  TILE_LEAVES,
 } from '../src/logic/worldgen.js';
 import {
   CAVE_MIN_DEPTH,
   CAVE_ENTRANCES,
   SPAWN_SAFE_HALF_WIDTH,
   COPPER_MIN_DEPTH,
+  TREE_MIN_SPACING,
 } from '../src/config.js';
+import { TILES, SOLID_TILE_IDS } from '../src/data/tiles.js';
 
 const VALID_TILES = new Set([
   TILE_AIR,
@@ -22,6 +26,8 @@ const VALID_TILES = new Set([
   TILE_GRASS,
   TILE_STONE,
   TILE_COPPER_ORE,
+  TILE_TRUNK,
+  TILE_LEAVES,
 ]);
 
 test('worldgen: deterministik dengan seed yang sama', () => {
@@ -69,9 +75,10 @@ test('worldgen: lapisan rumput (1 baris), tanah (5-8 baris), batu sampai dasar',
 
   for (let x = 0; x < w; x++) {
     const sy = surfaceRows[x];
-    // Di atas permukaan harus udara
+    // Di atas permukaan hanya udara atau tile pohon (batang/daun)
     for (let y = 0; y < sy; y++) {
-      expect(grid[y][x]).toBe(TILE_AIR);
+      const tile = grid[y][x];
+      expect(tile === TILE_AIR || tile === TILE_TRUNK || tile === TILE_LEAVES).toBe(true);
     }
     // Puncak harus rumput (kecuali jika terpotong pintu masuk gua)
     if (grid[sy][x] !== TILE_AIR) {
@@ -320,4 +327,77 @@ test('worldgen B3c: minimal 5 tile bijih bersebelahan langsung dengan udara gua'
   }
 
   expect(exposed).toBeGreaterThanOrEqual(5);
+});
+
+test('worldgen B4: daftar tile solid di src/data/tiles.js mengecualikan batang dan daun', () => {
+  expect(TILES.trunk.solid).toBe(false);
+  expect(TILES.leaves.solid).toBe(false);
+  expect(SOLID_TILE_IDS).toEqual([0, 1, 2, 3, 4, 5]);
+});
+
+test('worldgen B4: jumlah pohon wajar (>10 dan <120) untuk dunia lebar 256', () => {
+  const w = 256;
+  const h = 128;
+  const seed = 1337;
+  const surfaceRows = getSurfaceRows(seed, w, h);
+  const grid = generateWorld(seed, w, h);
+
+  let treeCount = 0;
+  for (let x = 0; x < w; x++) {
+    const sy = surfaceRows[x];
+    if (sy > 0 && grid[sy - 1][x] === TILE_TRUNK) {
+      treeCount++;
+    }
+  }
+  expect(treeCount).toBeGreaterThan(10);
+  expect(treeCount).toBeLessThan(120);
+});
+
+test('worldgen B4: batang berdiri di atas grass/batang dan jarak antar pohon sesuai', () => {
+  const w = 256;
+  const h = 128;
+  const seed = 1337;
+  const surfaceRows = getSurfaceRows(seed, w, h);
+  const grid = generateWorld(seed, w, h);
+
+  const treeCols = [];
+  for (let x = 0; x < w; x++) {
+    for (let y = 0; y < h; y++) {
+      if (grid[y][x] === TILE_TRUNK) {
+        expect(y + 1).toBeLessThan(h);
+        const below = grid[y + 1][x];
+        expect(below === TILE_GRASS || below === TILE_TRUNK).toBe(true);
+        if (y === surfaceRows[x] - 1) {
+          treeCols.push(x);
+        }
+      }
+    }
+  }
+
+  for (let i = 1; i < treeCols.length; i++) {
+    expect(treeCols[i] - treeCols[i - 1]).toBeGreaterThanOrEqual(TREE_MIN_SPACING);
+  }
+});
+
+test('worldgen B4: tidak ada pohon di area spawn, pintu masuk gua, atau di dalam tanah', () => {
+  const w = 256;
+  const h = 128;
+  const seed = 1337;
+  const surfaceRows = getSurfaceRows(seed, w, h);
+  const grid = generateWorld(seed, w, h);
+  const spawnCol = Math.floor(w / 2);
+
+  for (let x = 0; x < w; x++) {
+    const sy = surfaceRows[x];
+    for (let y = 0; y < h; y++) {
+      const tile = grid[y][x];
+      if (tile !== TILE_TRUNK && tile !== TILE_LEAVES) continue;
+      // Tidak di dalam tanah/permukaan
+      expect(y).toBeLessThan(sy);
+      // Tidak di area spawn
+      expect(Math.abs(x - spawnCol)).toBeGreaterThan(SPAWN_SAFE_HALF_WIDTH);
+      // Tidak di kolom pintu masuk gua (yang permukaannya udara)
+      expect(grid[sy][x]).not.toBe(TILE_AIR);
+    }
+  }
 });

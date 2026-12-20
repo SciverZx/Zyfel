@@ -24,7 +24,7 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [DONE] B3a. Generator dunia permukaan (src/logic/worldgen.js): heightmap bukit landai, rumput/tanah/batu, seed + test
 - [DONE] B3b. Generator dunia gua
 - [DONE] B3c. Generator dunia bijih tembaga
-- [TODO] B4. Pohon di generator (batang + daun sebagai tile) 
+- [DONE] B4. Pohon di generator (batang + daun sebagai tile)
 - [TODO] B6. Gali tile: tahan J, progres kerusakan, tile hilang, tier alat membatasi (kayu < batu < tembaga)
 - [TODO] B7. Pasang blok (K): jangkauan 3 tile, sorotan tile target, tidak boleh menimpa player
 - [TODO] B8. Drop item dari tile (item jatuh, bisa diambil dengan mendekat)
