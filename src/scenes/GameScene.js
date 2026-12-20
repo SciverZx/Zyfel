@@ -23,6 +23,17 @@ import {
   INVENTORY_SIZE,
   HOTBAR_SIZE,
   STARTING_ITEMS,
+  HELD_TOOL_SCALE,
+  HELD_ITEM_SCALE,
+  HELD_REST_ANGLE_DEG,
+  SWING_START_DEG,
+  SWING_END_DEG,
+  PLACE_POKE_TIME,
+  PLACE_POKE_DEG,
+  HAND_OFFSET_X_STAND,
+  HAND_OFFSET_Y_STAND,
+  HAND_OFFSET_X_CROUCH,
+  HAND_OFFSET_Y_CROUCH,
 } from '../config.js';
 import {
   generateWorld,
@@ -45,6 +56,11 @@ import {
 import { canPlace } from '../logic/building.js';
 import { canStand, nextStance, getMoveSpeed, canJump } from '../logic/crouch.js';
 import { getFellResult } from '../logic/trees.js';
+import {
+  getSwingProgress,
+  getHeldPose,
+  shouldSwing,
+} from '../logic/heldItem.js';
 import {
   getDropForTile,
   isInRange,
@@ -128,6 +144,14 @@ export default class GameScene extends Phaser.Scene {
       if (this.scene.isActive('UI')) {
         this.scene.stop('UI');
       }
+      if (this.heldItemImage) {
+        this.heldItemImage.destroy();
+        this.heldItemImage = null;
+      }
+      if (this.handDebugDot) {
+        this.handDebugDot.destroy();
+        this.handDebugDot = null;
+      }
     });
 
     this.cameras.main.setBounds(0, 0, worldW, worldH);
@@ -136,6 +160,17 @@ export default class GameScene extends Phaser.Scene {
 
     this.createPlayerAnimations();
     this.player.play('player-idle');
+
+    // Item di tangan (C6): buat satu kali di create() jika texture 'items' tersedia
+    this.swingElapsed = 0;
+    this.pokeTimer = 0;
+    this.heldItemFrame = -1;
+    this.heldItemImage = this.textures.exists('items')
+      ? this.add.image(0, 0, 'items', 0).setDepth(this.player.depth + 1).setVisible(false)
+      : null;
+    this.handDebugDot = DEBUG_PHYSICS
+      ? this.add.graphics().setDepth(this.player.depth + 2)
+      : null;
 
     this.stance = 'stand';
     this.placeCooldown = 0;
@@ -572,10 +607,33 @@ export default class GameScene extends Phaser.Scene {
 
     this.updateDrops(time, dt);
 
+    const uiScene = this.scene.get('UI');
+    const panelOpen = Boolean(uiScene && uiScene.panelOpen);
+    const equippedSlot = this.inventory.slots[this.selectedSlot];
+    const equippedItemId = equippedSlot?.itemId ?? null;
+    const equippedItemDef = equippedItemId ? ITEMS[equippedItemId] : null;
+    const isCrawling = this.stance === 'crouch' && onGround && dir !== 0;
+
+    // Timer ayunan & poke (C6): berjalan terlepas dari ada tidaknya target gali valid
+    const swinging = shouldSwing({
+      style: equippedItemDef?.heldStyle ?? null,
+      leftDown,
+      overUI,
+      panelOpen,
+      holdingItem,
+    });
+    if (swinging) {
+      this.swingElapsed += dt;
+    } else {
+      this.swingElapsed = 0;
+    }
+    this.pokeTimer = Math.max(0, this.pokeTimer - dt);
+
     // Jangan menggali, memasang blok, atau menggambar sorot bidik jika kursor di atas UI atau memegang item
     if (overUI || holdingItem) {
       resetMiningState(this.miningState);
       this.targetOverlay.clear();
+      this.updateHeldItem(equippedItemDef, isCrawling, swinging);
       return;
     }
 
@@ -586,10 +644,6 @@ export default class GameScene extends Phaser.Scene {
     const isAir = tileId === TILE_AIR;
     const inReach =
       inBounds && isInReach(player.body.center.x, player.body.center.y, col, row, REACH_TILES, TILE_SIZE);
-
-    const equippedSlot = this.inventory.slots[this.selectedSlot];
-    const equippedItemId = equippedSlot?.itemId ?? null;
-    const equippedItemDef = equippedItemId ? ITEMS[equippedItemId] : null;
 
     if (isAir) {
       resetMiningState(this.miningState);
@@ -618,10 +672,12 @@ export default class GameScene extends Phaser.Scene {
         }
         removeFromSlot(this.inventory, this.selectedSlot, 1);
         this.placeCooldown = PLACE_COOLDOWN;
+        this.pokeTimer = PLACE_POKE_TIME;
         this.drawTargetOverlay(col, row, true, false, false, 0);
       } else {
         this.drawTargetOverlay(col, row, inBounds, true, canPlaceNow, 0);
       }
+      this.updateHeldItem(equippedItemDef, isCrawling, swinging);
       return;
     }
 
@@ -671,6 +727,65 @@ export default class GameScene extends Phaser.Scene {
       resetMiningState(this.miningState);
       this.drawTargetOverlay(col, row, inBounds, false, canDigNow, 0);
     }
+
+    this.updateHeldItem(equippedItemDef, isCrawling, swinging);
+  }
+
+  updateHeldItem(itemDef, isCrawling, swinging) {
+    const facing = this.player.flipX ? -1 : 1;
+    const isCrouch = this.stance === 'crouch';
+    const offsetX = isCrouch ? HAND_OFFSET_X_CROUCH : HAND_OFFSET_X_STAND;
+    const offsetY = isCrouch ? HAND_OFFSET_Y_CROUCH : HAND_OFFSET_Y_STAND;
+    const handX = Math.round(this.player.body.center.x + facing * offsetX);
+    const handY = Math.round(this.player.body.bottom + offsetY);
+
+    if (this.handDebugDot) {
+      this.handDebugDot.clear();
+      this.handDebugDot.fillStyle(0xff40ff, 1);
+      this.handDebugDot.fillRect(handX - 2, handY - 2, 4, 4);
+    }
+
+    if (!this.heldItemImage) return;
+    if (!itemDef || isCrawling) {
+      this.heldItemImage.setVisible(false);
+      return;
+    }
+
+    if (itemDef.iconFrame !== this.heldItemFrame) {
+      this.heldItemImage.setFrame(itemDef.iconFrame);
+      this.heldItemFrame = itemDef.iconFrame;
+    }
+
+    const style = itemDef.heldStyle ?? 'item';
+    const poking = !swinging && (style === 'block' || style === 'item') && this.pokeTimer > 0;
+    let progress = 0;
+    if (swinging) {
+      progress = getSwingProgress(this.swingElapsed, itemDef.swingTime ?? 0.35);
+    } else if (poking) {
+      progress = Math.max(0, Math.min(1, 1 - this.pokeTimer / PLACE_POKE_TIME));
+    }
+
+    const pose = getHeldPose({
+      style,
+      facing,
+      swinging,
+      poking,
+      progress,
+      restDeg: HELD_REST_ANGLE_DEG,
+      startDeg: SWING_START_DEG,
+      endDeg: SWING_END_DEG,
+      pokeDeg: PLACE_POKE_DEG,
+      toolScale: HELD_TOOL_SCALE,
+      itemScale: HELD_ITEM_SCALE,
+    });
+
+    this.heldItemImage.setVisible(true);
+    this.heldItemImage.setOrigin(pose.flipX ? 1 : 0, 1);
+    this.heldItemImage.setFlipX(pose.flipX);
+    this.heldItemImage.setScale(pose.scale);
+    this.heldItemImage.setAngle(pose.angleDeg);
+    this.heldItemImage.setPosition(handX, handY);
+    this.heldItemImage.setDepth(this.player.depth + 1);
   }
 
   removeTile(col, row) {

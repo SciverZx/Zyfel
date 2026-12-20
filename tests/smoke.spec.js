@@ -22,5 +22,15 @@ test('game boots tanpa error', async ({ page }) => {
   await page.keyboard.press('Tab');
   await page.waitForTimeout(150);
 
+  // Pilih slot 1, tahan klik kiri di area dunia selama 500 ms, lalu lepas
+  await page.keyboard.press('1');
+  const box = await page.locator('canvas').boundingBox();
+  if (box) {
+    await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.45);
+    await page.mouse.down({ button: 'left' });
+    await page.waitForTimeout(500);
+    await page.mouse.up({ button: 'left' });
+  }
+
   expect(errors).toEqual([]);
 });
