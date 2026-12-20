@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import {
   GAME_WIDTH, GAME_HEIGHT, TILE_SIZE,
-  PLAYER_SPEED, PLAYER_JUMP, GRAVITY_Y,
+  WORLD_TILES_W, WORLD_TILES_H,
+  PLAYER_SPEED, PLAYER_JUMP, GRAVITY_Y, CAMERA_LERP,
 } from '../config.js';
 
 // Placeholder side-view: lantai blok + player yang bisa jalan dan lompat.
@@ -10,7 +11,10 @@ export default class GameScene extends Phaser.Scene {
   constructor() { super('Game'); }
 
   create() {
+    const worldW = WORLD_TILES_W * TILE_SIZE;
+    const worldH = WORLD_TILES_H * TILE_SIZE;
     this.physics.world.gravity.y = GRAVITY_Y;
+    this.physics.world.setBounds(0, 0, worldW, worldH);
 
     const groundTop = GAME_HEIGHT - TILE_SIZE * 3;
     this.ground = this.physics.add.staticGroup();
@@ -24,6 +28,9 @@ export default class GameScene extends Phaser.Scene {
     this.player.setCollideWorldBounds(true);
     this.physics.add.collider(this.player, this.ground);
 
+    this.cameras.main.setBounds(0, 0, worldW, worldH);
+    this.cameras.main.startFollow(this.player, true, CAMERA_LERP, CAMERA_LERP);
+
     this.createPlayerAnimations();
     this.player.play('player-idle');
 
@@ -32,7 +39,7 @@ export default class GameScene extends Phaser.Scene {
 
     this.add.text(6, 6, 'Placeholder side-view\nA/D gerak, W/Spasi lompat', {
       fontSize: '12px', color: '#f4f4f4',
-    });
+    }).setScrollFactor(0);
   }
 
   createPlayerAnimations() {

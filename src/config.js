@@ -18,3 +18,4 @@ export const GRAVITY_Y = 900;
 export const PLAYER_SPEED = 140;   // px/detik
 export const PLAYER_JUMP = 380;    // kecepatan lompat awal (sekitar 2,5 tile)
 export const REACH_TILES = 3;      // jangkauan gali/pasang
+export const CAMERA_LERP = 0.1;    // kehalusan gerak kamera mengikuti player
