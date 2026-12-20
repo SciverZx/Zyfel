@@ -84,9 +84,10 @@ export const STARTING_ITEMS = [
   { itemId: 'pickaxe_copper', count: 1 },
 ];
 
-// Hotbar (C2)
+// Hotbar (C2) & Inventory panel (C3)
 export const HOTBAR_SLOT_SIZE = 40;
 export const HOTBAR_SLOT_GAP = 2;
 export const HOTBAR_BOTTOM_MARGIN = 6;
-// Teks inventory sementara dari C1; hapus di task C3
-export const SHOW_TEMP_INVENTORY_TEXT = true;
+export const INVENTORY_SLOT_SIZE = 40;
+export const INVENTORY_SLOT_GAP = 2;
+export const INVENTORY_PANEL_PADDING = 12;

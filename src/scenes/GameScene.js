@@ -22,7 +22,6 @@ import {
   INVENTORY_SIZE,
   HOTBAR_SIZE,
   STARTING_ITEMS,
-  SHOW_TEMP_INVENTORY_TEXT,
 } from '../config.js';
 import {
   generateWorld,
@@ -60,6 +59,7 @@ import {
   getHotbarLayout,
   hitTestHotbar,
 } from '../logic/hotbar.js';
+import { hitTestPanel } from '../logic/inventoryUi.js';
 
 // Scene utama gameplay: dunia, player, gali (B6), pasang (B7), drop (B8), inventory (C1), hotbar (C2).
 export default class GameScene extends Phaser.Scene {
@@ -160,16 +160,9 @@ export default class GameScene extends Phaser.Scene {
       fontSize: '11px', color: '#f4f0e0', stroke: '#1a1410', strokeThickness: 3,
     }).setScrollFactor(0).setDepth(20);
 
-    // Teks inventory sementara dari C1; hapus di task C3
-    this.dropHudText = this.add.text(6, 36, '', {
-      fontSize: '11px', color: '#f8e090', stroke: '#1a1410', strokeThickness: 3,
-    }).setScrollFactor(0).setDepth(20).setVisible(SHOW_TEMP_INVENTORY_TEXT);
-
     this.stanceDebugText = this.add.text(6, 72, 'stance: stand', {
       fontSize: '11px', color: '#80f8a0', stroke: '#1a1410', strokeThickness: 3,
     }).setScrollFactor(0).setDepth(20).setVisible(DEBUG_PHYSICS);
-
-    this.updateDropHud();
   }
 
   selectHotbarSlot(slotIndex) {
@@ -179,34 +172,29 @@ export default class GameScene extends Phaser.Scene {
   }
 
   /**
-   * Cek apakah posisi kursor berada di atas area hotbar UI.
+   * Cek apakah UI scene sedang memegang item (untuk memblokir klik dunia).
+   */
+  isHoldingItem() {
+    const uiScene = this.scene.get('UI');
+    return Boolean(uiScene && uiScene.heldItem);
+  }
+
+  /**
+   * Cek apakah posisi kursor berada di atas area hotbar atau panel inventory yang terbuka.
    */
   isPointerOverUI(pointer) {
     const b = this.hotbarLayout.bounds;
     if (pointer.x >= b.x && pointer.x < b.x + b.w && pointer.y >= b.y && pointer.y < b.y + b.h) {
       return true;
     }
-    return hitTestHotbar(this.hotbarLayout, pointer.x, pointer.y) !== -1;
-  }
-
-  // Teks inventory sementara dari C1; hapus di task C3
-  updateDropHud() {
-    if (!SHOW_TEMP_INVENTORY_TEXT) return;
-    const totals = {};
-    let usedSlots = 0;
-    for (const slot of this.inventory.slots) {
-      if (!slot) continue;
-      usedSlots++;
-      totals[slot.itemId] = (totals[slot.itemId] ?? 0) + slot.count;
+    if (hitTestHotbar(this.hotbarLayout, pointer.x, pointer.y) !== -1) {
+      return true;
     }
-
-    const parts = Object.entries(totals)
-      .filter(([, count]) => count > 0)
-      .map(([itemId, count]) => `${ITEMS[itemId]?.name ?? itemId} x${count}`);
-
-    const line1 = parts.join('  ');
-    const line2 = `Slot: ${usedSlots}/${this.inventory.slots.length}`;
-    this.dropHudText.setText(line1 ? `${line1}\n${line2}` : line2);
+    const uiScene = this.scene.get('UI');
+    if (uiScene && uiScene.panelOpen && uiScene.panelLayout) {
+      return hitTestPanel(uiScene.panelLayout, pointer.x, pointer.y).insidePanel;
+    }
+    return false;
   }
 
   spawnDrop(col, row, dropInfo) {
@@ -283,7 +271,6 @@ export default class GameScene extends Phaser.Scene {
         if (isInRange(dropPos, playerPos, DROP_PICKUP_RADIUS)) {
           if (canAddItem(this.inventory, drop.itemId, drop.count)) {
             addItem(this.inventory, drop.itemId, drop.count);
-            this.updateDropHud();
             bodyObj.destroy();
             visual.destroy();
             this.drops.splice(i, 1);
@@ -293,7 +280,6 @@ export default class GameScene extends Phaser.Scene {
           const remaining = addItem(this.inventory, drop.itemId, drop.count);
           if (remaining < drop.count) {
             drop.count = remaining;
-            this.updateDropHud();
           }
         } else if (isInRange(dropPos, playerPos, DROP_MAGNET_RADIUS)) {
           const { vx, vy } = getMagnetVelocity(dropPos, playerPos, DROP_MAGNET_SPEED);
@@ -511,16 +497,17 @@ export default class GameScene extends Phaser.Scene {
     this.prevLeftDown = leftDown;
 
     const overUI = this.isPointerOverUI(pointer);
+    const holdingItem = this.isHoldingItem();
 
     // Klik kiri pada slot hotbar memilih slot tersebut (tidak menggali dunia)
-    if (leftJustDown && overUI) {
+    if (leftJustDown && overUI && !holdingItem) {
       const hitIdx = hitTestHotbar(this.hotbarLayout, pointer.x, pointer.y);
       if (hitIdx !== -1) {
         this.selectHotbarSlot(hitIdx);
       }
     }
 
-    if (!overUI && (leftDown || rightDown)) {
+    if (!overUI && !holdingItem && (leftDown || rightDown)) {
       // Saat menahan klik kiri/kanan di dunia, player menghadap ke sisi kursor
       this.setPlayerFacing(worldPoint.x < player.body.center.x);
     } else if (dir !== 0) {
@@ -567,8 +554,8 @@ export default class GameScene extends Phaser.Scene {
 
     this.updateDrops(time, dt);
 
-    // Jangan menggali, memasang blok, atau menggambar sorot bidik jika kursor di atas hotbar
-    if (overUI) {
+    // Jangan menggali, memasang blok, atau menggambar sorot bidik jika kursor di atas UI atau memegang item
+    if (overUI || holdingItem) {
       resetMiningState(this.miningState);
       this.targetOverlay.clear();
       return;
@@ -612,7 +599,6 @@ export default class GameScene extends Phaser.Scene {
           placedTile.setCollision(true);
         }
         removeFromSlot(this.inventory, this.selectedSlot, 1);
-        this.updateDropHud();
         this.placeCooldown = PLACE_COOLDOWN;
         this.drawTargetOverlay(col, row, true, false, false, 0);
       } else {
