@@ -46,7 +46,7 @@ test('mining: canMine menghormati tier alat dan status minable', () => {
 
 test('mining: aturan kind dan getEffectiveTool bekerja benar', () => {
   expect(getToolByItemId('axe')).toBe(TOOLS.axe);
-  expect(getToolByItemId('hoe')).toBeNull();
+  expect(getToolByItemId('hoe')).toBe(TOOLS.hoe);
   expect(getToolByItemId('sword_wood')).toBeNull();
 
   // Kapak cocok dengan trunk, jatuh ke hand di stone dan dirt
@@ -71,6 +71,14 @@ test('mining: aturan kind dan getEffectiveTool bekerja benar', () => {
 
   // Kapak di dirt (kind: 'any') memakai power kapak apa adanya (0.6 / 2.0 = 0.3s)
   expect(getMineTime(TILES.dirt.id, TOOLS.axe)).toBeCloseTo(TILES.dirt.hardness / TOOLS.axe.power);
+});
+
+test('mining: perilaku hoe setara tangan kosong saat menggali', () => {
+  expect(getToolByItemId('hoe')).toBe(TOOLS.hoe);
+  expect(canMine(TILES.stone.id, TOOLS.hoe)).toBe(false);
+  expect(canMine(TILES.copper_ore.id, TOOLS.hoe)).toBe(false);
+  expect(getMineTime(TILES.trunk.id, TOOLS.hoe)).toBeCloseTo(getMineTime(TILES.trunk.id, TOOLS.hand));
+  expect(getMineTime(TILES.farmland.id, TOOLS.hoe)).toBeCloseTo(getMineTime(TILES.farmland.id, TOOLS.hand));
 });
 
 test('mining: progres bertambah, hancur saat penuh, dan reset saat ganti target atau dilepas', () => {

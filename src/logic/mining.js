@@ -45,6 +45,7 @@ export function isUnbreakableRow(tileY, worldHeight, unbreakableBottomRows = UNB
 export function getEffectiveTool(tool, tileDef) {
   const current = tool ?? TOOLS.hand;
   if (!tileDef) return TOOLS.hand;
+  if (current.kind === 'hoe' && !tileDef.tillable) return TOOLS.hand;
   if (tileDef.kind === 'any' || (current.kind && current.kind === tileDef.kind)) {
     return current;
   }

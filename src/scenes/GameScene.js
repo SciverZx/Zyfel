@@ -71,6 +71,7 @@ import {
 import { canPlace } from '../logic/building.js';
 import { canStand, nextStance, getMoveSpeed, canJump } from '../logic/crouch.js';
 import { getFellResult } from '../logic/trees.js';
+import { getTillResult, getTillTarget } from '../logic/tilling.js';
 import {
   getSwingProgress,
   shouldSwing,
@@ -177,12 +178,38 @@ export default class GameScene extends Phaser.Scene {
       }
     });
     this.events.on('swing-impact', (p) => {
+      if (p?.itemId === 'hoe') {
+        const pointer = this.input.activePointer;
+        const worldPoint = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+        const { col, row } = getTileAtPoint(worldPoint.x, worldPoint.y, TILE_SIZE);
+        const inReach =
+          col >= 0 && col < WORLD_TILES_W && row >= 0 && row < WORLD_TILES_H &&
+          isInReach(this.player.body.center.x, this.player.body.center.y, col, row, REACH_TILES, TILE_SIZE);
+        const target = getTillTarget(
+          this.worldData,
+          col,
+          row,
+          inReach,
+          (id) => TILE_BY_ID[id] ?? null
+        );
+        if (target.valid) {
+          const nextTileId = getTillResult(this.worldData[row][col], (id) => TILE_BY_ID[id] ?? null);
+          if (nextTileId !== null) {
+            this.setTile(col, row, nextTileId);
+            this.events.emit('tile-tilled', { col, row });
+            return;
+          }
+        }
+      }
       if (!p?.hasTarget) return;
       const mat = getTileMaterial(p.tileId);
       const name = getHitSoundName(mat);
       if (name) {
         this.sfx?.play(name, { pitch: pickPitch(Math.random, 1, 0.08) });
       }
+    });
+    this.events.on('tile-tilled', () => {
+      this.sfx?.play('till', { pitch: pickPitch(Math.random, 1, 0.08) });
     });
     this.events.on('tile-broken', (p) => {
       const mat = getTileMaterial(p?.tileId);
@@ -849,11 +876,7 @@ export default class GameScene extends Phaser.Scene {
         canPlace(this.worldData, col, row, [playerRect], TILE_SIZE);
 
       if (rightDown && canPlaceNow && this.placeCooldown <= 0) {
-        this.worldData[row][col] = placeTileId;
-        const placedTile = this.groundLayer.putTileAt(placeTileId, col, row);
-        if (placedTile && TILE_BY_ID[placeTileId]?.solid) {
-          placedTile.setCollision(true);
-        }
+        this.setTile(col, row, placeTileId);
         removeFromSlot(this.inventory, this.selectedSlot, 1);
         this.placeCooldown = PLACE_COOLDOWN;
         this.pokeTimer = PLACE_POKE_TIME;
@@ -865,6 +888,28 @@ export default class GameScene extends Phaser.Scene {
       this.emitSwingEvents(equippedItemDef, swinging, hasValidDigTarget, TILE_AIR, isCrouch);
       this.updateHeldItem(equippedItemDef, swinging, isCrouch);
       return;
+    }
+
+    if (equippedItemId === 'hoe') {
+      const tillTarget = getTillTarget(
+        this.worldData,
+        col,
+        row,
+        inReach,
+        (id) => TILE_BY_ID[id] ?? null
+      );
+      const tileDef = TILE_BY_ID[tileId] ?? null;
+      if (
+        tillTarget.reason === 'ok' ||
+        tillTarget.reason === 'blocked_above' ||
+        (tillTarget.reason === 'out_of_reach' && tileDef?.tillable)
+      ) {
+        resetMiningState(this.miningState);
+        this.drawTargetOverlay(col, row, inBounds, false, tillTarget.valid, 0);
+        this.emitSwingEvents(equippedItemDef, swinging, false, tileId, isCrouch);
+        this.updateHeldItem(equippedItemDef, swinging, isCrouch);
+        return;
+      }
     }
 
     const tool = getToolByItemId(equippedItemId) ?? TOOLS.hand;
@@ -1029,10 +1074,21 @@ export default class GameScene extends Phaser.Scene {
     this.sfx.play('pickup', { pitch: pickPitch(Math.random, chainRatio, 0.03) });
   }
 
+  setTile(col, row, tileId) {
+    this.worldData[row][col] = tileId;
+    if (tileId === TILE_AIR) {
+      this.groundLayer.removeTileAt(col, row);
+      return;
+    }
+    const placedTile = this.groundLayer.putTileAt(tileId, col, row);
+    if (placedTile) {
+      placedTile.setCollision(Boolean(TILE_BY_ID[tileId]?.solid));
+    }
+  }
+
   removeTile(col, row, emitBreak = true) {
     const tileId = this.worldData[row][col];
-    this.worldData[row][col] = TILE_AIR;
-    this.groundLayer.removeTileAt(col, row);
+    this.setTile(col, row, TILE_AIR);
     if (emitBreak && tileId !== TILE_AIR) {
       this.events.emit('tile-broken', { tileId });
     }

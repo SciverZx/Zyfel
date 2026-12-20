@@ -49,7 +49,7 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [TODO] C7. Animasi player (idle, jalan, lompat/jatuh, serang, terluka) dari frame spritesheet
 
 ## Fase D - Farming
-- [TODO] D1. Cangkul: tanah -> lahan olahan
+- [DONE] D1. Cangkul: tanah -> lahan olahan
 - [TODO] D2. Tanam bibit di lahan (wortel, labu)
 - [TODO] D3. Pertumbuhan berbasis waktu (src/logic/farming.js, pakai timestamp, bukan per frame) + test
 - [TODO] D4. Panen (tanaman matang -> item, lahan kembali kosong)

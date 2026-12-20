@@ -18,6 +18,7 @@ const SFX_NAMES = [
   'break_ore',
   'break_wood',
   'place',
+  'till',
   'pickup',
   'jump',
   'land',
@@ -212,6 +213,10 @@ export function createSfx(game, config = {}) {
     place: (v, p) => {
       playTone({ type: 'sine', freqStart: 300, freqEnd: 200, duration: 0.06, gainVal: 0.25 * v, pitch: p });
       playNoise({ filterType: 'bandpass', freqStart: 1400, q: 2, duration: 0.03, gainVal: 0.14 * v, pitch: p });
+    },
+    till: (v, p) => {
+      playNoise({ filterType: 'lowpass', freqStart: 500, duration: 0.12, gainVal: 0.26 * v, pitch: p });
+      playTone({ type: 'sine', freqStart: 100, freqEnd: 60, duration: 0.12, gainVal: 0.28 * v, pitch: p });
     },
     pickup: (v, p) => {
       playTone({ type: 'sine', freqStart: 600, freqEnd: 900, duration: 0.08, gainVal: 0.22 * v, pitch: p });

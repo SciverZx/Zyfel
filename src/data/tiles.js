@@ -1,7 +1,7 @@
 // Definisi tile dunia Zyfel. Indeks sesuai public/assets/ASSETS.md (tiles/tileset.png).
 export const TILES = {
-  dirt: { id: 0, key: 'dirt', solid: true, minable: true, kind: 'any', material: 'dirt', hardness: 0.6, minTier: 0, drop: 'dirt' },
-  grass: { id: 1, key: 'grass', solid: true, minable: true, kind: 'any', material: 'dirt', hardness: 0.6, minTier: 0, drop: 'dirt' },
+  dirt: { id: 0, key: 'dirt', solid: true, minable: true, kind: 'any', material: 'dirt', hardness: 0.6, minTier: 0, drop: 'dirt', tillable: true, tillTo: 5 },
+  grass: { id: 1, key: 'grass', solid: true, minable: true, kind: 'any', material: 'dirt', hardness: 0.6, minTier: 0, drop: 'dirt', tillable: true, tillTo: 5 },
   stone: { id: 2, key: 'stone', solid: true, minable: true, kind: 'pickaxe', material: 'stone', hardness: 1.6, minTier: 1, drop: 'stone' },
   copper_ore: { id: 3, key: 'copper_ore', solid: true, minable: true, kind: 'pickaxe', material: 'ore', hardness: 2.2, minTier: 1, drop: 'copper_ore' },
   wood_block: { id: 4, key: 'wood_block', solid: true, minable: true, kind: 'any', material: 'wood', hardness: 0.8, minTier: 0, drop: 'wood_block' },

@@ -87,7 +87,7 @@ Angka adalah titik awal untuk balancing (taruh di file data/config, jangan hardc
 | Pickaxe batu | Gali bijih tembaga | Craft: 8 kayu + 6 batu |
 | Pickaxe tembaga | Gali semua blok, 2x lebih cepat | Craft: 8 kayu + 6 bijih tembaga |
 | Kapak | Tebang pohon lebih cepat | Craft: 6 kayu |
-| Cangkul | Mengolah tanah jadi lahan tanam | Craft: 5 kayu + 3 batu |
+| Cangkul | Mengubah tanah/rumput (bagian atas terbuka) menjadi lahan olahan; ayunan mengenai = satu tile | Craft: 5 kayu + 3 batu |
 | Pedang kayu | Melee dasar (damage 6) | Craft: 7 kayu |
 | Pedang tembaga | Melee (damage 12) | Craft: 8 bijih tembaga + 3 kayu |
 | Blok Kayu | Bahan bangunan | Craft: 1 kayu -> 2 blok kayu |
@@ -101,7 +101,7 @@ Urutan tier alat: kayu -> batu -> tembaga (mengikuti Minecraft: tier di bawah ha
 | Wortel | Bibit wortel (beli 4 koin di Pedagang, atau drop dari rumput permukaan - umum) | 90 detik | 12 koin |
 | Labu | Bibit labu (beli 10 koin di Pedagang, atau drop dari rumput di area berbatu/gua - langka) | 180 detik | 35 koin |
 
-Semua bibit bisa dibeli; drop liar hanya bonus. Rarity berbeda per lokasi (wortel umum, labu langka di area batu/gua); angka drop ada di `src/data/crops.js`.
+Semua bibit bisa dibeli; drop liar hanya bonus. Rarity berbeda per lokasi (wortel umum, labu langka di area batu/gua); angka drop ada di `src/data/crops.js`. Lahan olahan membutuhkan ruang udara kosong tepat di atasnya.
 
 ## 5b. Ekonomi
 Tanpa multiplayer, "ekonomi" diwujudkan sebagai pasar NPC dengan harga dinamis.

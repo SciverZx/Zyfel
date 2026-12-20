@@ -3,7 +3,7 @@
 Semua efek suara dibuat secara sintetis melalui Web Audio API (`src/audio/sfx.js`) tanpa file audio eksternal dan tanpa dependency baru. Satu pintu pemakaian: `sfx.play(name, { volume, pitch })`.
 
 ## Daftar Nama Suara
-- **Aksi**: `swing`, `place`, `pickup`, `jump`, `land`
+- **Aksi**: `swing`, `place`, `till`, `pickup`, `jump`, `land`
 - **Pukul tile**: `hit_dirt`, `hit_stone`, `hit_ore`, `hit_wood`
 - **Hancur tile**: `break_dirt`, `break_stone`, `break_ore`, `break_wood`
 - **Langkah kaki**: `step_dirt`, `step_stone`, `step_wood`
