@@ -26,8 +26,11 @@ export default class BootScene extends Phaser.Scene {
     box('enemy', 0xb13e53, TILE_SIZE, TILE_SIZE);
     box('tile', 0x6b4a2f, TILE_SIZE, TILE_SIZE);
     g.destroy();
-    if (window.location.search.includes('anchors')) {
+    const search = window.location.search || '';
+    if (search.includes('anchors')) {
       this.scene.start('AnchorEditor');
+    } else if (search.includes('sfx')) {
+      this.scene.start('SfxTest');
     } else {
       this.scene.start('Title');
     }

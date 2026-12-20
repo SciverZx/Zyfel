@@ -6,6 +6,7 @@ import GameScene from './scenes/GameScene.js';
 import GameOverScene from './scenes/GameOverScene.js';
 import UIScene from './scenes/UIScene.js';
 import AnchorEditorScene from './scenes/AnchorEditorScene.js';
+import SfxTestScene from './scenes/SfxTestScene.js';
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -23,7 +24,7 @@ const game = new Phaser.Game({
     },
   },
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [BootScene, TitleScene, GameScene, GameOverScene, UIScene, AnchorEditorScene],
+  scene: [BootScene, TitleScene, GameScene, GameOverScene, UIScene, AnchorEditorScene, SfxTestScene],
 });
 
 // dipakai oleh smoke test

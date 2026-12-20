@@ -229,6 +229,7 @@ export default class UIScene extends Phaser.Scene {
 
     if (this.heldItem) {
       this.showFeedback('Letakkan item dulu');
+      this.playSfx('craft_fail');
       return;
     }
 
@@ -236,11 +237,19 @@ export default class UIScene extends Phaser.Scene {
     if (res.ok) {
       this.flashRecipe = recipeIndex;
       this.flashTimer = 0.18;
+      this.playSfx('craft_ok');
     } else if (res.reason === 'missing') {
       this.showFeedback('Bahan kurang');
+      this.playSfx('craft_fail');
     } else if (res.reason === 'no_space') {
       this.showFeedback('Tas penuh');
+      this.playSfx('craft_fail');
     }
+  }
+
+  playSfx(name, opts) {
+    const sfx = this.gameScene?.sfx ?? this.registry.get('sfx');
+    if (sfx) sfx.play(name, opts);
   }
 
   showFeedback(msg) {
@@ -417,12 +426,14 @@ export default class UIScene extends Phaser.Scene {
     } else {
       this.panelOpen = true;
       this.setPanelViewsVisible(true);
+      this.playSfx('ui_open');
     }
   }
 
   closePanel() {
     if (!this.panelOpen) return;
     this.panelOpen = false;
+    this.playSfx('ui_close');
     this.hoverSlot = -1;
     this.hoverRecipe = -1;
     this.flashRecipe = -1;

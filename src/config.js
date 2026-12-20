@@ -114,3 +114,23 @@ export const HELD_FLOAT_AMPLITUDE_PX = 2;
 export const HELD_FLOAT_PERIOD = 1.8;
 export const HELD_FLOAT_ANGLE_DEG = 3;
 export const HELD_FLOAT_BLEND_TIME = 0.15;
+
+// SFX sintetis (C6c)
+export const SFX_MASTER_VOLUME = 0.5;
+export const SFX_MAX_VOICES = 16;
+export const SFX_LAND_MIN_SPEED = 260;
+export const SFX_LAND_MAX_SPEED = 650;
+export const SFX_STEP_DISTANCE_PX = 28;
+export const SFX_PICKUP_CHAIN_MS = 350;
+export const SFX_PICKUP_MAX_STEP = 6;
+export const SFX_THROTTLE_MS = {
+  hit_dirt: 60,
+  hit_stone: 60,
+  hit_ore: 60,
+  hit_wood: 60,
+  step_dirt: 90,
+  step_stone: 90,
+  step_wood: 90,
+  pickup: 30,
+  swing: 120,
+};

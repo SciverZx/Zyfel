@@ -33,7 +33,22 @@ import {
   HELD_FLOAT_PERIOD,
   HELD_FLOAT_ANGLE_DEG,
   HELD_FLOAT_BLEND_TIME,
+  SFX_STEP_DISTANCE_PX,
+  SFX_PICKUP_CHAIN_MS,
+  SFX_PICKUP_MAX_STEP,
 } from '../config.js';
+import { createSfx } from '../audio/sfx.js';
+import {
+  getTileMaterial,
+  getHitSoundName,
+  getBreakSoundName,
+  getStepSoundName,
+  pickPitch,
+  getStepInterval,
+  stepAccumulator,
+  getLandVolume,
+  getPickupPitchStep,
+} from '../logic/sfxLogic.js';
 import {
   generateWorld,
   findSurfaceRow,
@@ -143,8 +158,43 @@ export default class GameScene extends Phaser.Scene {
     this.selectedSlot = 0;
     this.hotbarLayout = getHotbarLayout(GAME_WIDTH, GAME_HEIGHT);
 
+    // Mesin SFX sintetis (C6c) - satu instance dibagikan ke UIScene lewat registry
+    this.sfx = createSfx(this.game);
+    this.registry.set('sfx', this.sfx);
+    this.lastPickupMs = null;
+    this.pickupPitchStep = 0;
+    this.prevOnGround = false;
+    this.prevVelY = 0;
+    this.stepAcc = 0;
+    this.prevPlayerX = spawnX;
+    this.muteToastTimer = 0;
+
     // Luncurkan scene UI hotbar terpisah dan hentikan saat GameScene berhenti
     this.scene.launch('UI', { game: this });
+    this.events.on('swing-start', (p) => {
+      if (p?.style === 'tool' || p?.style === 'weapon') {
+        this.sfx?.play('swing', { pitch: pickPitch(Math.random, 1, 0.08) });
+      }
+    });
+    this.events.on('swing-impact', (p) => {
+      if (!p?.hasTarget) return;
+      const mat = getTileMaterial(p.tileId);
+      const name = getHitSoundName(mat);
+      if (name) {
+        this.sfx?.play(name, { pitch: pickPitch(Math.random, 1, 0.08) });
+      }
+    });
+    this.events.on('tile-broken', (p) => {
+      const mat = getTileMaterial(p?.tileId);
+      const name = getBreakSoundName(mat);
+      if (name) {
+        this.sfx?.play(name, { pitch: pickPitch(Math.random, 1, 0.06) });
+      }
+    });
+    this.events.on('place-poke', () => {
+      this.sfx?.play('place', { pitch: pickPitch(Math.random, 1, 0.06) });
+    });
+
     this.events.once('shutdown', () => {
       if (this.scene.isActive('UI')) {
         this.scene.stop('UI');
@@ -153,6 +203,11 @@ export default class GameScene extends Phaser.Scene {
         this.heldItemImage.destroy();
         this.heldItemImage = null;
       }
+      if (this.sfx) {
+        this.sfx.destroy();
+        this.sfx = null;
+      }
+      this.registry.remove('sfx');
     });
 
     this.cameras.main.setBounds(0, 0, worldW, worldH);
@@ -186,7 +241,7 @@ export default class GameScene extends Phaser.Scene {
     this.prevLeftDown = false;
 
     this.cursors = this.input.keyboard.createCursorKeys();
-    this.keys = this.input.keyboard.addKeys('W,A,S,D,SPACE');
+    this.keys = this.input.keyboard.addKeys('W,A,S,D,SPACE,M');
     this.numKeys = [
       this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ONE),
       this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.TWO),
@@ -215,19 +270,24 @@ export default class GameScene extends Phaser.Scene {
       this.selectHotbarSlot(cycleSlot(this.selectedSlot, step, HOTBAR_SIZE));
     });
 
-    this.hudText = this.add.text(6, 6, 'A/D gerak, W/Spasi lompat, 1-9/Scroll hotbar\nKlik kiri gali, Klik kanan pasang', {
+    this.hudText = this.add.text(6, 6, 'A/D gerak, W/Spasi lompat, 1-9/Scroll hotbar\nKlik kiri gali, Klik kanan pasang, M mute', {
       fontSize: '11px', color: '#f4f0e0', stroke: '#1a1410', strokeThickness: 3,
     }).setScrollFactor(0).setDepth(20);
 
     this.stanceDebugText = this.add.text(6, 72, 'stance: stand', {
       fontSize: '11px', color: '#80f8a0', stroke: '#1a1410', strokeThickness: 3,
     }).setScrollFactor(0).setDepth(20).setVisible(DEBUG_PHYSICS);
+
+    this.muteToastText = this.add.text(GAME_WIDTH - 8, 8, '', {
+      fontSize: '11px', color: '#fff4c8', stroke: '#1a1410', strokeThickness: 3,
+    }).setOrigin(1, 0).setScrollFactor(0).setDepth(25).setVisible(false);
   }
 
   selectHotbarSlot(slotIndex) {
     if (slotIndex === this.selectedSlot) return;
     this.selectedSlot = slotIndex;
     resetMiningState(this.miningState);
+    if (this.sfx) this.sfx.play('ui_tick');
   }
 
   /**
@@ -330,6 +390,7 @@ export default class GameScene extends Phaser.Scene {
         if (isInRange(dropPos, playerPos, DROP_PICKUP_RADIUS)) {
           if (canAddItem(this.inventory, drop.itemId, drop.count)) {
             addItem(this.inventory, drop.itemId, drop.count);
+            this.playPickupSfx();
             bodyObj.destroy();
             visual.destroy();
             this.drops.splice(i, 1);
@@ -339,6 +400,7 @@ export default class GameScene extends Phaser.Scene {
           const remaining = addItem(this.inventory, drop.itemId, drop.count);
           if (remaining < drop.count) {
             drop.count = remaining;
+            this.playPickupSfx();
           }
         } else if (isInRange(dropPos, playerPos, DROP_MAGNET_RADIUS)) {
           const { vx, vy } = getMagnetVelocity(dropPos, playerPos, DROP_MAGNET_SPEED);
@@ -597,6 +659,55 @@ export default class GameScene extends Phaser.Scene {
       this.setPlayerFacing(dir < 0);
     }
 
+    // Tombol M toggle mute suara + toast singkat 1,2 detik
+    if (this.muteToastTimer > 0) {
+      this.muteToastTimer = Math.max(0, this.muteToastTimer - dt);
+      if (this.muteToastTimer === 0 && this.muteToastText) {
+        this.muteToastText.setVisible(false);
+      }
+    }
+    if (Phaser.Input.Keyboard.JustDown(k.M) && this.sfx) {
+      const nextMuted = !this.sfx.isMuted();
+      this.sfx.setMuted(nextMuted);
+      if (this.muteToastText) {
+        this.muteToastText.setText(`Suara: ${nextMuted ? 'mati' : 'nyala'}`).setVisible(true);
+        this.muteToastTimer = 1.2;
+      }
+    }
+
+    // Mendarat: transisi udara -> tanah dengan kecepatan jatuh sebelumnya
+    if (!this.prevOnGround && onGround && this.sfx) {
+      const vol = getLandVolume(this.prevVelY);
+      if (vol > 0) {
+        this.sfx.play('land', { volume: vol, pitch: pickPitch(Math.random, 1, 0.06) });
+      }
+    }
+
+    // Langkah kaki saat bergerak di tanah
+    if (onGround && Math.abs(player.body.velocity.x) > 1 && this.sfx) {
+      const dx = player.body.center.x - this.prevPlayerX;
+      const interval = getStepInterval({ stance: this.stance, baseDistancePx: SFX_STEP_DISTANCE_PX });
+      const res = stepAccumulator(this.stepAcc, dx, interval);
+      this.stepAcc = res.acc;
+      if (res.stepped) {
+        const footCol = Math.floor(player.body.center.x / TILE_SIZE);
+        const footRow = Math.floor((player.body.bottom + 2) / TILE_SIZE);
+        const footTileId =
+          footCol >= 0 && footCol < WORLD_TILES_W && footRow >= 0 && footRow < WORLD_TILES_H
+            ? this.worldData[footRow][footCol]
+            : -1;
+        const stepName = getStepSoundName(getTileMaterial(footTileId));
+        const stepVol = this.stance === 'crouch' ? 0.5 : 0.9;
+        this.sfx.play(stepName, { volume: stepVol, pitch: pickPitch(Math.random, 1, 0.1) });
+      }
+    } else if (!onGround) {
+      this.stepAcc = 0;
+    }
+
+    this.prevOnGround = onGround;
+    this.prevVelY = player.body.velocity.y;
+    this.prevPlayerX = player.body.center.x;
+
     const wantJump =
       Phaser.Input.Keyboard.JustDown(c.up) ||
       Phaser.Input.Keyboard.JustDown(k.W) ||
@@ -604,6 +715,7 @@ export default class GameScene extends Phaser.Scene {
     if (wantJump && canJump(this.stance, onGround)) {
       player.setVelocityY(-PLAYER_JUMP);
       this.jumpAnimTimer = JUMP_ANIM_MIN_TIME;
+      this.sfx?.play('jump', { pitch: pickPitch(Math.random, 1, 0.05) });
     }
 
     const uiScene = this.scene.get('UI');
@@ -704,7 +816,7 @@ export default class GameScene extends Phaser.Scene {
     if (overUI || holdingItem) {
       resetMiningState(this.miningState);
       this.targetOverlay.clear();
-      this.emitSwingEvents(equippedItemDef, swinging, hasValidDigTarget, isCrouch);
+      this.emitSwingEvents(equippedItemDef, swinging, hasValidDigTarget, TILE_AIR, isCrouch);
       this.updateHeldItem(equippedItemDef, swinging, isCrouch);
       return;
     }
@@ -750,7 +862,7 @@ export default class GameScene extends Phaser.Scene {
       } else {
         this.drawTargetOverlay(col, row, inBounds, true, canPlaceNow, 0);
       }
-      this.emitSwingEvents(equippedItemDef, swinging, hasValidDigTarget, isCrouch);
+      this.emitSwingEvents(equippedItemDef, swinging, hasValidDigTarget, TILE_AIR, isCrouch);
       this.updateHeldItem(equippedItemDef, swinging, isCrouch);
       return;
     }
@@ -781,15 +893,18 @@ export default class GameScene extends Phaser.Scene {
             TREE_LEAF_SUPPORT_RADIUS
           );
           for (const t of fell.trunks) {
-            this.removeTile(t.col, t.row);
+            this.removeTile(t.col, t.row, false);
             this.spawnDrop(t.col, t.row, { itemId: 'wood', count: 1 });
           }
           for (const l of fell.leaves) {
-            this.removeTile(l.col, l.row);
+            this.removeTile(l.col, l.row, false);
+          }
+          if (fell.trunks.length > 0) {
+            this.events.emit('tile-broken', { tileId: TILES.trunk.id });
           }
         } else {
           const dropInfo = getDropForTile(tileId);
-          this.removeTile(col, row);
+          this.removeTile(col, row, true);
           if (dropInfo) {
             this.spawnDrop(col, row, dropInfo);
           }
@@ -803,11 +918,11 @@ export default class GameScene extends Phaser.Scene {
       this.drawTargetOverlay(col, row, inBounds, false, canDigNow, 0);
     }
 
-    this.emitSwingEvents(equippedItemDef, swinging, hasValidDigTarget, isCrouch);
+    this.emitSwingEvents(equippedItemDef, swinging, hasValidDigTarget, tileId, isCrouch);
     this.updateHeldItem(equippedItemDef, swinging, isCrouch);
   }
 
-  emitSwingEvents(itemDef, swinging, hasTarget, isCrouch) {
+  emitSwingEvents(itemDef, swinging, hasTarget, tileId, isCrouch) {
     if (!swinging || !itemDef) return;
     const payload = { itemId: itemDef.id, style: itemDef.heldStyle };
 
@@ -819,7 +934,7 @@ export default class GameScene extends Phaser.Scene {
       }
       if (frameIdx === SWING_IMPACT_FRAME && !this.swingImpactEmitted) {
         this.swingImpactEmitted = true;
-        this.events.emit('swing-impact', { ...payload, hasTarget });
+        this.events.emit('swing-impact', { ...payload, hasTarget, tileId });
       }
       this.swingPrevFrame = frameIdx;
       return;
@@ -833,7 +948,7 @@ export default class GameScene extends Phaser.Scene {
     }
     if (step === 2 && !this.swingImpactEmitted) {
       this.swingImpactEmitted = true;
-      this.events.emit('swing-impact', { ...payload, hasTarget });
+      this.events.emit('swing-impact', { ...payload, hasTarget, tileId });
     }
     this.swingPrevFrame = step;
   }
@@ -899,8 +1014,27 @@ export default class GameScene extends Phaser.Scene {
     this.heldItemImage.setDepth(this.player.depth + 1);
   }
 
-  removeTile(col, row) {
+  playPickupSfx() {
+    if (!this.sfx) return;
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const diff = this.lastPickupMs === null ? null : nowMs - this.lastPickupMs;
+    this.pickupPitchStep = getPickupPitchStep(
+      diff,
+      this.pickupPitchStep,
+      SFX_PICKUP_MAX_STEP,
+      SFX_PICKUP_CHAIN_MS
+    );
+    this.lastPickupMs = nowMs;
+    const chainRatio = Math.pow(1.06, this.pickupPitchStep);
+    this.sfx.play('pickup', { pitch: pickPitch(Math.random, chainRatio, 0.03) });
+  }
+
+  removeTile(col, row, emitBreak = true) {
+    const tileId = this.worldData[row][col];
     this.worldData[row][col] = TILE_AIR;
     this.groundLayer.removeTileAt(col, row);
+    if (emitBreak && tileId !== TILE_AIR) {
+      this.events.emit('tile-broken', { tileId });
+    }
   }
 }
