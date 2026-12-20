@@ -40,7 +40,8 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [DONE] C3. Panel inventory (Tab/I): lihat dan pindah item
 - [DONE] C3b. Perbaiki crash UIScene saat masuk game
 - [DONE] C4. Crafting (src/logic/crafting.js): resep dari data + test
-- [TODO] C5. Panel crafting: daftar resep, tombol buat, cek bahan
+- [DONE] C5. Panel crafting: daftar resep, tombol buat, cek bahan
+- [TODO] D5. Tebang pohon dengan kapak (lebih cepat) -> kayu
 - [TODO] C6. Item di tangan: ikon alat diputar saat J (animasi ayun lewat kode)
 - [TODO] C7. Animasi player (idle, jalan, lompat/jatuh, serang, terluka) dari frame spritesheet
 
@@ -49,7 +50,6 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [TODO] D2. Tanam bibit di lahan (wortel, labu)
 - [TODO] D3. Pertumbuhan berbasis waktu (src/logic/farming.js, pakai timestamp, bukan per frame) + test
 - [TODO] D4. Panen (tanaman matang -> item, lahan kembali kosong)
-- [TODO] D5. Tebang pohon dengan kapak (lebih cepat) -> kayu
 
 ## Fase E - Combat
 - [TODO] E1. Logika HP & damage (src/logic/combat.js) + test

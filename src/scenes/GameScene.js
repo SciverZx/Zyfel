@@ -61,7 +61,7 @@ import {
   getHotbarLayout,
   hitTestHotbar,
 } from '../logic/hotbar.js';
-import { hitTestPanel } from '../logic/inventoryUi.js';
+import { hitTestCombined } from '../logic/craftingUi.js';
 
 // Scene utama gameplay: dunia, player, gali (B6), pasang (B7), drop (B8), inventory (C1), hotbar (C2).
 export default class GameScene extends Phaser.Scene {
@@ -156,9 +156,18 @@ export default class GameScene extends Phaser.Scene {
       this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.NINE),
     ];
 
-    // Scroll mouse untuk mengganti slot hotbar (scroll turun = slot berikutnya)
-    this.input.on('wheel', (_pointer, _gameObjects, _dx, dy) => {
+    // Scroll mouse untuk mengganti slot hotbar (scroll di panel crafting dipakai menggulir resep)
+    this.input.on('wheel', (pointer, _gameObjects, _dx, dy) => {
       if (dy === 0) return;
+      const uiScene = this.scene.get('UI');
+      if (
+        uiScene &&
+        uiScene.panelOpen &&
+        uiScene.combinedLayout &&
+        hitTestCombined(uiScene.combinedLayout, pointer.x, pointer.y).area === 'crafting'
+      ) {
+        return;
+      }
       const step = dy > 0 ? 1 : -1;
       this.selectHotbarSlot(cycleSlot(this.selectedSlot, step, HOTBAR_SIZE));
     });
@@ -187,7 +196,7 @@ export default class GameScene extends Phaser.Scene {
   }
 
   /**
-   * Cek apakah posisi kursor berada di atas area hotbar atau panel inventory yang terbuka.
+   * Cek apakah posisi kursor berada di atas area hotbar, panel inventory, atau panel crafting.
    */
   isPointerOverUI(pointer) {
     const b = this.hotbarLayout.bounds;
@@ -198,8 +207,8 @@ export default class GameScene extends Phaser.Scene {
       return true;
     }
     const uiScene = this.scene.get('UI');
-    if (uiScene && uiScene.panelOpen && uiScene.panelLayout) {
-      return hitTestPanel(uiScene.panelLayout, pointer.x, pointer.y).insidePanel;
+    if (uiScene && uiScene.panelOpen && uiScene.combinedLayout) {
+      return hitTestCombined(uiScene.combinedLayout, pointer.x, pointer.y).insidePanel;
     }
     return false;
   }

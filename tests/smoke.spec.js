@@ -16,9 +16,9 @@ test('game boots tanpa error', async ({ page }) => {
   );
   await page.waitForTimeout(1000);
 
-  // Buka lalu tutup panel inventory (Tab)
+  // Buka panel (Tab), tunggu 500 ms, tutup panel (Tab)
   await page.keyboard.press('Tab');
-  await page.waitForTimeout(150);
+  await page.waitForTimeout(500);
   await page.keyboard.press('Tab');
   await page.waitForTimeout(150);
 

@@ -91,3 +91,10 @@ export const HOTBAR_BOTTOM_MARGIN = 6;
 export const INVENTORY_SLOT_SIZE = 40;
 export const INVENTORY_SLOT_GAP = 2;
 export const INVENTORY_PANEL_PADDING = 12;
+
+// Panel crafting (C5)
+export const CRAFT_GRID_COLS = 2;
+export const CRAFT_GRID_ROWS = 4;
+export const CRAFT_PANEL_GAP = 8;
+export const CRAFT_FEEDBACK_TIME = 1.2;
+export const CRAFT_DIM_ALPHA = 0.35;
