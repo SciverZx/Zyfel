@@ -10,9 +10,6 @@ import { countItem } from './inventory.js';
 import { getMissingIngredients, canCraft } from './crafting.js';
 import { getPanelLayout, hitTestPanel } from './inventoryUi.js';
 
-/**
- * Batasi baris scroll daftar resep ke rentang 0..max(0, ceil(recipeCount/cols) - rows).
- */
 export function clampScrollRow(scrollRow, recipeCount, cols = CRAFT_GRID_COLS, rows = CRAFT_GRID_ROWS) {
   const safeCount = Math.max(0, recipeCount);
   const totalRows = Math.ceil(safeCount / cols);
@@ -21,10 +18,6 @@ export function clampScrollRow(scrollRow, recipeCount, cols = CRAFT_GRID_COLS, r
   return Math.max(0, Math.min(maxScroll, value));
 }
 
-/**
- * Hitung tata letak gabungan panel Tas (kiri) dan panel Crafting (kanan),
- * dipusatkan bersama sebagai satu kelompok di layar.
- */
 export function getCombinedLayout(viewW, viewH, recipeCount, scrollRow = 0) {
   const baseInv = getPanelLayout(viewW, viewH);
   const cols = CRAFT_GRID_COLS;
@@ -83,9 +76,6 @@ export function getCombinedLayout(viewW, viewH, recipeCount, scrollRow = 0) {
   };
 }
 
-/**
- * Uji titik (x, y) terhadap panel Tas dan panel Crafting.
- */
 export function hitTestCombined(layout, x, y) {
   if (!layout || !layout.inventory || !layout.crafting) {
     return { area: 'none', slot: -1, recipeIndex: -1, insidePanel: false };
@@ -119,9 +109,6 @@ export function hitTestCombined(layout, x, y) {
   return { area: 'none', slot: -1, recipeIndex: -1, insidePanel: false };
 }
 
-/**
- * Status ketersediaan resep menggunakan logika di src/logic/crafting.js.
- */
 export function getRecipeStatus(inv, recipe) {
   const missing = getMissingIngredients(inv, recipe);
   if (missing.length > 0) {
@@ -133,9 +120,6 @@ export function getRecipeStatus(inv, recipe) {
   return { state: 'no_space', missing: [] };
 }
 
-/**
- * Baris bahan untuk tooltip resep.
- */
 export function getIngredientLines(inv, recipe, items) {
   if (!recipe || !Array.isArray(recipe.ingredients)) return [];
   return recipe.ingredients.map((ing) => {

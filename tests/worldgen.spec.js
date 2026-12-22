@@ -75,22 +75,19 @@ test('worldgen: lapisan rumput (1 baris), tanah (5-8 baris), batu sampai dasar',
 
   for (let x = 0; x < w; x++) {
     const sy = surfaceRows[x];
-    // Di atas permukaan hanya udara atau tile pohon (batang/daun)
     for (let y = 0; y < sy; y++) {
       const tile = grid[y][x];
       expect(tile === TILE_AIR || tile === TILE_TRUNK || tile === TILE_LEAVES).toBe(true);
     }
-    // Puncak harus rumput (kecuali jika terpotong pintu masuk gua)
     if (grid[sy][x] !== TILE_AIR) {
       expect(grid[sy][x]).toBe(TILE_GRASS);
     }
 
-    // Tile solid di bawah rumput: tanah 5-8 baris lalu batu / bijih tembaga
     let dirtCount = 0;
     let seenStone = false;
     for (let y = sy + 1; y < h; y++) {
       const tile = grid[y][x];
-      if (tile === TILE_AIR) continue; // terpotong gua/pintu masuk
+      if (tile === TILE_AIR) continue;
       if (!seenStone && tile === TILE_DIRT) {
         dirtCount++;
       } else {
@@ -98,7 +95,6 @@ test('worldgen: lapisan rumput (1 baris), tanah (5-8 baris), batu sampai dasar',
         expect(tile === TILE_STONE || tile === TILE_COPPER_ORE).toBe(true);
       }
     }
-    // Pada kolom tanpa pintu masuk di dekat permukaan, jumlah tanah 5..8
     if (grid[sy][x] === TILE_GRASS && grid[sy + 1][x] === TILE_DIRT) {
       expect(dirtCount).toBeLessThanOrEqual(8);
     }
@@ -174,7 +170,6 @@ test('worldgen B3b: tidak ada udara dangkal (<CAVE_MIN_DEPTH) di luar pintu masu
   const surfaceRows = getSurfaceRows(seed, w, h);
   const grid = generateWorld(seed, w, h);
 
-  // Cari kolom-kolom yang memiliki lubang dangkal di bawah permukaan
   const shallowOpenCols = [];
   for (let x = 0; x < w; x++) {
     let hasShallowAir = false;
@@ -187,7 +182,6 @@ test('worldgen B3b: tidak ada udara dangkal (<CAVE_MIN_DEPTH) di luar pintu masu
     if (hasShallowAir) shallowOpenCols.push(x);
   }
 
-  // Kelompokkan kolom berurutan menjadi bukaan pintu masuk
   let groups = 0;
   for (let i = 0; i < shallowOpenCols.length; i++) {
     if (i === 0 || shallowOpenCols[i] > shallowOpenCols[i - 1] + 1) {
@@ -207,7 +201,6 @@ test('worldgen B3b: minimal satu tile gua dalam terhubung ke udara permukaan lew
 
   const visited = Array.from({ length: h }, () => new Uint8Array(w));
   const queue = [];
-  // Mulai BFS dari baris paling atas (udara langit)
   for (let x = 0; x < w; x++) {
     if (grid[0][x] === TILE_AIR) {
       visited[0][x] = 1;
@@ -392,11 +385,8 @@ test('worldgen B4: tidak ada pohon di area spawn, pintu masuk gua, atau di dalam
     for (let y = 0; y < h; y++) {
       const tile = grid[y][x];
       if (tile !== TILE_TRUNK && tile !== TILE_LEAVES) continue;
-      // Tidak di dalam tanah/permukaan
       expect(y).toBeLessThan(sy);
-      // Tidak di area spawn
       expect(Math.abs(x - spawnCol)).toBeGreaterThan(SPAWN_SAFE_HALF_WIDTH);
-      // Tidak di kolom pintu masuk gua (yang permukaannya udara)
       expect(grid[sy][x]).not.toBe(TILE_AIR);
     }
   }

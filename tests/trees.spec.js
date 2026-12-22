@@ -26,9 +26,7 @@ test('trees: menebang bukan batang mengembalikan daftar kosong', () => {
 
 test('trees: menebang batang bawah menghapus seluruh batang dan daun tak tertopang', () => {
   const world = createEmptyWorld(10, 10);
-  // Batang di kolom 5, baris 5..8
   for (let r = 5; r <= 8; r += 1) world[r][5] = TRUNK;
-  // Tajuk daun di sekitar puncak (baris 4..5, kolom 3..7)
   world[4][4] = LEAVES;
   world[4][5] = LEAVES;
   world[4][6] = LEAVES;
@@ -51,7 +49,6 @@ test('trees: menebang batang bawah menghapus seluruh batang dan daun tak tertopa
 
 test('trees: menebang batang tengah hanya menghapus bagian atas ke atasnya', () => {
   const world = createEmptyWorld(10, 10);
-  // Batang di kolom 5, baris 4..8
   for (let r = 4; r <= 8; r += 1) world[r][5] = TRUNK;
   world[3][5] = LEAVES;
   world[4][4] = LEAVES;
@@ -63,7 +60,6 @@ test('trees: menebang batang tengah hanya menghapus bagian atas ke atasnya', () 
     { col: 5, row: 5 },
     { col: 5, row: 6 },
   ]);
-  // Daun di baris 4 masih berjarak dy = 3 dari batang tersisa (baris 7), jadi ikut hilang
   expect(sortCoords(res.leaves)).toEqual([
     { col: 5, row: 3 },
     { col: 4, row: 4 },
@@ -73,12 +69,9 @@ test('trees: menebang batang tengah hanya menghapus bagian atas ke atasnya', () 
 
 test('trees: dua pohon berjarak 4 kolom dengan tajuk bersentuhan tidak menghapus daun milik pohon tetangga', () => {
   const world = createEmptyWorld(14, 10);
-  // Pohon A di kolom 3, baris 4..8
   for (let r = 4; r <= 8; r += 1) world[r][3] = TRUNK;
-  // Pohon B di kolom 7 (jarak 4 kolom), baris 4..8
   for (let r = 4; r <= 8; r += 1) world[r][7] = TRUNK;
 
-  // Daun di kolom 2..8 pada baris 4 (kolom 5 tepat di tengah: jarak 2 dari A dan 2 dari B)
   world[4][2] = LEAVES;
   world[4][4] = LEAVES;
   world[4][5] = LEAVES;
@@ -93,8 +86,6 @@ test('trees: dua pohon berjarak 4 kolom dengan tajuk bersentuhan tidak menghapus
     { col: 3, row: 7 },
     { col: 3, row: 8 },
   ]);
-  // Daun di kolom 5 berjarak 2 dari pohon B (kolom 7), jadi tetap tertopang!
-  // Hanya daun kolom 2 dan 4 yang hilang.
   expect(sortCoords(res.leaves)).toEqual([
     { col: 2, row: 4 },
     { col: 4, row: 4 },

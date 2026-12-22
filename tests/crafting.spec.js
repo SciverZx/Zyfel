@@ -42,32 +42,28 @@ test('crafting: validateRecipes lolos untuk RECIPES asli dan menangkap data rusa
 });
 
 test('crafting: getMissingIngredients melaporkan bahan kurang sebagian, kurang semua, dan cukup', () => {
-  const recipe = findRecipe('pickaxe_copper'); // wood x8, copper_ore x6
+  const recipe = findRecipe('pickaxe_copper');
   const inv = createInventory(10);
 
-  // Kurang semua
   expect(getMissingIngredients(inv, recipe)).toEqual([
     { itemId: 'wood', need: 8, have: 0 },
     { itemId: 'copper_ore', need: 6, have: 0 },
   ]);
 
-  // Kurang sebagian
   inv.slots[0] = { itemId: 'wood', count: 5 };
   inv.slots[1] = { itemId: 'copper_ore', count: 6 };
   expect(getMissingIngredients(inv, recipe)).toEqual([
     { itemId: 'wood', need: 8, have: 5 },
   ]);
 
-  // Cukup
   inv.slots[0].count = 8;
   expect(getMissingIngredients(inv, recipe)).toEqual([]);
 });
 
 test('crafting: canCraft dan craft menangani tas penuh serta slot yang dibebaskan', () => {
-  const pickaxeWood = findRecipe('pickaxe_wood'); // wood x8 -> pickaxe_wood x1
-  const woodBlock = findRecipe('wood_block');     // wood x1 -> wood_block x2
+  const pickaxeWood = findRecipe('pickaxe_wood');
+  const woodBlock = findRecipe('wood_block');
 
-  // Tas penuh tanpa slot bebas (sisa kayu masih ada setelah dikurangi -> no_space)
   const fullNoSpace = createInventory(1);
   fullNoSpace.slots[0] = { itemId: 'wood', count: 10 };
   const snapFull = JSON.stringify(serializeInventory(fullNoSpace));
@@ -75,14 +71,12 @@ test('crafting: canCraft dan craft menangani tas penuh serta slot yang dibebaska
   expect(craft(fullNoSpace, pickaxeWood)).toEqual({ ok: false, reason: 'no_space' });
   expect(JSON.stringify(serializeInventory(fullNoSpace))).toBe(snapFull);
 
-  // Tas penuh tapi pengurangan bahan menghabiskan 1 slot -> boleh
   const fullFreeSlot = createInventory(1);
   fullFreeSlot.slots[0] = { itemId: 'wood', count: 8 };
   expect(canCraft(fullFreeSlot, pickaxeWood)).toBe(true);
   expect(craft(fullFreeSlot, pickaxeWood)).toEqual({ ok: true, reason: 'ok' });
   expect(fullFreeSlot.slots[0]).toEqual({ itemId: 'pickaxe_wood', count: 1 });
 
-  // Gagal karena kurang bahan tidak mengubah inventory
   const missingInv = createInventory(2);
   missingInv.slots[0] = { itemId: 'wood', count: 3 };
   const snapMissing = JSON.stringify(serializeInventory(missingInv));
@@ -90,7 +84,6 @@ test('crafting: canCraft dan craft menangani tas penuh serta slot yang dibebaska
   expect(craft(missingInv, pickaxeWood)).toEqual({ ok: false, reason: 'missing' });
   expect(JSON.stringify(serializeInventory(missingInv))).toBe(snapMissing);
 
-  // wood_block menghasilkan 2 unit
   const wbInv = createInventory(2);
   wbInv.slots[0] = { itemId: 'wood', count: 1 };
   expect(craft(wbInv, woodBlock)).toEqual({ ok: true, reason: 'ok' });
@@ -99,7 +92,7 @@ test('crafting: canCraft dan craft menangani tas penuh serta slot yang dibebaska
 });
 
 test('crafting: mengurangi bahan lintas slot, alat tidak menumpuk, dan konservasi resep', () => {
-  const pickaxeWood = findRecipe('pickaxe_wood'); // wood x8 -> pickaxe_wood x1
+  const pickaxeWood = findRecipe('pickaxe_wood');
   const inv = createInventory(5);
   inv.slots[0] = { itemId: 'wood', count: 5 };
   inv.slots[1] = { itemId: 'wood', count: 12 };
@@ -112,7 +105,6 @@ test('crafting: mengurangi bahan lintas slot, alat tidak menumpuk, dan konservas
   expect(countItem(inv, 'wood')).toBe(1);
   expect(countItem(inv, 'pickaxe_wood')).toBe(2);
 
-  // Dua pickaxe_wood harus menempati dua slot berbeda (maxStack 1)
   const pickaxeSlots = inv.slots.filter((s) => s && s.itemId === 'pickaxe_wood');
   expect(pickaxeSlots).toHaveLength(2);
   expect(pickaxeSlots[0].count).toBe(1);

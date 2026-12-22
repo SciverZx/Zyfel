@@ -3,11 +3,12 @@
 Semua efek suara dibuat secara sintetis melalui Web Audio API (`src/audio/sfx.js`) tanpa file audio eksternal dan tanpa dependency baru. Satu pintu pemakaian: `sfx.play(name, { volume, pitch })`.
 
 ## Daftar Nama Suara
-- **Aksi**: `swing`, `place`, `till`, `pickup`, `jump`, `land`
+- **Aksi**: `swing`, `place`, `till`, `plant`, `harvest`, `pickup`, `jump`, `land`
+- **Combat**: `hurt`, `death`, `hit_enemy`, `enemy_die`, `slime_hop`, `slime_land`, `bat_flap`, `bat_screech`
 - **Pukul tile**: `hit_dirt`, `hit_stone`, `hit_ore`, `hit_wood`
 - **Hancur tile**: `break_dirt`, `break_stone`, `break_ore`, `break_wood`
 - **Langkah kaki**: `step_dirt`, `step_stone`, `step_wood`
-- **UI**: `ui_tick`, `ui_open`, `ui_close`, `craft_ok`, `craft_fail`
+- **UI**: `ui_tick`, `ui_open`, `ui_close`, `craft_ok`, `craft_fail`, `coin`, `coin_spend`
 
 ## Membuka Halaman Uji
 1. Jalankan `npm run dev`.

@@ -19,7 +19,19 @@ const SFX_NAMES = [
   'break_wood',
   'place',
   'till',
+  'plant',
+  'harvest',
+  'hurt',
+  'death',
+  'hit_enemy',
+  'enemy_die',
+  'slime_hop',
+  'slime_land',
+  'bat_flap',
+  'bat_screech',
   'pickup',
+  'coin',
+  'coin_spend',
   'jump',
   'land',
   'step_dirt',
@@ -32,7 +44,7 @@ const SFX_NAMES = [
   'craft_fail',
 ];
 
-const LOW_PRIORITY = new Set(['swing', 'step_dirt', 'step_stone', 'step_wood']);
+const LOW_PRIORITY = new Set(['swing', 'step_dirt', 'step_stone', 'step_wood', 'bat_flap']);
 
 function loadSettings(defaultVolume) {
   try {
@@ -47,7 +59,6 @@ function loadSettings(defaultVolume) {
       };
     }
   } catch {
-    // Abaikan jika localStorage tidak tersedia atau korup
   }
   return { muted: false, volume: defaultVolume };
 }
@@ -56,7 +67,6 @@ function saveSettings(muted, volume) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ muted, volume }));
   } catch {
-    // Abaikan jika localStorage tidak tersedia
   }
 }
 
@@ -71,10 +81,6 @@ function createWhiteNoiseBuffer(ctx, durationSec = 0.5) {
   return buffer;
 }
 
-/**
- * Mesin suara sintetis Web Audio satu pintu: sfx.play(name, opts).
- * Jika audio file dengan key yang sama ada di cache Phaser, file itu dipakai sebagai pengganti.
- */
 export function createSfx(game, config = {}) {
   const defaultVolume = config.masterVolume ?? SFX_MASTER_VOLUME;
   const maxVoices = config.maxVoices ?? SFX_MAX_VOICES;
@@ -117,7 +123,6 @@ export function createSfx(game, config = {}) {
         try {
           if (typeof n.disconnect === 'function') n.disconnect();
         } catch {
-          // Node sudah terlepas
         }
       }
     });
@@ -218,8 +223,61 @@ export function createSfx(game, config = {}) {
       playNoise({ filterType: 'lowpass', freqStart: 500, duration: 0.12, gainVal: 0.26 * v, pitch: p });
       playTone({ type: 'sine', freqStart: 100, freqEnd: 60, duration: 0.12, gainVal: 0.28 * v, pitch: p });
     },
+    plant: (v, p) => {
+      playNoise({ filterType: 'bandpass', freqStart: 950, q: 2.0, duration: 0.1, gainVal: 0.14 * v, pitch: p });
+      playTone({ type: 'sine', freqStart: 350, freqEnd: 500, duration: 0.1, gainVal: 0.2 * v, pitch: p });
+    },
+    harvest: (v, p) => {
+      playNoise({ filterType: 'bandpass', freqStart: 1200, q: 1.8, duration: 0.1, gainVal: 0.16 * v, pitch: p });
+      playTone({ type: 'sine', freqStart: 500, freqEnd: 800, duration: 0.08, gainVal: 0.22 * v, pitch: p });
+    },
+    hurt: (v, p) => {
+      playNoise({ filterType: 'bandpass', freqStart: 700, q: 1.6, duration: 0.12, gainVal: 0.26 * v, pitch: p });
+      playTone({ type: 'sine', freqStart: 320, freqEnd: 150, duration: 0.15, gainVal: 0.28 * v, pitch: p });
+    },
+    death: (v, p) => {
+      playNoise({ filterType: 'lowpass', freqStart: 420, freqEnd: 120, duration: 0.5, gainVal: 0.24 * v, pitch: p });
+      playTone({ type: 'triangle', freqStart: 400, freqEnd: 180, duration: 0.28, gainVal: 0.26 * v, pitch: p });
+      playTone({ type: 'sawtooth', freqStart: 220, freqEnd: 90, duration: 0.45, gainVal: 0.18 * v, startDelay: 0.12, pitch: p });
+    },
+    hit_enemy: (v, p) => {
+      playTone({ type: 'triangle', freqStart: 520, freqEnd: 220, duration: 0.025, gainVal: 0.16 * v, pitch: p });
+      playNoise({ filterType: 'bandpass', freqStart: 1050, q: 2.2, duration: 0.08, gainVal: 0.22 * v, pitch: p });
+      playTone({ type: 'sine', freqStart: 260, freqEnd: 160, duration: 0.08, gainVal: 0.28 * v, pitch: p });
+    },
+    enemy_die: (v, p) => {
+      playNoise({ filterType: 'lowpass', freqStart: 300, freqEnd: 950, duration: 0.07, gainVal: 0.2 * v, pitch: p });
+      playNoise({ filterType: 'lowpass', freqStart: 950, freqEnd: 220, duration: 0.13, gainVal: 0.22 * v, startDelay: 0.06, pitch: p });
+      playTone({ type: 'sine', freqStart: 400, freqEnd: 120, duration: 0.2, gainVal: 0.24 * v, pitch: p });
+    },
+    slime_hop: (v, p) => {
+      playTone({ type: 'sine', freqStart: 180, freqEnd: 320, duration: 0.09, gainVal: 0.22 * v, pitch: p });
+      playNoise({ filterType: 'bandpass', freqStart: 850, q: 2.4, duration: 0.07, gainVal: 0.12 * v, pitch: p });
+    },
+    slime_land: (v, p) => {
+      playNoise({ filterType: 'lowpass', freqStart: 360, freqEnd: 140, duration: 0.1, gainVal: 0.24 * v, pitch: p });
+      playTone({ type: 'sine', freqStart: 140, freqEnd: 65, duration: 0.09, gainVal: 0.24 * v, pitch: p });
+    },
+    bat_flap: (v, p) => {
+      playNoise({ filterType: 'bandpass', freqStart: 1200, q: 2.0, duration: 0.05, gainVal: 0.07 * v, pitch: p });
+      playTone({ type: 'sine', freqStart: 700, freqEnd: 500, duration: 0.05, gainVal: 0.05 * v, pitch: p });
+    },
+    bat_screech: (v, p) => {
+      playTone({ type: 'sine', freqStart: 1800, freqEnd: 3200, duration: 0.14, gainVal: 0.14 * v, pitch: p });
+      playTone({ type: 'sine', freqStart: 1950, freqEnd: 3050, duration: 0.12, gainVal: 0.06 * v, startDelay: 0.02, pitch: p });
+      playNoise({ filterType: 'highpass', freqStart: 2600, duration: 0.1, gainVal: 0.06 * v, pitch: p });
+    },
     pickup: (v, p) => {
       playTone({ type: 'sine', freqStart: 600, freqEnd: 900, duration: 0.08, gainVal: 0.22 * v, pitch: p });
+    },
+    coin: (v, p) => {
+      playTone({ type: 'sine', freqStart: 1320, freqEnd: 1320, duration: 0.05, gainVal: 0.18 * v, startDelay: 0, pitch: p });
+      playTone({ type: 'sine', freqStart: 1760, freqEnd: 1760, duration: 0.05, gainVal: 0.2 * v, startDelay: 0.045, pitch: p });
+      playNoise({ filterType: 'highpass', freqStart: 3200, duration: 0.025, gainVal: 0.08 * v, startDelay: 0, pitch: p });
+    },
+    coin_spend: (v, p) => {
+      playTone({ type: 'triangle', freqStart: 1100, freqEnd: 1040, duration: 0.06, gainVal: 0.16 * v, startDelay: 0, pitch: p });
+      playTone({ type: 'triangle', freqStart: 800, freqEnd: 740, duration: 0.06, gainVal: 0.18 * v, startDelay: 0.05, pitch: p });
     },
     jump: (v, p) => {
       playTone({ type: 'sine', freqStart: 250, freqEnd: 450, duration: 0.12, gainVal: 0.18 * v, pitch: p });
@@ -281,7 +339,6 @@ export function createSfx(game, config = {}) {
     const p = Math.max(0.4, Math.min(2.5, opts.pitch ?? 1));
     if (v <= 0) return;
 
-    // Jalur penggantian aset audio final (S13)
     if (game?.cache?.audio?.exists?.(name) && game?.sound?.play) {
       game.sound.play(name, { volume: v * volume, rate: p });
       return;
@@ -297,7 +354,6 @@ export function createSfx(game, config = {}) {
     try {
       synths[name](v, p);
     } catch {
-      // Jangan pernah mematahkan gameplay karena error audio
     }
   }
 
@@ -330,7 +386,6 @@ export function createSfx(game, config = {}) {
       try {
         masterGain.disconnect();
       } catch {
-        // Abaikan
       }
       masterGain = null;
     }

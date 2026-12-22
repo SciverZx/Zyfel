@@ -8,11 +8,10 @@ const CARDINAL_DIRS = [
   [1, 0],
 ];
 
-/**
- * Cek apakah dua kotak AABB { x, y, w, h } saling tumpang tindih.
- * Hanya menyentuh tepi (tanpa overlap area) dianggap false agar pillar jump tetap bisa.
- */
 export function rectsOverlap(a, b) {
+  if (!a || !b || a.w <= 0 || a.h <= 0 || b.w <= 0 || b.h <= 0) {
+    return false;
+  }
   return (
     a.x < b.x + b.w &&
     a.x + a.w > b.x &&
@@ -21,25 +20,18 @@ export function rectsOverlap(a, b) {
   );
 }
 
-/**
- * Cek apakah blok bisa dipasang di (col, row):
- * (a) di dalam batas dunia,
- * (b) tile target adalah udara (-1),
- * (c) minimal satu dari 4 tetangga bukan udara (tidak melayang),
- * (d) kotak tile tidak tumpang tindih dengan salah satu rect di rectsToAvoid.
- */
-export function canPlace(world, col, row, rectsToAvoid = [], tileSize = TILE_SIZE) {
+export function canPlace(world, col, row, rectsToAvoid = [], tileSize = TILE_SIZE, isBlocked = null) {
   if (!world || world.length === 0 || !world[0]) return false;
   const height = world.length;
   const width = world[0].length;
 
-  // (a) Dalam dunia
   if (col < 0 || col >= width || row < 0 || row >= height) return false;
 
-  // (b) Tile target harus udara
   if (world[row][col] !== TILE_AIR) return false;
 
-  // (c) Minimal 1 tetangga non-udara
+  if (typeof isBlocked === 'function' && isBlocked(col, row)) return false;
+  if (isBlocked instanceof Set && isBlocked.has(`${col},${row}`)) return false;
+
   const hasNeighbor = CARDINAL_DIRS.some(([dx, dy]) => {
     const nx = col + dx;
     const ny = row + dy;
@@ -48,7 +40,6 @@ export function canPlace(world, col, row, rectsToAvoid = [], tileSize = TILE_SIZ
   });
   if (!hasNeighbor) return false;
 
-  // (d) Tidak tumpang tindih dengan kotak yang dihindari (player/musuh/NPC)
   const tileRect = {
     x: col * tileSize,
     y: row * tileSize,

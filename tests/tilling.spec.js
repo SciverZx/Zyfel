@@ -23,7 +23,6 @@ test('tilling: canTill benar untuk dirt/grass terbuka dan false untuk kasus terh
   expect(canTill(world, 6, 4, getTileDef)).toBe(false);
   expect(canTill(world, 7, 4, getTileDef)).toBe(false);
 
-  // Terhalang tile solid, batang, atau daun
   world[3][3] = TILES.dirt.id;
   expect(canTill(world, 3, 4, getTileDef)).toBe(false);
   world[3][3] = TILES.trunk.id;
@@ -31,7 +30,6 @@ test('tilling: canTill benar untuk dirt/grass terbuka dan false untuk kasus terh
   world[3][3] = TILES.leaves.id;
   expect(canTill(world, 3, 4, getTileDef)).toBe(false);
 
-  // Baris 0, luar dunia, dan baris bawah tak tergali
   world[0][2] = TILES.dirt.id;
   expect(canTill(world, 2, 0, getTileDef)).toBe(false);
   expect(canTill(world, -1, 4, getTileDef)).toBe(false);

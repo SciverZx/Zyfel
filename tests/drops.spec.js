@@ -1,12 +1,17 @@
 import { test, expect } from '@playwright/test';
 import {
   getDropForTile,
+  getBonusDrops,
+  getEnemyDrops,
+  validateDropTable,
   isInRange,
   getMagnetVelocity,
   shouldDespawn,
 } from '../src/logic/drops.js';
 import { TILES } from '../src/data/tiles.js';
 import { ITEMS } from '../src/data/items.js';
+import { ENEMIES } from '../src/data/enemies.js';
+import { createRng } from '../src/logic/worldgen.js';
 
 test('drops: getDropForTile benar untuk semua jenis tile', () => {
   expect(getDropForTile(TILES.dirt.id)).toEqual({ itemId: 'dirt', count: 1 });
@@ -35,7 +40,6 @@ test('drops: getMagnetVelocity mengarah ke player dengan besar sesuai speed', ()
   expect(v.vy).toBeCloseTo(176);
   expect(Math.hypot(v.vx, v.vy)).toBeCloseTo(220);
 
-  // Tepat di posisi yang sama -> tidak NaN
   expect(getMagnetVelocity({ x: 50, y: 50 }, { x: 50, y: 50 }, 220)).toEqual({ vx: 0, vy: 0 });
 });
 
@@ -58,5 +62,85 @@ test('items: setiap item punya iconFrame unik dalam rentang 0-18 dan maxStack > 
     expect(item.maxStack).toBeGreaterThan(0);
     expect(typeof item.name).toBe('string');
     expect(item.name.length).toBeGreaterThan(0);
+  }
+});
+
+test('drops: getBonusDrops dengan rng tetap dan tile tanpa bonusDrops', () => {
+  expect(getBonusDrops(TILES.grass, () => 0.05)).toEqual([{ itemId: 'carrot_seed', count: 1 }]);
+  expect(getBonusDrops(TILES.grass, () => 0.12)).toEqual([]);
+  expect(getBonusDrops(TILES.grass, () => 0.99)).toEqual([]);
+  expect(getBonusDrops(TILES.dirt, () => 0)).toEqual([]);
+  expect(getBonusDrops(TILES.stone, () => 0)).toEqual([]);
+  expect(getBonusDrops(null, () => 0)).toEqual([]);
+  expect(getDropForTile(TILES.grass.id)).toEqual({ itemId: 'dirt', count: 1 });
+});
+
+test('drops: getEnemyDrops deterministik, validasi entri rusak, dan distribusi', () => {
+  const table = [
+    { itemId: 'gel', chance: 1.0, min: 1, max: 3 },
+    { itemId: 'bat_wing', chance: 0.7, min: 1, max: 1 },
+  ];
+
+  expect(getEnemyDrops(table, () => 0)).toEqual([
+    { itemId: 'gel', count: 1 },
+    { itemId: 'bat_wing', count: 1 },
+  ]);
+
+  expect(getEnemyDrops(table, () => 0.999)).toEqual([
+    { itemId: 'gel', count: 3 },
+  ]);
+
+  const invalid = [
+    { itemId: 123, chance: 1, min: 1, max: 1 },
+    { itemId: 'gel', chance: -0.1, min: 1, max: 1 },
+    { itemId: 'gel', chance: 1.5, min: 1, max: 1 },
+    { itemId: 'gel', chance: 1, min: 0, max: 1 },
+    { itemId: 'gel', chance: 1, min: 3, max: 2 },
+    null,
+  ];
+  expect(getEnemyDrops(invalid, () => 0)).toEqual([]);
+  expect(getEnemyDrops([], () => 0)).toEqual([]);
+  expect(getEnemyDrops(undefined, () => 0)).toEqual([]);
+
+  const rng = createRng(12345);
+  const samples = 1000;
+  let wingDrops = 0;
+  for (let i = 0; i < samples; i += 1) {
+    const res = getEnemyDrops(table, rng);
+    const gel = res.find((d) => d.itemId === 'gel');
+    expect(gel).toBeTruthy();
+    expect(gel.count).toBeGreaterThanOrEqual(1);
+    expect(gel.count).toBeLessThanOrEqual(3);
+    if (res.some((d) => d.itemId === 'bat_wing')) {
+      wingDrops += 1;
+    }
+  }
+  const wingRatio = wingDrops / samples;
+  expect(Math.abs(wingRatio - 0.7)).toBeLessThanOrEqual(0.05);
+});
+
+test('drops: validateDropTable dan data musuh asli', () => {
+  expect(validateDropTable(ENEMIES.slime.drops, ITEMS)).toEqual([]);
+  expect(validateDropTable(ENEMIES.cave_bat.drops, ITEMS)).toEqual([]);
+  expect(validateDropTable(ENEMIES.dummy.drops, ITEMS)).toEqual([]);
+
+  const bad = [
+    { itemId: 'item_tidak_ada', chance: 0.5, min: 1, max: 1 },
+    { itemId: 'gel', chance: 2, min: 0, max: -1 },
+  ];
+  const errs = validateDropTable(bad, ITEMS);
+  expect(errs.length).toBeGreaterThanOrEqual(4);
+
+  expect(ENEMIES.slime.drops[0].itemId).toBe('gel');
+  expect(ENEMIES.cave_bat.drops[0].itemId).toBe('bat_wing');
+  expect(ENEMIES.dummy.drops).toBeUndefined();
+  expect(ENEMIES.dummy.spawn).toBeUndefined();
+
+  for (const [, def] of Object.entries(ENEMIES)) {
+    if (def.spawn) {
+      expect(def.spawn.cap).toBeGreaterThan(0);
+      expect(def.spawn.weight).toBeGreaterThan(0);
+      expect(['surface', 'cave']).toContain(def.spawn.zone);
+    }
   }
 });

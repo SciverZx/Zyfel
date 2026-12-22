@@ -46,25 +46,29 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [DONE] C6b. Item menempel di tangan + ayunan lewat animasi lengan
 - [DONE] C6d. Animasi item mengambang saat diam
 - [DONE] C6c. SFX sintetis (Web Audio)
+- [DONE] C6e. Ayunan dan item terlihat saat jongkok dan crawl
 - [TODO] C7. Animasi player (idle, jalan, lompat/jatuh, serang, terluka) dari frame spritesheet
 
 ## Fase D - Farming
 - [DONE] D1. Cangkul: tanah -> lahan olahan
-- [TODO] D2. Tanam bibit di lahan (wortel, labu)
-- [TODO] D3. Pertumbuhan berbasis waktu (src/logic/farming.js, pakai timestamp, bukan per frame) + test
-- [TODO] D4. Panen (tanaman matang -> item, lahan kembali kosong)
+- [DONE] D2. Tanam bibit di lahan (wortel, labu)
+- [DONE] D3. Pertumbuhan berbasis waktu (src/logic/farming.js, pakai timestamp, bukan per frame) + test
+- [DONE] D4. Panen (tanaman matang -> item, lahan kembali kosong)
 
 ## Fase E - Combat
-- [TODO] E1. Logika HP & damage (src/logic/combat.js) + test
-- [TODO] E2. Serangan melee (klik kiri dengan pedang mengarah ke posisi kursor, player menghadap kursor): hitbox di depan, cooldown, knockback
-- [TODO] E3. Slime: lompat mendekati player, damage saat bersentuhan
-- [TODO] E4. Cave Bat: terbang mengejar jika dekat
-- [TODO] E5. Spawner musuh (batas jumlah, jauh dari player, sesuai zona) + drop loot
-- [TODO] E6. Player mati -> GameOver -> respawn (koin -20%)
+- [DONE] E1. Logika HP & damage (src/logic/combat.js) + test
+- [DONE] E2. Serangan melee (klik kiri dengan pedang mengarah ke posisi kursor, player menghadap kursor): hitbox di depan, cooldown, knockback
+- [DONE] E2b. Komitmen ayunan: satu klik menghasilkan satu ayunan penuh
+- [DONE] E3. Slime: lompat mendekati player, damage saat bersentuhan
+- [DONE] E3b. Perbaiki ReferenceError WORLD_H dan tambah pengaman nama tak terdefinisi
+- [DONE] E3c. Perbaiki enemy.isAlive dan uji siklus hidup musuh
+- [DONE] E4. Cave Bat: terbang mengejar jika dekat
+- [DONE] E5. Spawner musuh (batas jumlah, jauh dari player, sesuai zona) + drop loot
+- [DONE] E6. Player mati -> GameOver -> respawn (koin -20%)
 - [TODO] E7. HUD HP (bar nyawa) + update saat kena damage/heal
 
 ## Fase F - Ekonomi
-- [TODO] F1. Sistem koin (inventory + HUD)
+- [DONE] F1. Sistem koin (inventory + HUD)
 - [TODO] F2. NPC Pedagang: berdiri di dunia, interaksi tombol F
 - [TODO] F3. Logika pasar (src/logic/market.js): harga dasar, pengali 0.6-1.4, turun saat dijual, pulih seiring waktu, spread beli/jual + test
 - [TODO] F4. UI toko: beli dan jual, tampilkan harga dan tren

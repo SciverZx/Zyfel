@@ -24,7 +24,8 @@ import {
   HOTBAR_SIZE,
   STARTING_ITEMS,
   HAND_FALLBACK_ANCHOR,
-  SWING_IMPACT_FRAME,
+  SWING_IMPACT_AT,
+  SWING_INPUT_BUFFER_MS,
   HELD_BLOCK_SCALE,
   HELD_TOOL_SCALE,
   PLACE_POKE_TIME,
@@ -33,9 +34,67 @@ import {
   HELD_FLOAT_PERIOD,
   HELD_FLOAT_ANGLE_DEG,
   HELD_FLOAT_BLEND_TIME,
+  CROUCH_SWING_START_DEG,
+  CROUCH_SWING_END_DEG,
+  CROUCH_SWING_THRUST_PX,
   SFX_STEP_DISTANCE_PX,
   SFX_PICKUP_CHAIN_MS,
   SFX_PICKUP_MAX_STEP,
+  CROP_REMOVE_TIME,
+  CROP_HARVEST_TIME,
+  CROP_GROW_SPEED,
+  GAME_CLOCK_MAX_STEP_MS,
+  CROP_CHECK_INTERVAL_MS,
+  DEBUG_TIME_SKIP_SEC,
+  CROP_SINK_PX,
+  PLAYER_MAX_HP,
+  PLAYER_DEFENSE,
+  PLAYER_INVULN_MS,
+  PLAYER_KNOCKBACK_X,
+  PLAYER_KNOCKBACK_Y,
+  HURT_CONTROL_LOCK_MS,
+  PLAYER_HURT_ANIM_MS,
+  PLAYER_HURT_TINT_MS,
+  PLAYER_BLINK_PERIOD_MS,
+  PLAYER_REGEN_DELAY_MS,
+  PLAYER_REGEN_PER_SEC,
+  COIN_ITEM_ID,
+  COIN_SOUND_THROTTLE_MS,
+  DEATH_COIN_LOSS_RATE,
+  GAMEOVER_DELAY_MS,
+  RESPAWN_INVULN_MS,
+  RESPAWN_CLEAR_RADIUS_PX,
+  HAND_DAMAGE,
+  HAND_REACH_PX,
+  HAND_HIT_HEIGHT_PX,
+  HAND_KNOCKBACK,
+  ENEMY_KNOCKBACK_Y,
+  MAX_ENEMIES,
+  DAMAGE_TEXT_MAX,
+  DAMAGE_TEXT_LIFETIME_MS,
+  DAMAGE_TEXT_RISE_PX,
+  DUMMY_SPAWN_OFFSET_PX,
+  SFX_ENEMY_HEAR_RANGE_PX,
+  BAT_SOUND_RANGE_PX,
+  SPAWNER_ENABLED,
+  SPAWN_CHECK_INTERVAL_MS,
+  SPAWN_GRACE_MS,
+  SPAWN_RESPAWN_GRACE_MS,
+  DESPAWN_CHECK_INTERVAL_MS,
+  SPAWN_ATTEMPTS,
+  SPAWN_CHANCE,
+  SPAWN_MIN_DIST_PX,
+  SPAWN_MAX_DIST_PX,
+  SPAWN_VIEW_MARGIN_PX,
+  SPAWN_CAP_RADIUS_PX,
+  DESPAWN_DIST_PX,
+  SPAWN_NO_ENEMY_RADIUS_TILES,
+  SURFACE_ZONE_MAX_DEPTH_TILES,
+  CAVE_ZONE_MIN_DEPTH_TILES,
+  BAT_SPAWN_MIN_DEPTH_TILES,
+  BAT_OPEN_RADIUS_TILES,
+  SPAWN_DROP_TOSS_VX,
+  SPAWN_DROP_TOSS_VY,
 } from '../config.js';
 import { createSfx } from '../audio/sfx.js';
 import {
@@ -48,15 +107,22 @@ import {
   stepAccumulator,
   getLandVolume,
   getPickupPitchStep,
+  getDistanceVolume,
 } from '../logic/sfxLogic.js';
 import {
   generateWorld,
+  getSurfaceRows,
   findSurfaceRow,
   TILE_AIR,
 } from '../logic/worldgen.js';
 import { TILES, SOLID_TILE_IDS, TILE_BY_ID } from '../data/tiles.js';
 import { TOOLS, getToolByItemId } from '../data/tools.js';
 import { ITEMS } from '../data/items.js';
+import { CROPS } from '../data/crops.js';
+import { ENEMIES } from '../data/enemies.js';
+import Enemy from '../entities/Enemy.js';
+import Slime from '../entities/Slime.js';
+import CaveBat from '../entities/CaveBat.js';
 import handAnchorsDefault from '../data/handAnchors.json';
 import { RECIPES } from '../data/recipes.js';
 import { validateRecipes } from '../logic/crafting.js';
@@ -68,12 +134,48 @@ import {
   resetMiningState,
   advanceMining,
 } from '../logic/mining.js';
-import { canPlace } from '../logic/building.js';
+import { canPlace, rectsOverlap } from '../logic/building.js';
 import { canStand, nextStance, getMoveSpeed, canJump } from '../logic/crouch.js';
 import { getFellResult } from '../logic/trees.js';
 import { getTillResult, getTillTarget } from '../logic/tilling.js';
 import {
-  getSwingProgress,
+  cellKey,
+  createCropState,
+  getCropAt,
+  plantCrop,
+  removeCrop,
+  getPlantTarget,
+  clampClockStep,
+  getCropStage,
+  isCropMature,
+  getRemainingSec,
+  diffCropStages,
+  canHarvest,
+  getHarvestDrops,
+  getCropAction,
+  getCropActionTime,
+} from '../logic/farming.js';
+import {
+  createHealth,
+  isDead,
+  calculateDamage,
+  applyDamage,
+  heal,
+  stepRegen,
+  getKnockback,
+  isBlinkVisible,
+} from '../logic/combat.js';
+import {
+  getAttackHitbox,
+  createSwingHitTracker,
+  startSwing,
+  markHit,
+  selectHits,
+  getEnemyKnockback,
+  formatDamageText,
+  getAttackProfile,
+} from '../logic/meleeCombat.js';
+import {
   shouldSwing,
   getAnchor,
   getHeldTransform,
@@ -81,13 +183,39 @@ import {
   getFloatOffset,
   isFloatIdle,
   stepFloatWeight,
+  shouldShowHeld,
+  getCrouchSwingTransform,
+  createSwingState,
+  stepSwingState,
+  didCrossImpact,
 } from '../logic/heldItem.js';
 import {
   getDropForTile,
+  getBonusDrops,
+  getEnemyDrops,
+  validateDropTable,
   isInRange,
   getMagnetVelocity,
   shouldDespawn,
 } from '../logic/drops.js';
+import {
+  shouldCheckSpawn,
+  shouldDespawn as shouldEnemyDespawn,
+  isOutsideView,
+  pickSpawnCandidate,
+} from '../logic/spawner.js';
+import {
+  applyDeathPenalty,
+  getEnemiesToClear,
+  formatKilledBy,
+  formatCoinLoss,
+} from '../logic/death.js';
+import {
+  getCoinCount,
+  earnCoins as earnCoinsLogic,
+  spendCoins as spendCoinsLogic,
+  diffCoins,
+} from '../logic/coins.js';
 import {
   createInventory,
   addItem,
@@ -102,7 +230,6 @@ import {
 } from '../logic/hotbar.js';
 import { hitTestCombined } from '../logic/craftingUi.js';
 
-// Scene utama gameplay: dunia, player, gali (B6), pasang (B7), drop (B8), inventory (C1), hotbar (C2).
 export default class GameScene extends Phaser.Scene {
   constructor() { super('Game'); }
 
@@ -112,11 +239,10 @@ export default class GameScene extends Phaser.Scene {
     this.physics.world.gravity.y = GRAVITY_Y;
     this.physics.world.setBounds(0, 0, worldW, worldH);
 
-    // Nonaktifkan menu klik kanan browser agar klik kanan bebas dipakai pasang blok (B7)
     this.input.mouse.disableContextMenu();
 
-    // Buat data dunia deterministik (permukaan, gua, bijih, pohon)
     this.worldData = generateWorld(WORLD_SEED, WORLD_TILES_W, WORLD_TILES_H);
+    this.surfaceRows = getSurfaceRows(WORLD_SEED, WORLD_TILES_W, WORLD_TILES_H);
     this.map = this.make.tilemap({
       data: this.worldData,
       tileWidth: TILE_SIZE,
@@ -125,41 +251,93 @@ export default class GameScene extends Phaser.Scene {
     const tileset = this.map.addTilesetImage('tileset', 'tileset', TILE_SIZE, TILE_SIZE, 0, 0);
     this.groundLayer = this.map.createLayer(0, tileset, 0, 0);
     this.groundLayer.setCollision(SOLID_TILE_IDS);
+    this.groundLayer.setDepth(0);
 
-    // Letakkan player di atas permukaan dekat tengah dunia
+    this.cropState = createCropState();
+    this.cropSprites = new Map();
+    this.cropRemoveState = { col: -1, row: -1, progress: 0 };
+    this.gameClockMs = 0;
+    this.cropCheckAccMs = 0;
+    this.cropPreviousStages = {};
+    this.lastCropHoverText = '';
+
     const spawnCol = Math.floor(WORLD_TILES_W / 2);
     const surfaceRow = findSurfaceRow(this.worldData, spawnCol);
     const spawnX = spawnCol * TILE_SIZE + TILE_SIZE / 2;
     const spawnY = surfaceRow * TILE_SIZE - (PLAYER_BODY_OFFSET_Y + PLAYER_BODY_H - PLAYER_H / 2);
 
+    this.spawnSafeCol = spawnCol;
+    this.spawnPoint = { x: spawnX, y: spawnY };
+    this.playerHealth = createHealth(PLAYER_MAX_HP);
+    this.hurtControlLockUntilMs = 0;
+    this.hurtAnimUntilMs = 0;
+    this.hurtTintUntilMs = 0;
+    this.isDeadFlow = false;
+    this.gameOverAtMs = null;
+    this.lastDamageSource = null;
+
     this.player = this.physics.add.sprite(spawnX, spawnY, 'player');
+    this.player.setDepth(2);
     this.player.body.setSize(PLAYER_BODY_W, PLAYER_BODY_H);
     this.player.body.setOffset(PLAYER_BODY_OFFSET_X, PLAYER_BODY_OFFSET_Y);
     this.player.setCollideWorldBounds(true);
     this.physics.add.collider(this.player, this.groundLayer);
 
-    // Grup drop item memakai collision dunia yang sama dengan player (B8)
-    // Body fisika dipisah dari visual agar animasi mengambang tidak menggetarkan body (B1d)
     this.dropsGroup = this.physics.add.group();
     this.physics.add.collider(this.dropsGroup, this.groundLayer);
     this.drops = [];
 
-    // Validasi resep crafting sekali saat masuk game (tanpa menghentikan game)
+    this.enemies = new Map();
+    this.nextEnemyId = 1;
+    this.enemiesGroup = this.physics.add.group();
+    this.physics.add.collider(this.enemiesGroup, this.groundLayer);
+    this.spawnerEnabled = SPAWNER_ENABLED;
+    this.spawnGraceUntilMs = this.gameClockMs + SPAWN_GRACE_MS;
+    this.lastSpawnCheckMs = 0;
+    this.lastDespawnCheckMs = 0;
+    this.swingTracker = createSwingHitTracker();
+    this.damageTextPool = [];
+    this.damageTextIndex = 0;
+    for (let i = 0; i < DAMAGE_TEXT_MAX; i += 1) {
+      const txt = this.add.text(0, 0, '', {
+        fontSize: '10px',
+        color: '#ffffff',
+        stroke: '#1a1410',
+        strokeThickness: 3,
+      }).setOrigin(0.5, 1).setDepth(24).setVisible(false);
+      this.damageTextPool.push({
+        text: txt,
+        active: false,
+        startTimeMs: 0,
+        startX: 0,
+        startY: 0,
+      });
+    }
+    this.attackDebugGraphics = this.add.graphics().setDepth(15);
+    this.attackDebugRect = null;
+    this.attackDebugUntilMs = 0;
+
     for (const err of validateRecipes(RECIPES, ITEMS)) {
       console.error(`[Recipes] ${err}`);
     }
+    for (const [kind, def] of Object.entries(ENEMIES)) {
+      for (const err of validateDropTable(def.drops, ITEMS)) {
+        console.error(`[Enemies:${kind}] ${err}`);
+      }
+    }
 
-    // Inventory utama (C1) & slot hotbar terpilih (C2)
     this.inventory = createInventory(INVENTORY_SIZE);
     for (const entry of STARTING_ITEMS) {
       if (entry && entry.itemId && entry.count > 0) {
         addItem(this.inventory, entry.itemId, entry.count);
       }
     }
+    this.lastCoinCount = getCoinCount(this.inventory);
+    this.lastCoinSoundMs = -Infinity;
+    this.coinDebugMsg = '';
     this.selectedSlot = 0;
     this.hotbarLayout = getHotbarLayout(GAME_WIDTH, GAME_HEIGHT);
 
-    // Mesin SFX sintetis (C6c) - satu instance dibagikan ke UIScene lewat registry
     this.sfx = createSfx(this.game);
     this.registry.set('sfx', this.sfx);
     this.lastPickupMs = null;
@@ -170,14 +348,15 @@ export default class GameScene extends Phaser.Scene {
     this.prevPlayerX = spawnX;
     this.muteToastTimer = 0;
 
-    // Luncurkan scene UI hotbar terpisah dan hentikan saat GameScene berhenti
     this.scene.launch('UI', { game: this });
     this.events.on('swing-start', (p) => {
+      startSwing(this.swingTracker);
       if (p?.style === 'tool' || p?.style === 'weapon') {
         this.sfx?.play('swing', { pitch: pickPitch(Math.random, 1, 0.08) });
       }
     });
     this.events.on('swing-impact', (p) => {
+      const { hitCount } = this.performMeleeHitCheck(p);
       if (p?.itemId === 'hoe') {
         const pointer = this.input.activePointer;
         const worldPoint = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
@@ -201,11 +380,57 @@ export default class GameScene extends Phaser.Scene {
           }
         }
       }
-      if (!p?.hasTarget) return;
+      if (hitCount > 0 || !p?.hasTarget) return;
       const mat = getTileMaterial(p.tileId);
       const name = getHitSoundName(mat);
       if (name) {
         this.sfx?.play(name, { pitch: pickPitch(Math.random, 1, 0.08) });
+      }
+    });
+    this.events.on('enemy-killed', (p) => {
+      this.sfx?.play('enemy_die', { pitch: pickPitch(Math.random, 1, 0.08) });
+      const kind = p?.kind;
+      const def = kind ? ENEMIES[kind] : null;
+      if (def?.drops) {
+        const dropList = getEnemyDrops(def.drops, Math.random);
+        for (const dropInfo of dropList) {
+          this.spawnDropAt(p.x, p.y, dropInfo, {
+            vx: (Math.random() * 2 - 1) * SPAWN_DROP_TOSS_VX,
+            vy: -SPAWN_DROP_TOSS_VY * (0.85 + Math.random() * 0.3),
+          });
+        }
+      }
+    });
+    this.events.on('enemy-hop', (p) => {
+      if (!this.player?.body) return;
+      const dist = Math.hypot((p?.x ?? 0) - this.player.body.center.x, (p?.y ?? 0) - this.player.body.center.y);
+      const vol = getDistanceVolume(dist, SFX_ENEMY_HEAR_RANGE_PX);
+      if (vol > 0.01) {
+        this.sfx?.play('slime_hop', { volume: vol, pitch: pickPitch(Math.random, 1, 0.08) });
+      }
+    });
+    this.events.on('enemy-land', (p) => {
+      if (!this.player?.body) return;
+      const dist = Math.hypot((p?.x ?? 0) - this.player.body.center.x, (p?.y ?? 0) - this.player.body.center.y);
+      const vol = getDistanceVolume(dist, SFX_ENEMY_HEAR_RANGE_PX);
+      if (vol > 0.01) {
+        this.sfx?.play('slime_land', { volume: vol, pitch: pickPitch(Math.random, 1, 0.08) });
+      }
+    });
+    this.events.on('enemy-aggro', (p) => {
+      if (p?.kind !== 'cave_bat' || !this.player?.body) return;
+      const dist = Math.hypot((p?.x ?? 0) - this.player.body.center.x, (p?.y ?? 0) - this.player.body.center.y);
+      const vol = getDistanceVolume(dist, BAT_SOUND_RANGE_PX);
+      if (vol > 0.01) {
+        this.sfx?.play('bat_screech', { volume: vol, pitch: pickPitch(Math.random, 1, 0.08) });
+      }
+    });
+    this.events.on('enemy-flap', (p) => {
+      if (p?.kind !== 'cave_bat' || !this.player?.body) return;
+      const dist = Math.hypot((p?.x ?? 0) - this.player.body.center.x, (p?.y ?? 0) - this.player.body.center.y);
+      const vol = getDistanceVolume(dist, BAT_SOUND_RANGE_PX);
+      if (vol > 0.01) {
+        this.sfx?.play('bat_flap', { volume: vol, pitch: pickPitch(Math.random, 1, 0.1) });
       }
     });
     this.events.on('tile-tilled', () => {
@@ -221,10 +446,114 @@ export default class GameScene extends Phaser.Scene {
     this.events.on('place-poke', () => {
       this.sfx?.play('place', { pitch: pickPitch(Math.random, 1, 0.06) });
     });
+    this.events.on('crop-planted', () => {
+      this.sfx?.play('plant', { pitch: pickPitch(Math.random, 1, 0.08) });
+    });
+    this.events.on('crop-harvested', () => {
+      this.sfx?.play('harvest', { pitch: pickPitch(Math.random, 1, 0.08) });
+    });
+    this.events.on('crop-removed', () => {
+      this.sfx?.play('break_dirt', { volume: 0.45, pitch: pickPitch(Math.random, 1.15, 0.08) });
+    });
+    this.events.on('player-hurt', () => {
+      this.sfx?.play('hurt', { pitch: pickPitch(Math.random, 1, 0.08) });
+    });
+    this.events.on('player-died', () => {
+      this.sfx?.play('death', { pitch: pickPitch(Math.random, 1, 0.05) });
+    });
+    this.events.on('coins-changed', ({ delta }) => {
+      if (!this.sfx) return;
+      const nowMs = this.gameClockMs;
+      if (nowMs - this.lastCoinSoundMs < COIN_SOUND_THROTTLE_MS) return;
+      this.lastCoinSoundMs = nowMs;
+      if (delta > 0) {
+        this.sfx.play('coin', { pitch: pickPitch(Math.random, 1, 0.03) });
+      } else if (delta < 0) {
+        this.sfx.play('coin_spend', { pitch: pickPitch(Math.random, 1, 0.03) });
+      }
+    });
 
     this.events.once('shutdown', () => {
-      if (this.scene.isActive('UI')) {
+      if (this.scene.isActive('GameOver')) {
+        this.scene.stop('GameOver');
+      }
+      if (this.scene.isActive('UI') || this.scene.isPaused('UI')) {
         this.scene.stop('UI');
+      }
+      if (this.input) {
+        this.input.enabled = true;
+      }
+      this.isDeadFlow = false;
+      this.gameOverAtMs = null;
+      this.lastDamageSource = null;
+      this.lastSpawnCheckMs = 0;
+      this.lastDespawnCheckMs = 0;
+      this.spawnGraceUntilMs = 0;
+      if (this.drops) {
+        for (const d of this.drops) {
+          d.bodyObj?.destroy();
+          d.visual?.destroy();
+        }
+        this.drops = [];
+      }
+      if (this.enemies) {
+        for (const enemy of [...this.enemies.values()]) {
+          enemy.destroy();
+        }
+        this.enemies.clear();
+      }
+      if (this.targetOverlay) {
+        this.targetOverlay.destroy();
+        this.targetOverlay = null;
+      }
+      if (this.hudText) {
+        this.hudText.destroy();
+        this.hudText = null;
+      }
+      if (this.stanceDebugText) {
+        this.stanceDebugText.destroy();
+        this.stanceDebugText = null;
+      }
+      if (this.muteToastText) {
+        this.muteToastText.destroy();
+        this.muteToastText = null;
+      }
+      this.events.off('swing-start');
+      this.events.off('swing-impact');
+      this.events.off('enemy-killed');
+      this.events.off('enemy-hop');
+      this.events.off('enemy-land');
+      this.events.off('enemy-aggro');
+      this.events.off('enemy-flap');
+      this.events.off('tile-tilled');
+      this.events.off('tile-broken');
+      this.events.off('place-poke');
+      this.events.off('crop-planted');
+      this.events.off('crop-harvested');
+      this.events.off('crop-removed');
+      this.events.off('player-hurt');
+      this.events.off('player-died');
+      this.events.off('coins-changed');
+      if (this.damageTextPool) {
+        for (const entry of this.damageTextPool) {
+          entry.text?.destroy();
+        }
+        this.damageTextPool = [];
+      }
+      if (this.attackDebugGraphics) {
+        this.attackDebugGraphics.destroy();
+        this.attackDebugGraphics = null;
+      }
+      if (this.cropSprites) {
+        for (const sprite of this.cropSprites.values()) {
+          sprite.destroy();
+        }
+        this.cropSprites.clear();
+      }
+      this.cropPreviousStages = {};
+      if (this.cropHoverText) {
+        this.cropHoverText.destroy();
+        this.cropHoverText = null;
       }
       if (this.heldItemImage) {
         this.heldItemImage.destroy();
@@ -244,14 +573,13 @@ export default class GameScene extends Phaser.Scene {
     this.createPlayerAnimations();
     this.player.play('player-idle');
 
-    // Muat data anchor tangan (opsi draft localStorage saat DEBUG_USE_ANCHOR_DRAFT true)
     this.handAnchors = this.loadHandAnchors();
 
-    // Item di tangan (C6b): buat satu kali di create() jika texture 'items' tersedia
-    this.swingElapsed = 0;
+    this.swingState = createSwingState();
     this.swingItemId = null;
-    this.swingPrevFrame = -1;
     this.swingImpactEmitted = false;
+    this.swingBufferUntilMs = 0;
+    this.swingLastResult = { started: false, completed: false, progress: 0, prevProgress: 0 };
     this.pokeTimer = 0;
     this.floatTime = 0;
     this.floatWeight = 0;
@@ -268,7 +596,7 @@ export default class GameScene extends Phaser.Scene {
     this.prevLeftDown = false;
 
     this.cursors = this.input.keyboard.createCursorKeys();
-    this.keys = this.input.keyboard.addKeys('W,A,S,D,SPACE,M');
+    this.keys = this.input.keyboard.addKeys('W,A,S,D,SPACE,M,G,Z,X,V,B,N,C,T,K,U,J');
     this.numKeys = [
       this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ONE),
       this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.TWO),
@@ -281,7 +609,6 @@ export default class GameScene extends Phaser.Scene {
       this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.NINE),
     ];
 
-    // Scroll mouse untuk mengganti slot hotbar (scroll di panel crafting dipakai menggulir resep)
     this.input.on('wheel', (pointer, _gameObjects, _dx, dy) => {
       if (dy === 0) return;
       const uiScene = this.scene.get('UI');
@@ -297,37 +624,198 @@ export default class GameScene extends Phaser.Scene {
       this.selectHotbarSlot(cycleSlot(this.selectedSlot, step, HOTBAR_SIZE));
     });
 
-    this.hudText = this.add.text(6, 6, 'A/D gerak, W/Spasi lompat, 1-9/Scroll hotbar\nKlik kiri gali, Klik kanan pasang, M mute', {
+    this.hudText = this.add.text(6, 46, 'A/D gerak, W/Spasi lompat, 1-9/Scroll hotbar\nKlik kiri gali, Klik kanan pasang, M mute', {
       fontSize: '11px', color: '#f4f0e0', stroke: '#1a1410', strokeThickness: 3,
     }).setScrollFactor(0).setDepth(20);
 
-    this.stanceDebugText = this.add.text(6, 72, 'stance: stand', {
+    this.stanceDebugText = this.add.text(6, 80, 'stance: stand', {
       fontSize: '11px', color: '#80f8a0', stroke: '#1a1410', strokeThickness: 3,
     }).setScrollFactor(0).setDepth(20).setVisible(DEBUG_PHYSICS);
+
+    this.cropHoverText = this.add.text(0, 0, '', {
+      fontSize: '10px', color: '#fff8dc', stroke: '#1a1410', strokeThickness: 3, align: 'center',
+    }).setOrigin(0.5, 1).setDepth(22).setVisible(false);
 
     this.muteToastText = this.add.text(GAME_WIDTH - 8, 8, '', {
       fontSize: '11px', color: '#fff4c8', stroke: '#1a1410', strokeThickness: 3,
     }).setOrigin(1, 0).setScrollFactor(0).setDepth(25).setVisible(false);
+
+    this.syncCropStages();
+  }
+
+  damagePlayer(amount, sourceX = undefined, opts = {}) {
+    const dealtBase = calculateDamage(amount, PLAYER_DEFENSE);
+    const invulnMs = opts.invulnMs ?? PLAYER_INVULN_MS;
+    const result = applyDamage(this.playerHealth, dealtBase, this.gameClockMs, { invulnMs });
+    if (result.blocked) {
+      return result;
+    }
+
+    this.lastDamageSource = { kind: typeof opts.sourceKind === 'string' ? opts.sourceKind : null };
+    this.playerHealth = result.health;
+    const fallbackDir = this.player?.flipX ? 1 : -1;
+    const kb = getKnockback({
+      sourceX: Number.isFinite(sourceX) ? sourceX : this.player.body.center.x,
+      targetX: this.player.body.center.x,
+      speedX: PLAYER_KNOCKBACK_X,
+      speedY: PLAYER_KNOCKBACK_Y,
+      fallbackDir,
+    });
+    this.player.setVelocity(kb.vx, kb.vy);
+    this.hurtControlLockUntilMs = this.gameClockMs + HURT_CONTROL_LOCK_MS;
+    this.hurtAnimUntilMs = this.gameClockMs + PLAYER_HURT_ANIM_MS;
+    this.hurtTintUntilMs = this.gameClockMs + PLAYER_HURT_TINT_MS;
+    this.player.setTint(0xd84838);
+
+    if (result.killed) {
+      if (!this.isDeadFlow) {
+        this.isDeadFlow = true;
+        this.gameOverAtMs = this.gameClockMs + GAMEOVER_DELAY_MS;
+        this.spawnerEnabled = false;
+        this.swingState = createSwingState();
+        this.swingItemId = null;
+        this.swingImpactEmitted = false;
+        this.swingBufferUntilMs = 0;
+        startSwing(this.swingTracker);
+        resetMiningState(this.miningState);
+        this.resetCropRemoveState();
+        this.targetOverlay?.clear();
+        const uiScene = this.scene.get('UI');
+        if (uiScene && uiScene.panelOpen && typeof uiScene.closePanel === 'function') {
+          uiScene.closePanel();
+        }
+        this.events.emit('player-died', { hp: 0, sourceX, sourceKind: this.lastDamageSource.kind });
+      }
+    } else {
+      this.events.emit('player-hurt', { amount: result.dealt, hp: result.health.hp, sourceX });
+    }
+
+    return result;
+  }
+
+  openGameOverOverlay() {
+    if (this.scene.isActive('GameOver')) return;
+    const penalty = applyDeathPenalty(this.inventory, COIN_ITEM_ID, DEATH_COIN_LOSS_RATE);
+    this.syncCoinBaseline();
+    const killedByText = formatKilledBy(this.lastDamageSource?.kind ?? null);
+    const coinLossText = formatCoinLoss(penalty.lost);
+
+    if (this.input) {
+      this.input.enabled = false;
+    }
+    const uiScene = this.scene.get('UI');
+    if (uiScene?.input) {
+      uiScene.input.enabled = false;
+    }
+    if (this.scene.isActive('UI')) {
+      this.scene.pause('UI');
+    }
+    this.scene.pause('Game');
+    this.scene.launch('GameOver', {
+      lost: penalty.lost,
+      remaining: penalty.remaining,
+      killedByText,
+      coinLossText,
+      gameScene: this,
+    });
+  }
+
+  respawnPlayer() {
+    if (this.scene.isActive('GameOver')) {
+      this.scene.stop('GameOver');
+    }
+    if (this.scene.isPaused('Game')) {
+      this.scene.resume('Game');
+    }
+    if (this.scene.isPaused('UI')) {
+      this.scene.resume('UI');
+    }
+    if (this.input) {
+      this.input.enabled = true;
+    }
+    const uiScene = this.scene.get('UI');
+    if (uiScene?.input) {
+      uiScene.input.enabled = true;
+    }
+    this.isDeadFlow = false;
+    this.gameOverAtMs = null;
+    this.lastDamageSource = null;
+    this.hurtControlLockUntilMs = 0;
+    this.hurtAnimUntilMs = 0;
+    this.hurtTintUntilMs = 0;
+    const fresh = createHealth(PLAYER_MAX_HP);
+    this.playerHealth = {
+      ...fresh,
+      invulnUntilMs: this.gameClockMs + RESPAWN_INVULN_MS,
+    };
+    this.stance = 'stand';
+    this.jumpAnimTimer = 0;
+    this.player.setPosition(this.spawnPoint.x, this.spawnPoint.y);
+    this.player.setVelocity(0, 0);
+    this.player.clearTint();
+    this.player.setAlpha(1);
+    this.applyPlayerHitbox(this.stance, this.player.flipX);
+    this.cameras.main.centerOn(this.spawnPoint.x, this.spawnPoint.y);
+    this.prevPlayerX = this.spawnPoint.x;
+    this.prevOnGround = false;
+    this.prevVelY = 0;
+    this.stepAcc = 0;
+    resetMiningState(this.miningState);
+    this.resetCropRemoveState();
+    this.targetOverlay?.clear();
+
+    if (this.enemies) {
+      const list = [];
+      for (const enemy of this.enemies.values()) {
+        list.push({
+          id: enemy.id,
+          kind: enemy.kind,
+          x: enemy.getCenterX(),
+          y: enemy.getCenterY(),
+          alive: enemy.isAlive(),
+          noAutoDespawn: Boolean(enemy.def?.noAutoDespawn),
+        });
+      }
+      const idsToClear = getEnemiesToClear(list, this.spawnPoint, RESPAWN_CLEAR_RADIUS_PX);
+      for (const id of idsToClear) {
+        const enemy = this.enemies.get(id);
+        if (enemy && !enemy.destroyed) {
+          enemy.despawn();
+        }
+      }
+    }
+
+    this.syncCoinBaseline();
+    this.spawnerEnabled = SPAWNER_ENABLED;
+    this.spawnGraceUntilMs = this.gameClockMs + SPAWN_RESPAWN_GRACE_MS;
+    this.lastSpawnCheckMs = this.gameClockMs;
+    this.events.emit('player-respawned', { x: this.spawnPoint.x, y: this.spawnPoint.y });
+  }
+
+  returnToTitle() {
+    if (this.scene.isActive('GameOver')) {
+      this.scene.stop('GameOver');
+    }
+    if (this.scene.isActive('UI') || this.scene.isPaused('UI')) {
+      this.scene.stop('UI');
+    }
+    this.scene.stop('Game');
+    this.scene.start('Title');
   }
 
   selectHotbarSlot(slotIndex) {
     if (slotIndex === this.selectedSlot) return;
     this.selectedSlot = slotIndex;
     resetMiningState(this.miningState);
+    this.resetCropRemoveState();
     if (this.sfx) this.sfx.play('ui_tick');
   }
 
-  /**
-   * Cek apakah UI scene sedang memegang item (untuk memblokir klik dunia).
-   */
   isHoldingItem() {
     const uiScene = this.scene.get('UI');
     return Boolean(uiScene && uiScene.heldItem);
   }
 
-  /**
-   * Cek apakah posisi kursor berada di atas area hotbar, panel inventory, atau panel crafting.
-   */
   isPointerOverUI(pointer) {
     const b = this.hotbarLayout.bounds;
     if (pointer.x >= b.x && pointer.x < b.x + b.w && pointer.y >= b.y && pointer.y < b.y + b.h) {
@@ -343,35 +831,67 @@ export default class GameScene extends Phaser.Scene {
     return false;
   }
 
-  spawnDrop(col, row, dropInfo) {
+  syncCoinBaseline() {
+    this.lastCoinCount = getCoinCount(this.inventory);
+  }
+
+  earnCoins(amount) {
+    const res = earnCoinsLogic(this.inventory, amount);
+    if (res.remainder > 0 && this.player?.body) {
+      this.spawnDropAt(
+        this.player.body.center.x,
+        this.player.body.center.y,
+        { itemId: COIN_ITEM_ID, count: res.remainder },
+        {
+          vx: (Math.random() * 2 - 1) * SPAWN_DROP_TOSS_VX,
+          vy: -SPAWN_DROP_TOSS_VY,
+        }
+      );
+    }
+    return res;
+  }
+
+  spendCoins(price) {
+    return spendCoinsLogic(this.inventory, price);
+  }
+
+  checkCoinChange() {
+    const current = getCoinCount(this.inventory);
+    if (current !== this.lastCoinCount) {
+      const delta = diffCoins(this.lastCoinCount, current);
+      this.lastCoinCount = current;
+      this.events.emit('coins-changed', { delta, total: current });
+    }
+  }
+
+  spawnDrop(col, row, dropInfo, opts = {}) {
+    const x = (col + 0.5) * TILE_SIZE;
+    const y = (row + 0.5) * TILE_SIZE;
+    this.spawnDropAt(x, y, dropInfo, opts);
+  }
+
+  spawnDropAt(x, y, dropInfo, opts = {}) {
     const itemDef = ITEMS[dropInfo.itemId];
     if (!itemDef) return;
 
-    // Jika melebihi MAX_DROPS, hapus yang paling tua
     while (this.drops.length >= MAX_DROPS) {
       const oldest = this.drops.shift();
       oldest.bodyObj.destroy();
       oldest.visual.destroy();
     }
 
-    const x = (col + 0.5) * TILE_SIZE;
-    const y = (row + 0.5) * TILE_SIZE;
     const size = Math.round(TILE_SIZE * DROP_ICON_SCALE);
 
-    // Body fisika tak terlihat (tidak diberi animasi/tween supaya tidak jitter)
     const bodyObj = this.add.zone(x, y, size, size);
     this.physics.add.existing(bodyObj);
     this.dropsGroup.add(bodyObj);
     bodyObj.body.setCollideWorldBounds(true);
     bodyObj.body.setBounce(0.25);
     bodyObj.body.setDragX(120);
-    // Lontaran kecil ke atas dan sedikit ke samping
-    bodyObj.body.setVelocity(
-      (Math.random() - 0.5) * 90,
-      -160 - Math.random() * 60
-    );
+    const vx = Number.isFinite(opts.vx) ? opts.vx : (Math.random() - 0.5) * 90;
+    const vy = Number.isFinite(opts.vy) ? opts.vy : (-160 - Math.random() * 60);
+    bodyObj.body.setVelocity(vx, vy);
 
-    // Visual terpisah mengikuti body + offset sinus piksel bulat
     let visual;
     if (this.textures.exists('items')) {
       visual = this.add.image(Math.round(x), Math.round(y), 'items', itemDef.iconFrame);
@@ -417,17 +937,20 @@ export default class GameScene extends Phaser.Scene {
         if (isInRange(dropPos, playerPos, DROP_PICKUP_RADIUS)) {
           if (canAddItem(this.inventory, drop.itemId, drop.count)) {
             addItem(this.inventory, drop.itemId, drop.count);
-            this.playPickupSfx();
+            if (drop.itemId !== COIN_ITEM_ID) {
+              this.playPickupSfx();
+            }
             bodyObj.destroy();
             visual.destroy();
             this.drops.splice(i, 1);
             continue;
           }
-          // Hanya sebagian yang muat: ambil sebagian dan sisakan di tanah
           const remaining = addItem(this.inventory, drop.itemId, drop.count);
           if (remaining < drop.count) {
             drop.count = remaining;
-            this.playPickupSfx();
+            if (drop.itemId !== COIN_ITEM_ID) {
+              this.playPickupSfx();
+            }
           }
         } else if (isInRange(dropPos, playerPos, DROP_MAGNET_RADIUS)) {
           const { vx, vy } = getMagnetVelocity(dropPos, playerPos, DROP_MAGNET_SPEED);
@@ -441,7 +964,6 @@ export default class GameScene extends Phaser.Scene {
         bodyObj.body.setAllowGravity(true);
       }
 
-      // Sinkronkan visual terpisah dengan koordinat piksel bulat
       let bobPx = 0;
       if (!isMagnetized && bodyObj.body.blocked.down && Math.abs(bodyObj.body.velocity.x) < 10) {
         bobPx = Math.round(Math.sin(time * 0.005 + drop.bobPhase) * 2) - 2;
@@ -504,7 +1026,7 @@ export default class GameScene extends Phaser.Scene {
         key: 'attack',
         frames: this.anims.generateFrameNumbers('player', { start: 10, end: 13 }),
         frameRate: 10,
-        repeat: -1,
+        repeat: 0,
       });
     }
   }
@@ -519,7 +1041,6 @@ export default class GameScene extends Phaser.Scene {
           if (errs.length === 0) return parsed;
         }
       } catch {
-        // Fallback ke handAnchors.json bawaan
       }
     }
     return handAnchorsDefault;
@@ -555,11 +1076,6 @@ export default class GameScene extends Phaser.Scene {
     this.applyPlayerHitbox(this.stance, faceLeft);
   }
 
-  /**
-   * Sistem sorot terpadu B6 (gali) + B7 (pasang):
-   * - Udara: hijau tipis jika bisa dipasang (termasuk item placesTile), merah jika tidak.
-   * - Non-udara: kuning tipis jika bisa digali, merah jika tidak.
-   */
   drawTargetOverlay(col, row, inBounds, isAir, canAct, ratio) {
     const g = this.targetOverlay;
     g.clear();
@@ -577,7 +1093,6 @@ export default class GameScene extends Phaser.Scene {
     }
 
     if (isAir) {
-      // Hijau tipis untuk preview penempatan blok valid
       g.lineStyle(1, 0x48e070, 0.95);
       g.strokeRect(px + 0.5, py + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
       g.fillStyle(0x48e070, 0.12);
@@ -585,11 +1100,9 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
 
-    // Kotak outline tipis kuning jika tile solid bisa digali
     g.lineStyle(1, 0xf8f0a0, 0.95);
     g.strokeRect(px + 0.5, py + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
 
-    // Overlay retakan sederhana seiring bertambahnya progres kerusakan
     if (ratio > 0) {
       g.fillStyle(0x1a1410, 0.15 + ratio * 0.45);
       g.fillRect(px, py, TILE_SIZE, TILE_SIZE);
@@ -617,10 +1130,148 @@ export default class GameScene extends Phaser.Scene {
   update(time, delta) {
     const { cursors: c, keys: k, player } = this;
     const dt = Math.min(0.1, delta / 1000);
+    const clockStepMs = clampClockStep(delta, GAME_CLOCK_MAX_STEP_MS);
+    this.gameClockMs += clockStepMs;
+    this.cropCheckAccMs += clockStepMs;
+    if (this.cropCheckAccMs >= CROP_CHECK_INTERVAL_MS) {
+      this.cropCheckAccMs %= CROP_CHECK_INTERVAL_MS;
+      this.syncCropStages();
+    }
+    if (DEBUG_PHYSICS && Phaser.Input.Keyboard.JustDown(k.G)) {
+      const speed = CROP_GROW_SPEED > 0 ? CROP_GROW_SPEED : 1;
+      this.gameClockMs += (DEBUG_TIME_SKIP_SEC * 1000) / speed;
+      this.syncCropStages();
+    }
     this.placeCooldown = Math.max(0, this.placeCooldown - dt);
     this.jumpAnimTimer = Math.max(0, this.jumpAnimTimer - dt);
 
-    // Tombol angka 1-9 memilih slot hotbar
+    if (DEBUG_PHYSICS) {
+      if (Phaser.Input.Keyboard.JustDown(k.Z)) {
+        this.damagePlayer(10, player.body.center.x - 16);
+      }
+      if (Phaser.Input.Keyboard.JustDown(k.K)) {
+        this.damagePlayer(PLAYER_MAX_HP * 2, player.body.center.x);
+      }
+      if (Phaser.Input.Keyboard.JustDown(k.X)) {
+        this.playerHealth = heal(this.playerHealth, 25);
+      }
+      if (Phaser.Input.Keyboard.JustDown(k.V)) {
+        const facing = player.flipX ? -1 : 1;
+        this.spawnEnemy('dummy', player.body.center.x + facing * DUMMY_SPAWN_OFFSET_PX, player.body.center.y);
+      }
+      if (Phaser.Input.Keyboard.JustDown(k.N)) {
+        const ptr = this.input.activePointer;
+        const wx = ptr?.worldX;
+        const wy = ptr?.worldY;
+        const col = Number.isFinite(wx) ? Math.floor(wx / TILE_SIZE) : -1;
+        const row = Number.isFinite(wy) ? Math.floor(wy / TILE_SIZE) : -1;
+        const cursorIsAir =
+          row >= 0 && row < WORLD_TILES_H && col >= 0 && col < WORLD_TILES_W && this.worldData[row][col] === TILE_AIR;
+        if (cursorIsAir) {
+          this.spawnEnemy('slime', wx, wy);
+        } else {
+          const facing = player.flipX ? -1 : 1;
+          this.spawnEnemy('slime', player.body.center.x + facing * DUMMY_SPAWN_OFFSET_PX, player.body.center.y);
+        }
+      }
+      if (Phaser.Input.Keyboard.JustDown(k.B)) {
+        this.clearAllEnemies();
+      }
+      if (Phaser.Input.Keyboard.JustDown(k.T)) {
+        this.spawnerEnabled = !this.spawnerEnabled;
+      }
+      if (Phaser.Input.Keyboard.JustDown(k.U)) {
+        this.earnCoins(50);
+        this.coinDebugMsg = '';
+      }
+      if (Phaser.Input.Keyboard.JustDown(k.J)) {
+        const spendRes = this.spendCoins(30);
+        this.coinDebugMsg = spendRes.ok ? '' : ' (kurang)';
+      }
+      if (Phaser.Input.Keyboard.JustDown(k.C)) {
+        const ptr = this.input.activePointer;
+        const wx = ptr?.worldX;
+        const wy = ptr?.worldY;
+        const col = Number.isFinite(wx) ? Math.floor(wx / TILE_SIZE) : -1;
+        const row = Number.isFinite(wy) ? Math.floor(wy / TILE_SIZE) : -1;
+        const cursorIsAir =
+          row >= 0 && row < WORLD_TILES_H && col >= 0 && col < WORLD_TILES_W && this.worldData[row][col] === TILE_AIR;
+        if (cursorIsAir) {
+          this.spawnEnemy('cave_bat', wx, wy);
+        } else {
+          const facing = player.flipX ? -1 : 1;
+          this.spawnEnemy(
+            'cave_bat',
+            player.body.center.x + facing * DUMMY_SPAWN_OFFSET_PX,
+            player.body.center.y - TILE_SIZE * 3
+          );
+        }
+      }
+    }
+
+    this.checkCoinChange();
+
+    const nextHealth = stepRegen(this.playerHealth, this.gameClockMs, dt, {
+      delayMs: PLAYER_REGEN_DELAY_MS,
+      perSec: PLAYER_REGEN_PER_SEC,
+    });
+    if (nextHealth !== this.playerHealth) {
+      this.playerHealth = nextHealth;
+    }
+
+    if (this.gameClockMs < this.hurtTintUntilMs) {
+      player.setTint(0xd84838);
+    } else if (player.isTinted) {
+      player.clearTint();
+    }
+
+    const blinkVisible = isBlinkVisible(
+      this.gameClockMs,
+      this.playerHealth.invulnUntilMs,
+      PLAYER_BLINK_PERIOD_MS
+    );
+    const targetAlpha = isDead(this.playerHealth) ? 1 : (blinkVisible ? 1 : 0.35);
+    if (player.alpha !== targetAlpha) {
+      player.setAlpha(targetAlpha);
+    }
+
+    if (isDead(this.playerHealth)) {
+      player.setVelocityX(0);
+      this.swingState = createSwingState();
+      this.swingItemId = null;
+      this.swingImpactEmitted = false;
+      this.swingBufferUntilMs = 0;
+      this.swingLastResult = { started: false, completed: false, progress: 0, prevProgress: 0 };
+      this.pokeTimer = 0;
+      resetMiningState(this.miningState);
+      this.resetCropRemoveState();
+      this.targetOverlay.clear();
+      this.updateCropHoverLabel(true, true, false, -1, -1, null);
+      if (this.heldItemImage) {
+        this.heldItemImage.setVisible(false);
+      }
+      if (this.stance !== 'crouch') {
+        player.anims.stop();
+        player.setTexture('player', 14);
+      }
+      if (this.gameOverAtMs !== null && this.gameClockMs >= this.gameOverAtMs) {
+        this.gameOverAtMs = null;
+        this.openGameOverOverlay();
+        return;
+      }
+      this.updateDrops(time, dt);
+      this.updateEnemies(dt);
+      this.updateDamageTexts();
+      this.updateAttackDebugOverlay();
+      if (DEBUG_PHYSICS && this.stanceDebugText) {
+        const invulnRem = Math.max(0, (this.playerHealth.invulnUntilMs - this.gameClockMs) / 1000).toFixed(1);
+        this.stanceDebugText.setText(
+          `stance: ${this.stance}\nhp: ${this.playerHealth.hp}/${this.playerHealth.max} invuln: ${invulnRem}s\n${this.formatEnemyDebugText()}`
+        );
+      }
+      return;
+    }
+
     for (let i = 0; i < this.numKeys.length; i++) {
       if (Phaser.Input.Keyboard.JustDown(this.numKeys[i])) {
         const idx = slotFromKeyNumber(i + 1);
@@ -657,9 +1308,14 @@ export default class GameScene extends Phaser.Scene {
       this.stanceDebugText.setText(`stance: ${this.stance}`);
     }
 
-    const dir = (c.right.isDown || k.D.isDown ? 1 : 0) - (c.left.isDown || k.A.isDown ? 1 : 0);
+    const controlLocked = this.gameClockMs < this.hurtControlLockUntilMs;
+    const dir = controlLocked
+      ? 0
+      : (c.right.isDown || k.D.isDown ? 1 : 0) - (c.left.isDown || k.A.isDown ? 1 : 0);
     const moveSpeed = getMoveSpeed(this.stance, PLAYER_SPEED, CRAWL_SPEED_FACTOR);
-    player.setVelocityX(dir * moveSpeed);
+    if (!controlLocked) {
+      player.setVelocityX(dir * moveSpeed);
+    }
 
     const pointer = this.input.activePointer;
     const worldPoint = pointer.positionToCamera(this.cameras.main);
@@ -671,7 +1327,6 @@ export default class GameScene extends Phaser.Scene {
     const overUI = this.isPointerOverUI(pointer);
     const holdingItem = this.isHoldingItem();
 
-    // Klik kiri pada slot hotbar memilih slot tersebut (tidak menggali dunia)
     if (leftJustDown && overUI && !holdingItem) {
       const hitIdx = hitTestHotbar(this.hotbarLayout, pointer.x, pointer.y);
       if (hitIdx !== -1) {
@@ -680,13 +1335,11 @@ export default class GameScene extends Phaser.Scene {
     }
 
     if (!overUI && !holdingItem && (leftDown || rightDown)) {
-      // Saat menahan klik kiri/kanan di dunia, player menghadap ke sisi kursor
       this.setPlayerFacing(worldPoint.x < player.body.center.x);
     } else if (dir !== 0) {
       this.setPlayerFacing(dir < 0);
     }
 
-    // Tombol M toggle mute suara + toast singkat 1,2 detik
     if (this.muteToastTimer > 0) {
       this.muteToastTimer = Math.max(0, this.muteToastTimer - dt);
       if (this.muteToastTimer === 0 && this.muteToastText) {
@@ -702,7 +1355,6 @@ export default class GameScene extends Phaser.Scene {
       }
     }
 
-    // Mendarat: transisi udara -> tanah dengan kecepatan jatuh sebelumnya
     if (!this.prevOnGround && onGround && this.sfx) {
       const vol = getLandVolume(this.prevVelY);
       if (vol > 0) {
@@ -710,7 +1362,6 @@ export default class GameScene extends Phaser.Scene {
       }
     }
 
-    // Langkah kaki saat bergerak di tanah
     if (onGround && Math.abs(player.body.velocity.x) > 1 && this.sfx) {
       const dx = player.body.center.x - this.prevPlayerX;
       const interval = getStepInterval({ stance: this.stance, baseDistancePx: SFX_STEP_DISTANCE_PX });
@@ -739,7 +1390,7 @@ export default class GameScene extends Phaser.Scene {
       Phaser.Input.Keyboard.JustDown(c.up) ||
       Phaser.Input.Keyboard.JustDown(k.W) ||
       Phaser.Input.Keyboard.JustDown(k.SPACE);
-    if (wantJump && canJump(this.stance, onGround)) {
+    if (!controlLocked && wantJump && canJump(this.stance, onGround)) {
       player.setVelocityY(-PLAYER_JUMP);
       this.jumpAnimTimer = JUMP_ANIM_MIN_TIME;
       this.sfx?.play('jump', { pitch: pickPitch(Math.random, 1, 0.05) });
@@ -752,21 +1403,56 @@ export default class GameScene extends Phaser.Scene {
     const equippedItemDef = equippedItemId ? ITEMS[equippedItemId] : null;
     const isCrouch = this.stance === 'crouch';
 
-    const swinging = shouldSwing({
+    const rawWantSwing = shouldSwing({
       style: equippedItemDef?.heldStyle ?? null,
       leftDown,
       overUI,
       panelOpen,
       holdingItem,
     });
-    if (swinging) {
-      this.swingElapsed += dt;
-    } else {
-      this.swingElapsed = 0;
-      this.swingItemId = null;
-      this.swingPrevFrame = -1;
-      this.swingImpactEmitted = false;
+    if (leftJustDown && rawWantSwing && this.swingState.active) {
+      this.swingBufferUntilMs = this.gameClockMs + SWING_INPUT_BUFFER_MS;
+    } else if (this.swingBufferUntilMs > 0 && this.gameClockMs > this.swingBufferUntilMs) {
+      this.swingBufferUntilMs = 0;
     }
+    const bufferValid = this.swingBufferUntilMs > 0 && this.gameClockMs <= this.swingBufferUntilMs;
+    const canChain = shouldSwing({
+      style: equippedItemDef?.heldStyle ?? null,
+      leftDown: leftDown || bufferValid,
+      overUI,
+      panelOpen,
+      holdingItem,
+    });
+    const wantSwing = this.swingState.active ? canChain : rawWantSwing;
+
+    const lockedItemDef = this.swingState.active && this.swingItemId ? ITEMS[this.swingItemId] : equippedItemDef;
+    const activeSwingTime = lockedItemDef?.swingTime ?? 0.35;
+    const stepRes = stepSwingState(this.swingState, {
+      wantSwing,
+      dtSec: dt,
+      swingTime: activeSwingTime,
+    });
+    this.swingState = stepRes.state;
+    this.swingLastResult = stepRes;
+
+    const swingVisualActive = this.swingState.active || stepRes.completed;
+    let activeItemDef = lockedItemDef;
+    if (stepRes.started) {
+      if (!stepRes.completed) {
+        this.swingItemId = equippedItemId;
+        activeItemDef = equippedItemDef;
+      } else if (equippedItemDef?.heldStyle === 'tool' || equippedItemDef?.heldStyle === 'weapon') {
+        this.swingItemId = equippedItemId;
+        activeItemDef = equippedItemDef;
+      }
+      if (bufferValid) {
+        this.swingBufferUntilMs = 0;
+      }
+    } else if (!this.swingState.active) {
+      this.swingItemId = null;
+    }
+
+    const swinging = swingVisualActive;
     this.pokeTimer = Math.max(0, this.pokeTimer - dt);
 
     const idle = isFloatIdle({
@@ -783,22 +1469,29 @@ export default class GameScene extends Phaser.Scene {
       this.floatTime = 0;
     }
     if (DEBUG_PHYSICS && this.stanceDebugText) {
-      this.stanceDebugText.setText(`stance: ${this.stance}\nfloat: weight ${this.floatWeight.toFixed(2)}`);
+      const cropCount = Object.keys(this.cropState?.crops ?? {}).length;
+      const clockSec = (this.gameClockMs / 1000).toFixed(1);
+      const invulnRem = Math.max(0, (this.playerHealth.invulnUntilMs - this.gameClockMs) / 1000).toFixed(1);
+      const swingLabel = this.swingState.active ? 'active' : 'idle';
+      this.stanceDebugText.setText(
+        `stance: ${this.stance}\nhp: ${this.playerHealth.hp}/${this.playerHealth.max} invuln: ${invulnRem}s\ncoins: ${getCoinCount(this.inventory)}${this.coinDebugMsg}\n${this.formatEnemyDebugText()}\n${this.formatSpawnerDebugText()}\nswing: ${swingLabel} progress ${stepRes.progress.toFixed(2)} cycle ${this.swingState.cycle}\nfloat: weight ${this.floatWeight.toFixed(2)}\nclock: ${clockSec}s | crops: ${cropCount}`
+      );
     }
 
-    // Pilih animasi player (animasi 'attack' menimpa idle/jalan/lompat/jatuh selama mengayun berdiri)
-    if (swinging && !isCrouch) {
-      const swingTime = equippedItemDef?.swingTime ?? 0.35;
+    if (!isCrouch && this.gameClockMs < this.hurtAnimUntilMs) {
+      player.anims.stop();
+      player.setTexture('player', 14);
+    } else if (this.swingState.active && !isCrouch) {
+      const animSwingTime = activeItemDef?.swingTime ?? 0.35;
       const attackAnim = this.anims.get('attack');
-      const targetFrameRate = 4 / swingTime;
       if (attackAnim) {
-        attackAnim.frameRate = targetFrameRate;
+        attackAnim.frameRate = 4 / animSwingTime;
       }
-      if (this.swingItemId !== equippedItemId || player.anims.currentAnim?.key !== 'attack') {
+      if (stepRes.started) {
+        player.anims.stop();
         player.anims.play('attack', false);
-        this.swingItemId = equippedItemId;
-        this.swingPrevFrame = -1;
-        this.swingImpactEmitted = false;
+      } else if (player.anims.currentAnim?.key !== 'attack') {
+        player.anims.play('attack', false);
       }
     } else if (!isCrouch && this.pokeTimer > 0) {
       const pokeProgress = Math.max(0, Math.min(1, 1 - this.pokeTimer / PLACE_POKE_TIME));
@@ -822,7 +1515,6 @@ export default class GameScene extends Phaser.Scene {
       player.anims.play('player-idle', true);
     }
 
-    // Pastikan setTexture/animasi tidak mengubah ukuran/offset hitbox
     const expectedBox = this.getHitboxMetrics(this.stance);
     const expectedOffsetX = player.flipX ? PLAYER_W - expectedBox.w - expectedBox.offsetX : expectedBox.offsetX;
     if (
@@ -835,29 +1527,93 @@ export default class GameScene extends Phaser.Scene {
     }
 
     this.updateDrops(time, dt);
+    this.updateEnemies(dt);
+    if (this.spawnerEnabled && shouldCheckSpawn(this.gameClockMs, this.lastSpawnCheckMs, SPAWN_CHECK_INTERVAL_MS, this.spawnGraceUntilMs)) {
+      this.lastSpawnCheckMs = this.gameClockMs;
+      this.runSpawnCheck({ ignoreGrace: false, forceChance: false });
+    }
+    if (this.gameClockMs - this.lastDespawnCheckMs >= DESPAWN_CHECK_INTERVAL_MS) {
+      this.lastDespawnCheckMs = this.gameClockMs;
+      this.runDespawnCheck();
+    }
+    this.updateDamageTexts();
+    this.updateAttackDebugOverlay();
 
-    // Tentukan apakah ada target gali valid saat ini (dipakai juga oleh event swing-impact)
     let hasValidDigTarget = false;
 
-    // Jangan menggali, memasang blok, atau menggambar sorot bidik jika kursor di atas UI atau memegang item
     if (overUI || holdingItem) {
       resetMiningState(this.miningState);
+      this.resetCropRemoveState();
       this.targetOverlay.clear();
-      this.emitSwingEvents(equippedItemDef, swinging, hasValidDigTarget, TILE_AIR, isCrouch);
-      this.updateHeldItem(equippedItemDef, swinging, isCrouch);
+      this.updateCropHoverLabel(true, true, false, -1, -1, null);
+      this.emitSwingEvents(lockedItemDef, activeItemDef, stepRes, hasValidDigTarget, TILE_AIR);
+      this.updateHeldItem(this.swingState.active ? activeItemDef : equippedItemDef, swinging, isCrouch, stepRes.progress);
       return;
     }
 
-    // Bidik dengan mouse (dipakai bersama oleh B6 gali & B7 pasang)
     const { col, row } = getTileAtPoint(worldPoint.x, worldPoint.y, TILE_SIZE);
     const inBounds = col >= 0 && col < WORLD_TILES_W && row >= 0 && row < WORLD_TILES_H;
     const tileId = inBounds ? this.worldData[row][col] : TILE_AIR;
     const isAir = tileId === TILE_AIR;
     const inReach =
       inBounds && isInReach(player.body.center.x, player.body.center.y, col, row, REACH_TILES, TILE_SIZE);
+    const seedCropId = equippedItemDef?.plantsCrop ?? null;
+    const seedCropDef = seedCropId ? CROPS[seedCropId] : null;
+    const cropHere = isAir && inBounds ? getCropAt(this.cropState, col, row) : null;
+    this.updateCropHoverLabel(overUI, holdingItem, inBounds, col, row, cropHere);
 
     if (isAir) {
       resetMiningState(this.miningState);
+
+      if (cropHere && inReach && leftDown) {
+        const cropDef = CROPS[cropHere.cropId];
+        const action = cropDef
+          ? getCropAction(cropHere, cropDef, this.gameClockMs, CROP_GROW_SPEED)
+          : 'uproot';
+        const actionTime = getCropActionTime(action, { CROP_HARVEST_TIME, CROP_REMOVE_TIME });
+        const mature = action === 'harvest';
+        if (this.cropRemoveState.col !== col || this.cropRemoveState.row !== row) {
+          this.cropRemoveState.col = col;
+          this.cropRemoveState.row = row;
+          this.cropRemoveState.progress = 0;
+        }
+        this.cropRemoveState.progress += dt;
+        const ratio = Math.min(1, this.cropRemoveState.progress / actionTime);
+        if (this.cropRemoveState.progress >= actionTime) {
+          if (action === 'harvest') {
+            this.harvestCrop(col, row);
+          } else {
+            this.uprootCrop(col, row, true);
+          }
+          this.resetCropRemoveState();
+          this.updateCropHoverLabel(overUI, holdingItem, inBounds, col, row, null);
+          this.drawTargetOverlay(col, row, true, true, false, 0);
+        } else {
+          this.drawTargetOverlay(col, row, true, mature, true, ratio);
+        }
+        this.emitSwingEvents(lockedItemDef, activeItemDef, stepRes, hasValidDigTarget, TILE_AIR);
+        this.updateHeldItem(this.swingState.active ? activeItemDef : equippedItemDef, swinging, isCrouch, stepRes.progress);
+        return;
+      }
+
+      this.resetCropRemoveState();
+
+      if (seedCropDef) {
+        this.handleSeedInteraction(col, row, inBounds, rightDown, equippedSlot, seedCropDef);
+        this.emitSwingEvents(lockedItemDef, activeItemDef, stepRes, hasValidDigTarget, TILE_AIR);
+        this.updateHeldItem(this.swingState.active ? activeItemDef : equippedItemDef, swinging, isCrouch, stepRes.progress);
+        return;
+      }
+
+      if (cropHere && inReach) {
+        const cropDef = CROPS[cropHere.cropId];
+        const mature = cropDef ? isCropMature(cropHere, cropDef, this.gameClockMs, CROP_GROW_SPEED) : false;
+        this.drawTargetOverlay(col, row, true, mature, true, 0);
+        this.emitSwingEvents(lockedItemDef, activeItemDef, stepRes, hasValidDigTarget, TILE_AIR);
+        this.updateHeldItem(this.swingState.active ? activeItemDef : equippedItemDef, swinging, isCrouch, stepRes.progress);
+        return;
+      }
+
       const playerRect = {
         x: player.body.x,
         y: player.body.y,
@@ -868,12 +1624,13 @@ export default class GameScene extends Phaser.Scene {
         equippedItemDef && equippedItemDef.placesTile !== undefined
           ? equippedItemDef.placesTile
           : null;
+      const isCropBlocked = (c, r) => Boolean(getCropAt(this.cropState, c, r));
       const canPlaceNow =
         inBounds &&
         inReach &&
         placeTileId !== null &&
         equippedSlot.count >= 1 &&
-        canPlace(this.worldData, col, row, [playerRect], TILE_SIZE);
+        canPlace(this.worldData, col, row, [playerRect], TILE_SIZE, isCropBlocked);
 
       if (rightDown && canPlaceNow && this.placeCooldown <= 0) {
         this.setTile(col, row, placeTileId);
@@ -885,8 +1642,18 @@ export default class GameScene extends Phaser.Scene {
       } else {
         this.drawTargetOverlay(col, row, inBounds, true, canPlaceNow, 0);
       }
-      this.emitSwingEvents(equippedItemDef, swinging, hasValidDigTarget, TILE_AIR, isCrouch);
-      this.updateHeldItem(equippedItemDef, swinging, isCrouch);
+      this.emitSwingEvents(lockedItemDef, activeItemDef, stepRes, hasValidDigTarget, TILE_AIR);
+      this.updateHeldItem(this.swingState.active ? activeItemDef : equippedItemDef, swinging, isCrouch, stepRes.progress);
+      return;
+    }
+
+    this.resetCropRemoveState();
+
+    if (seedCropDef) {
+      resetMiningState(this.miningState);
+      this.handleSeedInteraction(col, row, inBounds, rightDown, equippedSlot, seedCropDef);
+      this.emitSwingEvents(lockedItemDef, activeItemDef, stepRes, false, tileId);
+      this.updateHeldItem(this.swingState.active ? activeItemDef : equippedItemDef, swinging, isCrouch, stepRes.progress);
       return;
     }
 
@@ -906,8 +1673,8 @@ export default class GameScene extends Phaser.Scene {
       ) {
         resetMiningState(this.miningState);
         this.drawTargetOverlay(col, row, inBounds, false, tillTarget.valid, 0);
-        this.emitSwingEvents(equippedItemDef, swinging, false, tileId, isCrouch);
-        this.updateHeldItem(equippedItemDef, swinging, isCrouch);
+        this.emitSwingEvents(lockedItemDef, activeItemDef, stepRes, false, tileId);
+        this.updateHeldItem(this.swingState.active ? activeItemDef : equippedItemDef, swinging, isCrouch, stepRes.progress);
         return;
       }
     }
@@ -949,9 +1716,13 @@ export default class GameScene extends Phaser.Scene {
           }
         } else {
           const dropInfo = getDropForTile(tileId);
+          const bonusDrops = getBonusDrops(TILE_BY_ID[tileId], Math.random);
           this.removeTile(col, row, true);
           if (dropInfo) {
             this.spawnDrop(col, row, dropInfo);
+          }
+          for (const bonus of bonusDrops) {
+            this.spawnDrop(col, row, bonus);
           }
         }
         this.drawTargetOverlay(col, row, true, true, false, 0);
@@ -963,42 +1734,62 @@ export default class GameScene extends Phaser.Scene {
       this.drawTargetOverlay(col, row, inBounds, false, canDigNow, 0);
     }
 
-    this.emitSwingEvents(equippedItemDef, swinging, hasValidDigTarget, tileId, isCrouch);
-    this.updateHeldItem(equippedItemDef, swinging, isCrouch);
+    this.emitSwingEvents(lockedItemDef, activeItemDef, stepRes, hasValidDigTarget, tileId);
+    this.updateHeldItem(this.swingState.active ? activeItemDef : equippedItemDef, swinging, isCrouch, stepRes.progress);
   }
 
-  emitSwingEvents(itemDef, swinging, hasTarget, tileId, isCrouch) {
-    if (!swinging || !itemDef) return;
-    const payload = { itemId: itemDef.id, style: itemDef.heldStyle };
+  emitSwingEvents(prevItemDef, nextItemDef, stepRes, hasTarget, tileId) {
+    if (!stepRes) return;
+    const { started, completed, progress, prevProgress } = stepRes;
+    const wrapped = started && completed;
 
-    if (!isCrouch) {
-      const frameIdx = Number(this.player.frame?.name ?? -1);
-      if (frameIdx === 10 && this.swingPrevFrame !== 10) {
-        this.swingImpactEmitted = false;
-        this.events.emit('swing-start', payload);
-      }
-      if (frameIdx === SWING_IMPACT_FRAME && !this.swingImpactEmitted) {
+    if (wrapped) {
+      if (prevItemDef && !this.swingImpactEmitted && didCrossImpact(prevProgress, progress, SWING_IMPACT_AT, { wrapped: true })) {
         this.swingImpactEmitted = true;
-        this.events.emit('swing-impact', { ...payload, hasTarget, tileId });
+        this.events.emit('swing-impact', {
+          itemId: prevItemDef.id,
+          style: prevItemDef.heldStyle,
+          hasTarget,
+          tileId,
+        });
       }
-      this.swingPrevFrame = frameIdx;
+      this.swingImpactEmitted = false;
+      if (nextItemDef) {
+        this.events.emit('swing-start', {
+          itemId: nextItemDef.id,
+          style: nextItemDef.heldStyle,
+        });
+      }
       return;
     }
 
-    const progress = getSwingProgress(this.swingElapsed, itemDef.swingTime ?? 0.35);
-    const step = Math.floor(progress * 4);
-    if (step === 0 && this.swingPrevFrame !== 0) {
+    if (started) {
       this.swingImpactEmitted = false;
-      this.events.emit('swing-start', payload);
+      if (nextItemDef) {
+        this.events.emit('swing-start', {
+          itemId: nextItemDef.id,
+          style: nextItemDef.heldStyle,
+        });
+      }
     }
-    if (step === 2 && !this.swingImpactEmitted) {
+
+    if (
+      prevItemDef &&
+      !this.swingImpactEmitted &&
+      (this.swingState.active || completed) &&
+      didCrossImpact(prevProgress, progress, SWING_IMPACT_AT, { wrapped: false })
+    ) {
       this.swingImpactEmitted = true;
-      this.events.emit('swing-impact', { ...payload, hasTarget, tileId });
+      this.events.emit('swing-impact', {
+        itemId: prevItemDef.id,
+        style: prevItemDef.heldStyle,
+        hasTarget,
+        tileId,
+      });
     }
-    this.swingPrevFrame = step;
   }
 
-  updateHeldItem(itemDef, swinging, isCrouch) {
+  updateHeldItem(itemDef, swinging, isCrouch, swingProgress = 0) {
     if (!this.heldItemImage) return;
     if (!itemDef) {
       this.heldItemImage.setVisible(false);
@@ -1009,18 +1800,16 @@ export default class GameScene extends Phaser.Scene {
     const rawFrame = this.player.frame?.name;
     const frameIdx = Number.isNaN(Number(rawFrame)) ? 0 : Number(rawFrame);
     const baseAnchor = getAnchor(this.handAnchors, sheetKey, frameIdx, HAND_FALLBACK_ANCHOR);
+    const poking = this.pokeTimer > 0;
 
-    if (baseAnchor.hidden) {
+    if (!shouldShowHeld({ anchor: baseAnchor, swinging, poking })) {
       this.heldItemImage.setVisible(false);
       return;
     }
 
     const anchor = { ...baseAnchor };
-    if (isCrouch && swinging) {
-      const progress = getSwingProgress(this.swingElapsed, itemDef.swingTime ?? 0.35);
-      anchor.angle = -40 + progress * 80;
-    }
 
+    this.heldItemImage.setAlpha(this.player.alpha);
     if (itemDef.iconFrame !== this.heldItemFrame) {
       this.heldItemImage.setFrame(itemDef.iconFrame);
       this.heldItemFrame = itemDef.iconFrame;
@@ -1050,12 +1839,31 @@ export default class GameScene extends Phaser.Scene {
     const floatDy = Math.round(floatOffset.dy * this.floatWeight);
     const floatAngle = (facing < 0 ? -floatOffset.dAngle : floatOffset.dAngle) * this.floatWeight;
 
+    let crouchDx = 0;
+    let crouchDy = 0;
+    let crouchAngle = 0;
+    if (isCrouch && (swinging || poking)) {
+      const actionProgress = swinging
+        ? swingProgress
+        : Math.max(0, Math.min(1, 1 - this.pokeTimer / PLACE_POKE_TIME));
+      const cSwing = getCrouchSwingTransform({
+        progress: actionProgress,
+        facing,
+        startDeg: CROUCH_SWING_START_DEG,
+        endDeg: CROUCH_SWING_END_DEG,
+        thrustPx: CROUCH_SWING_THRUST_PX,
+      });
+      crouchDx = cSwing.dx;
+      crouchDy = cSwing.dy;
+      crouchAngle = cSwing.dAngleDeg;
+    }
+
     this.heldItemImage.setVisible(true);
     this.heldItemImage.setOrigin(t.originX, t.originY);
     this.heldItemImage.setFlipX(t.flipX);
     this.heldItemImage.setScale(scale);
-    this.heldItemImage.setAngle(t.angleDeg + floatAngle);
-    this.heldItemImage.setPosition(Math.round(t.x), Math.round(t.y) + floatDy);
+    this.heldItemImage.setAngle(t.angleDeg + crouchAngle + floatAngle);
+    this.heldItemImage.setPosition(Math.round(t.x + crouchDx), Math.round(t.y + crouchDy) + floatDy);
     this.heldItemImage.setDepth(this.player.depth + 1);
   }
 
@@ -1074,16 +1882,198 @@ export default class GameScene extends Phaser.Scene {
     this.sfx.play('pickup', { pitch: pickPitch(Math.random, chainRatio, 0.03) });
   }
 
+  resetCropRemoveState() {
+    if (!this.cropRemoveState) {
+      this.cropRemoveState = { col: -1, row: -1, progress: 0 };
+      return;
+    }
+    this.cropRemoveState.col = -1;
+    this.cropRemoveState.row = -1;
+    this.cropRemoveState.progress = 0;
+  }
+
+  getCropTexture(cropId, stage = 0) {
+    const cropDef = CROPS[cropId];
+    if (this.textures.exists('crops') && cropDef) {
+      return { key: 'crops', frame: cropDef.frameBase + stage };
+    }
+    return { key: `crop_ph_${cropId}_${stage}`, frame: 0 };
+  }
+
+  createCropSprite(col, row, cropId, stage = 0) {
+    const key = cellKey(col, row);
+    this.destroyCropSprite(col, row);
+    const tex = this.getCropTexture(cropId, stage);
+    const x = Math.round((col + 0.5) * TILE_SIZE);
+    const y = Math.round((row + 1) * TILE_SIZE) + CROP_SINK_PX;
+    const sprite = this.add.image(x, y, tex.key, tex.frame);
+    sprite.setOrigin(0.5, 1);
+    sprite.setDepth(1);
+    this.cropSprites.set(key, sprite);
+    return sprite;
+  }
+
+  syncCropStages() {
+    if (!this.cropState || !this.cropSprites) return;
+    const { changes, stages } = diffCropStages(
+      this.cropState,
+      CROPS,
+      this.cropPreviousStages,
+      this.gameClockMs,
+      CROP_GROW_SPEED
+    );
+    this.cropPreviousStages = stages;
+    for (const change of changes) {
+      const key = cellKey(change.col, change.row);
+      const existing = this.cropSprites.get(key);
+      const tex = this.getCropTexture(change.cropId, change.stage);
+      if (existing) {
+        existing.setTexture(tex.key, tex.frame);
+      } else {
+        this.createCropSprite(change.col, change.row, change.cropId, change.stage);
+      }
+    }
+  }
+
+  updateCropHoverLabel(overUI, holdingItem, inBounds, col, row, crop) {
+    if (!this.cropHoverText) return;
+    if (overUI || holdingItem || !inBounds || !crop) {
+      if (this.cropHoverText.visible) {
+        this.cropHoverText.setVisible(false);
+      }
+      return;
+    }
+    const cropDef = CROPS[crop.cropId];
+    if (!cropDef) {
+      this.cropHoverText.setVisible(false);
+      return;
+    }
+    const name = ITEMS[cropDef.harvestItem]?.name ?? crop.cropId;
+    const mature = isCropMature(crop, cropDef, this.gameClockMs, CROP_GROW_SPEED);
+    let label;
+    if (mature) {
+      label = `${name} - siap panen\nklik kiri: panen`;
+    } else {
+      const stage = getCropStage(crop, cropDef, this.gameClockMs, CROP_GROW_SPEED);
+      const remSec = getRemainingSec(crop, cropDef, this.gameClockMs, CROP_GROW_SPEED);
+      label = `${name} - tahap ${stage + 1}/${cropDef.stageCount}\nmatang dalam ${remSec} dtk | klik kiri: cabut`;
+    }
+    if (label !== this.lastCropHoverText) {
+      this.cropHoverText.setText(label);
+      this.lastCropHoverText = label;
+    }
+    const x = Math.round((col + 0.5) * TILE_SIZE);
+    const y = Math.round(row * TILE_SIZE - 4);
+    this.cropHoverText.setPosition(x, y);
+    if (!this.cropHoverText.visible) {
+      this.cropHoverText.setVisible(true);
+    }
+  }
+
+  destroyCropSprite(col, row) {
+    if (!this.cropSprites) return;
+    const key = cellKey(col, row);
+    const existing = this.cropSprites.get(key);
+    if (existing) {
+      existing.destroy();
+      this.cropSprites.delete(key);
+    }
+  }
+
+  harvestCrop(col, row) {
+    const existing = getCropAt(this.cropState, col, row);
+    if (!existing) return null;
+    const cropDef = CROPS[existing.cropId];
+    if (!cropDef || !canHarvest(existing, cropDef, this.gameClockMs, CROP_GROW_SPEED)) {
+      return null;
+    }
+    const removed = removeCrop(this.cropState, col, row);
+    if (!removed) return null;
+    if (this.cropPreviousStages) {
+      delete this.cropPreviousStages[cellKey(col, row)];
+    }
+    this.destroyCropSprite(col, row);
+    const drops = getHarvestDrops(cropDef, Math.random);
+    for (const drop of drops) {
+      this.spawnDrop(col, row, drop);
+    }
+    this.events.emit('crop-harvested', { col, row, cropId: removed.cropId });
+    return removed;
+  }
+
+  uprootCrop(col, row, emitEvent = true) {
+    const removed = removeCrop(this.cropState, col, row);
+    if (!removed) return null;
+    if (this.cropPreviousStages) {
+      delete this.cropPreviousStages[cellKey(col, row)];
+    }
+    this.destroyCropSprite(col, row);
+    const cropDef = CROPS[removed.cropId];
+    if (cropDef?.seedItem) {
+      this.spawnDrop(col, row, { itemId: cropDef.seedItem, count: 1 });
+    }
+    if (emitEvent) {
+      this.events.emit('crop-removed', { col, row, cropId: removed.cropId });
+    }
+    return removed;
+  }
+
+  checkUnsupportedCropsAt(col, row) {
+    if (!this.cropState) return;
+    const tileId = this.worldData[row][col];
+    if (getCropAt(this.cropState, col, row) && tileId !== TILE_AIR) {
+      this.uprootCrop(col, row, true);
+    }
+    if (row > 0 && getCropAt(this.cropState, col, row - 1) && tileId !== TILES.farmland.id) {
+      this.uprootCrop(col, row - 1, true);
+    }
+  }
+
+  handleSeedInteraction(col, row, inBounds, rightDown, equippedSlot, cropDef) {
+    const target = getPlantTarget(
+      this.worldData,
+      this.cropState,
+      col,
+      row,
+      cropDef,
+      (id) => TILE_BY_ID[id] ?? null
+    );
+    const targetInBounds =
+      target.col >= 0 && target.col < WORLD_TILES_W && target.row >= 0 && target.row < WORLD_TILES_H;
+    const targetInReach =
+      targetInBounds &&
+      isInReach(this.player.body.center.x, this.player.body.center.y, target.col, target.row, REACH_TILES, TILE_SIZE);
+    const canPlantNow = target.valid && targetInReach && equippedSlot && equippedSlot.count >= 1;
+
+    if (rightDown && canPlantNow && this.placeCooldown <= 0) {
+      this.cropState = plantCrop(this.cropState, target.col, target.row, cropDef.id, this.gameClockMs);
+      this.createCropSprite(target.col, target.row, cropDef.id, 0);
+      this.syncCropStages();
+      removeFromSlot(this.inventory, this.selectedSlot, 1);
+      this.placeCooldown = PLACE_COOLDOWN;
+      this.pokeTimer = PLACE_POKE_TIME;
+      this.events.emit('place-poke');
+      this.events.emit('crop-planted', { col: target.col, row: target.row, cropId: cropDef.id });
+      this.drawTargetOverlay(target.col, target.row, true, true, false, 0);
+      return;
+    }
+
+    const drawCol = targetInBounds ? target.col : col;
+    const drawRow = targetInBounds ? target.row : row;
+    this.drawTargetOverlay(drawCol, drawRow, targetInBounds || inBounds, true, canPlantNow, 0);
+  }
+
   setTile(col, row, tileId) {
     this.worldData[row][col] = tileId;
     if (tileId === TILE_AIR) {
       this.groundLayer.removeTileAt(col, row);
-      return;
+    } else {
+      const placedTile = this.groundLayer.putTileAt(tileId, col, row);
+      if (placedTile) {
+        placedTile.setCollision(Boolean(TILE_BY_ID[tileId]?.solid));
+      }
     }
-    const placedTile = this.groundLayer.putTileAt(tileId, col, row);
-    if (placedTile) {
-      placedTile.setCollision(Boolean(TILE_BY_ID[tileId]?.solid));
-    }
+    this.checkUnsupportedCropsAt(col, row);
   }
 
   removeTile(col, row, emitBreak = true) {
@@ -1092,5 +2082,344 @@ export default class GameScene extends Phaser.Scene {
     if (emitBreak && tileId !== TILE_AIR) {
       this.events.emit('tile-broken', { tileId });
     }
+  }
+
+  spawnEnemy(kind, x, y) {
+    const def = ENEMIES[kind];
+    if (!def || !this.enemies || this.enemies.size >= MAX_ENEMIES) {
+      return null;
+    }
+    const id = this.nextEnemyId;
+    this.nextEnemyId += 1;
+    const EnemyClass = kind === 'slime' ? Slime : (kind === 'cave_bat' ? CaveBat : Enemy);
+    const enemy = new EnemyClass(this, {
+      id,
+      kind,
+      def,
+      x,
+      y,
+      onDestroyed: (destroyedId) => {
+        this.enemies?.delete(destroyedId);
+      },
+    });
+    this.enemiesGroup.add(enemy.sprite);
+    this.enemies.set(id, enemy);
+    return enemy;
+  }
+
+  clearEnemiesByKind(kind) {
+    if (!this.enemies) return;
+    for (const enemy of [...this.enemies.values()]) {
+      if (enemy.kind === kind) {
+        enemy.destroy();
+      }
+    }
+  }
+
+  clearAllEnemies() {
+    if (!this.enemies) return;
+    for (const enemy of [...this.enemies.values()]) {
+      enemy.destroy();
+    }
+  }
+
+  formatEnemyDebugText() {
+    if (!this.enemies || this.enemies.size === 0) return 'enemies: 0';
+    const counts = new Map();
+    for (const enemy of this.enemies.values()) {
+      counts.set(enemy.kind, (counts.get(enemy.kind) ?? 0) + 1);
+    }
+    const parts = [...counts.entries()].map(([kind, count]) => `${kind}:${count}`);
+    return `enemies: ${this.enemies.size} (${parts.join(' ')})`;
+  }
+
+  getSpawnerConfig() {
+    return {
+      SPAWN_MIN_DIST_PX,
+      SPAWN_MAX_DIST_PX,
+      SPAWN_VIEW_MARGIN_PX,
+      SPAWN_CAP_RADIUS_PX,
+      SPAWN_NO_ENEMY_RADIUS_TILES,
+      SURFACE_ZONE_MAX_DEPTH_TILES,
+      CAVE_ZONE_MIN_DEPTH_TILES,
+      BAT_SPAWN_MIN_DEPTH_TILES,
+      BAT_OPEN_RADIUS_TILES,
+    };
+  }
+
+  formatSpawnerDebugText() {
+    const state = this.spawnerEnabled ? 'on' : 'off';
+    const nextMs = Math.max(0, Math.round(SPAWN_CHECK_INTERVAL_MS - (this.gameClockMs - this.lastSpawnCheckMs)));
+    const graceMs = Math.max(0, Math.round(this.spawnGraceUntilMs - this.gameClockMs));
+    return `spawner: ${state}  next: ${nextMs} ms  grace: ${graceMs} ms`;
+  }
+
+  runSpawnCheck({ ignoreGrace = false, forceChance = false, rng = Math.random } = {}) {
+    if (!this.player?.body || isDead(this.playerHealth)) return null;
+    if (!this.enemies || this.enemies.size >= MAX_ENEMIES) return null;
+    if (!ignoreGrace && !shouldCheckSpawn(this.gameClockMs, this.lastSpawnCheckMs, SPAWN_CHECK_INTERVAL_MS, this.spawnGraceUntilMs)) {
+      return null;
+    }
+    const randFn = typeof rng === 'function' ? rng : Math.random;
+    if (!forceChance && randFn() >= SPAWN_CHANCE) return null;
+
+    const isTileSolid = (id) => Boolean(TILE_BY_ID[id]?.solid);
+    const enemyList = [];
+    for (const enemy of this.enemies.values()) {
+      enemyList.push({
+        kind: enemy.kind,
+        x: enemy.getCenterX(),
+        y: enemy.getCenterY(),
+        alive: enemy.isAlive(),
+      });
+    }
+    const camView = this.cameras?.main?.worldView;
+    const viewRect = camView
+      ? { x: camView.x, y: camView.y, w: camView.width, h: camView.height }
+      : null;
+    const playerRect = {
+      x: this.player.body.x,
+      y: this.player.body.y,
+      w: this.player.body.width,
+      h: this.player.body.height,
+    };
+    const cfg = this.getSpawnerConfig();
+
+    for (let i = 0; i < SPAWN_ATTEMPTS; i += 1) {
+      const candidate = pickSpawnCandidate({
+        world: this.worldData,
+        surfaceRows: this.surfaceRows,
+        playerX: this.player.body.center.x,
+        playerY: this.player.body.center.y,
+        playerRect,
+        enemies: enemyList,
+        enemyDefs: ENEMIES,
+        cfg,
+        isSolid: isTileSolid,
+        allowedGroundIds: [TILES.grass.id],
+        viewRect,
+        safeCenterCol: this.spawnSafeCol,
+        tileSize: TILE_SIZE,
+        rng: randFn,
+      });
+      if (candidate) {
+        return this.spawnEnemy(candidate.kind, candidate.x, candidate.y);
+      }
+    }
+    return null;
+  }
+
+  runDespawnCheck() {
+    if (!this.player?.body || !this.enemies) return 0;
+    const px = this.player.body.center.x;
+    const py = this.player.body.center.y;
+    const camView = this.cameras?.main?.worldView;
+    const viewRect = camView
+      ? { x: camView.x, y: camView.y, w: camView.width, h: camView.height }
+      : null;
+    let despawned = 0;
+    for (const enemy of [...this.enemies.values()]) {
+      if (enemy.destroyed || enemy.dying) continue;
+      if (!enemy.def?.spawn) continue;
+      const distPx = Math.hypot(enemy.getCenterX() - px, enemy.getCenterY() - py);
+      const rect = enemy.getRect();
+      const inView = viewRect && rect ? !isOutsideView(rect, viewRect, 0) : false;
+      if (shouldEnemyDespawn({ distPx, inView, despawnDistPx: DESPAWN_DIST_PX })) {
+        enemy.despawn();
+        despawned += 1;
+      }
+    }
+    return despawned;
+  }
+
+  debugSpawnTick(opts = {}) {
+    return this.runSpawnCheck({
+      ignoreGrace: opts.ignoreGrace ?? true,
+      forceChance: opts.forceChance ?? true,
+      rng: opts.rng ?? Math.random,
+    });
+  }
+
+  debugDespawnTick() {
+    return this.runDespawnCheck();
+  }
+
+  performMeleeHitCheck(payload) {
+    if (
+      !this.enemies ||
+      !this.player?.body ||
+      isDead(this.playerHealth) ||
+      (payload?.style !== 'tool' && payload?.style !== 'weapon')
+    ) {
+      return { hitCount: 0, killedAny: false };
+    }
+
+    const itemId = payload?.itemId ?? this.inventory.slots[this.selectedSlot]?.itemId ?? null;
+    const profile = getAttackProfile(itemId, ITEMS, {
+      HAND_DAMAGE,
+      HAND_REACH_PX,
+      HAND_HIT_HEIGHT_PX,
+      HAND_KNOCKBACK,
+    });
+    const facing = this.player.flipX ? -1 : 1;
+    const bodyRect = {
+      x: this.player.body.x,
+      y: this.player.body.y,
+      w: this.player.body.width,
+      h: this.player.body.height,
+    };
+    const hitbox = getAttackHitbox({
+      bodyRect,
+      facing,
+      reachPx: profile.reachPx,
+      hitHeightPx: profile.hitHeightPx,
+    });
+
+    if (DEBUG_PHYSICS) {
+      this.attackDebugRect = hitbox;
+      this.attackDebugUntilMs = this.gameClockMs + 120;
+    }
+
+    const candidates = [];
+    for (const enemy of this.enemies.values()) {
+      const rect = enemy.getRect();
+      if (!rect) continue;
+      candidates.push({ id: enemy.id, rect, alive: enemy.isAlive(), enemy });
+    }
+
+    const hits = selectHits({
+      hitbox,
+      enemies: candidates,
+      tracker: this.swingTracker,
+    });
+
+    let hitCount = 0;
+    let killedAny = false;
+    const playerX = this.player.body.center.x;
+
+    for (const hit of hits) {
+      const enemy = hit.enemy;
+      if (!enemy || enemy.destroyed) continue;
+      const ex = enemy.getCenterX();
+      const ey = enemy.getCenterY();
+      const kb = getEnemyKnockback({
+        enemyX: ex,
+        playerX,
+        speed: profile.knockback,
+        speedY: ENEMY_KNOCKBACK_Y,
+        fallbackDir: facing,
+        knockbackResist: enemy.def.knockbackResist ?? 1,
+      });
+      const res = enemy.takeHit({
+        amount: profile.damage,
+        knockbackVx: kb.vx,
+        knockbackVy: kb.vy,
+        nowMs: this.gameClockMs,
+      });
+      if (res.blocked) continue;
+
+      markHit(this.swingTracker, enemy.id);
+      hitCount += 1;
+      this.events.emit('enemy-hit', { id: enemy.id, amount: res.dealt, x: ex, y: ey });
+      const textY = enemy.sprite?.body ? enemy.sprite.body.y - 4 : ey - 16;
+      this.spawnDamageText(ex, textY, res.dealt);
+
+      if (res.killed) {
+        killedAny = true;
+        enemy.die(this.gameClockMs);
+      }
+    }
+
+    if (hitCount > 0 && !killedAny) {
+      this.sfx?.play('hit_enemy', { pitch: pickPitch(Math.random, 1, 0.08) });
+    }
+
+    return { hitCount, killedAny };
+  }
+
+  spawnDamageText(x, y, amount) {
+    if (!this.damageTextPool || this.damageTextPool.length === 0) return;
+    const formatted = formatDamageText(amount);
+    if (!formatted) return;
+
+    const entry = this.damageTextPool[this.damageTextIndex];
+    this.damageTextIndex = (this.damageTextIndex + 1) % this.damageTextPool.length;
+
+    entry.active = true;
+    entry.startTimeMs = this.gameClockMs;
+    entry.startX = Math.round(x);
+    entry.startY = Math.round(y);
+    entry.text.setText(formatted);
+    entry.text.setPosition(entry.startX, entry.startY);
+    entry.text.setAlpha(1);
+    entry.text.setVisible(true);
+  }
+
+  updateDamageTexts() {
+    if (!this.damageTextPool) return;
+    for (const entry of this.damageTextPool) {
+      if (!entry.active) continue;
+      const elapsed = this.gameClockMs - entry.startTimeMs;
+      const progress = elapsed / DAMAGE_TEXT_LIFETIME_MS;
+      if (progress >= 1) {
+        entry.active = false;
+        entry.text.setVisible(false);
+        continue;
+      }
+      entry.text.setPosition(entry.startX, Math.round(entry.startY - DAMAGE_TEXT_RISE_PX * progress));
+      entry.text.setAlpha(Math.max(0, 1 - progress));
+    }
+  }
+
+  updateEnemies(dtSec = 0) {
+    if (!this.enemies) return;
+    const safeDt = Number.isFinite(dtSec) && dtSec > 0 ? Math.min(dtSec, 0.25) : 0;
+    const player = this.player;
+    const playerBody = player?.body
+      ? { x: player.body.x, y: player.body.y, w: player.body.width, h: player.body.height }
+      : null;
+    const playerAlive = !isDead(this.playerHealth);
+
+    const targetBody = playerAlive ? playerBody : null;
+    const timeSec = this.gameClockMs / 1000;
+
+    for (const enemy of [...this.enemies.values()]) {
+      if (enemy instanceof Slime || enemy instanceof CaveBat) {
+        enemy.update(safeDt, { playerBody: targetBody, nowMs: this.gameClockMs, timeSec, rng: Math.random });
+      } else {
+        enemy.update(this.gameClockMs);
+      }
+
+      if (
+        playerAlive &&
+        playerBody &&
+        !enemy.destroyed &&
+        !enemy.dying &&
+        enemy.isAlive() &&
+        !enemy.isStaggered &&
+        (enemy.def?.contactDamage ?? 0) > 0
+      ) {
+        const er = enemy.getRect();
+        if (er && rectsOverlap(er, playerBody)) {
+          const dmgRes = this.damagePlayer(enemy.def.contactDamage, enemy.getCenterX(), { sourceKind: enemy.kind });
+          if (dmgRes && dmgRes.dealt > 0) {
+            enemy.onHitPlayer();
+          }
+        }
+      }
+    }
+  }
+
+  updateAttackDebugOverlay() {
+    if (!this.attackDebugGraphics) return;
+    this.attackDebugGraphics.clear();
+    if (!DEBUG_PHYSICS || !this.attackDebugRect || this.gameClockMs >= this.attackDebugUntilMs) {
+      return;
+    }
+    const r = this.attackDebugRect;
+    this.attackDebugGraphics.fillStyle(0xf8e840, 0.25);
+    this.attackDebugGraphics.fillRect(r.x, r.y, r.w, r.h);
+    this.attackDebugGraphics.lineStyle(1, 0xf8e840, 0.9);
+    this.attackDebugGraphics.strokeRect(r.x, r.y, r.w, r.h);
   }
 }

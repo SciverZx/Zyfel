@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH, GAME_HEIGHT } from '../config.js';
 
-// Scene layar judul sederhana (placeholder teks sampai logo final siap).
 export default class TitleScene extends Phaser.Scene {
   constructor() { super('Title'); }
 

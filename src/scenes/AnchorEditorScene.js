@@ -7,8 +7,17 @@ import {
   HAND_FALLBACK_ANCHOR,
   HELD_TOOL_SCALE,
   HELD_BLOCK_SCALE,
+  CROUCH_SWING_START_DEG,
+  CROUCH_SWING_END_DEG,
+  CROUCH_SWING_THRUST_PX,
 } from '../config.js';
-import { getAnchor, getHeldTransform } from '../logic/heldItem.js';
+import {
+  getAnchor,
+  getHeldTransform,
+  getSwingProgress,
+  getCrouchSwingTransform,
+  shouldShowHeld,
+} from '../logic/heldItem.js';
 
 const STORAGE_KEY = 'zyfel_anchor_draft';
 const PREVIEW_SCALE = 5;
@@ -37,7 +46,6 @@ function loadDraftAnchors() {
       if (parsed && typeof parsed === 'object') return parsed;
     }
   } catch {
-    // Abaikan jika localStorage tidak tersedia atau korup
   }
   return cloneAnchors(handAnchorsDefault);
 }
@@ -46,7 +54,6 @@ function saveDraftAnchors(data) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   } catch {
-    // Abaikan jika localStorage tidak tersedia
   }
 }
 
@@ -64,10 +71,12 @@ export default class AnchorEditorScene extends Phaser.Scene {
     this.playing = false;
     this.playTimer = 0;
     this.playStep = 0;
+    this.crouchAnimMode = 'crouch_idle';
+    this.previewCrouchSwing = false;
+    this.previewSwingElapsed = 0;
     this.statusTextValue = '';
     this.statusTimer = 0;
 
-    // Koordinat frame pratinjau 5x (160x320) di kiri layar
     this.frameX = 56;
     this.frameY = 20;
 
@@ -80,7 +89,6 @@ export default class AnchorEditorScene extends Phaser.Scene {
       0x29366f
     ).setOrigin(0, 0).setStrokeStyle(1, 0x566c86);
 
-    // Semua objek tampilan dibuat lebih dulu sebelum refreshView() dipanggil
     this.previewSprite = this.add.sprite(this.frameX, this.frameY, 'player', 0)
       .setOrigin(0, 0)
       .setScale(PREVIEW_SCALE)
@@ -106,9 +114,11 @@ export default class AnchorEditorScene extends Phaser.Scene {
       'Q / E        : putar -5 / +5 derajat',
       '[ / ]        : ganti item pratinjau',
       'F            : balik hadap kiri / kanan',
-      'H            : sembunyikan (hidden) on/off',
+      'H            : mode tampil -> swingOnly -> hidden',
       'P            : salin anchor frame sebelumnya',
       'Spasi        : putar / stop animasi',
+      'T            : ganti crouch_idle / crawl',
+      'Y            : pratinjau ayunan jongkok on/off',
       'R            : reset draft ke handAnchors.json',
       'S            : unduh handAnchors.json',
     ].join('\n'), {
@@ -122,7 +132,6 @@ export default class AnchorEditorScene extends Phaser.Scene {
       color: '#80f8a0',
     }).setDepth(5);
 
-    // Tangkap input keyboard (preventDefault pada Tab dan Spasi agar fokus browser tidak pindah)
     this.input.keyboard.addCapture([
       Phaser.Input.Keyboard.KeyCodes.TAB,
       Phaser.Input.Keyboard.KeyCodes.SPACE,
@@ -204,14 +213,6 @@ export default class AnchorEditorScene extends Phaser.Scene {
       entry.y = Math.max(0, entry.y - 1);
       dirty = true;
     } else if (code === 'KeyS') {
-      // S: geser bawah (dan jika Ctrl+S, unduh file? Instruksi menyebut S = unduh file!
-      // Jadi W/A/S/D geser 1 px — agar tidak bentrok, ikuti Shift+S atau unduh lewat tombol S bila bukan geser.
-      // Instruksi pengguna: "W/A/S/D = geser anchor 1 piksel; ... S = unduh file handAnchors.json"
-      // Di sini: jika event.shiftKey -> unduh? Tidak, lebih aman tampilkan keduanya jelas:
-      // Tahan Ctrl/Shift+S tidak mengganggu WASD, tapi untuk memenuhi instruksi literal "S = unduh",
-      // kita pakai tombol S untuk geser bawah, dan Shift+S / tombol klik / D-down?
-      // Mari cek kembali: pengguna menulis S untuk dua aksi (WASD dan S=unduh).
-      // Jika user menekan S dengan Ctrl/Shift atau klik teks Unduh, unduh berjalan.
       if (event.ctrlKey || event.metaKey || event.shiftKey) {
         event.preventDefault();
         this.downloadJson();
@@ -238,7 +239,16 @@ export default class AnchorEditorScene extends Phaser.Scene {
     } else if (code === 'KeyF') {
       this.facing *= -1;
     } else if (code === 'KeyH') {
-      entry.hidden = !entry.hidden;
+      if (entry.hidden) {
+        delete entry.hidden;
+        delete entry.swingOnly;
+      } else if (entry.swingOnly) {
+        delete entry.swingOnly;
+        entry.hidden = true;
+      } else {
+        delete entry.hidden;
+        entry.swingOnly = true;
+      }
       dirty = true;
     } else if (code === 'KeyP') {
       const prevIdx = (this.frameIdx - 1 + maxFrames) % maxFrames;
@@ -246,10 +256,28 @@ export default class AnchorEditorScene extends Phaser.Scene {
       entry.x = prev.x;
       entry.y = prev.y;
       entry.angle = prev.angle;
-      if (prev.hidden) entry.hidden = true;
-      else delete entry.hidden;
+      if (prev.hidden) {
+        entry.hidden = true;
+        delete entry.swingOnly;
+      } else if (prev.swingOnly) {
+        entry.swingOnly = true;
+        delete entry.hidden;
+      } else {
+        delete entry.hidden;
+        delete entry.swingOnly;
+      }
       dirty = true;
       this.setStatus(`Disalin dari frame ${prevIdx}.`);
+    } else if (code === 'KeyT') {
+      if (sheetKey === 'player_crouch') {
+        this.crouchAnimMode = this.crouchAnimMode === 'crouch_idle' ? 'crawl' : 'crouch_idle';
+        this.playStep = 0;
+        this.playTimer = 0;
+        this.frameIdx = this.crouchAnimMode === 'crawl' ? 2 : 0;
+      }
+    } else if (code === 'KeyY') {
+      this.previewCrouchSwing = !this.previewCrouchSwing;
+      this.previewSwingElapsed = 0;
     } else if (code === 'Space') {
       this.playing = !this.playing;
       this.playTimer = 0;
@@ -277,17 +305,32 @@ export default class AnchorEditorScene extends Phaser.Scene {
       }
     }
 
-    if (!this.playing) return;
-
     const sheetKey = this.getSheetKey();
-    const seq = sheetKey === 'player' ? [10, 11, 12, 13] : [0, 1];
-    const stepDuration = sheetKey === 'player' ? 0.12 : 0.3;
+    let needsRefresh = false;
 
-    this.playTimer += dt;
-    if (this.playTimer >= stepDuration) {
-      this.playTimer = 0;
-      this.playStep = (this.playStep + 1) % seq.length;
-      this.frameIdx = seq[this.playStep];
+    if (this.previewCrouchSwing && sheetKey === 'player_crouch') {
+      this.previewSwingElapsed += dt;
+      needsRefresh = true;
+    }
+
+    if (this.playing) {
+      const seq = sheetKey === 'player'
+        ? [10, 11, 12, 13]
+        : (this.crouchAnimMode === 'crawl' ? [2, 3, 4, 5, 6, 7] : [0, 1]);
+      const stepDuration = sheetKey === 'player'
+        ? 0.12
+        : (this.crouchAnimMode === 'crawl' ? 0.12 : 0.3);
+
+      this.playTimer += dt;
+      if (this.playTimer >= stepDuration) {
+        this.playTimer = 0;
+        this.playStep = (this.playStep + 1) % seq.length;
+        this.frameIdx = seq[this.playStep];
+        needsRefresh = true;
+      }
+    }
+
+    if (needsRefresh) {
       this.refreshView();
     }
   }
@@ -316,8 +359,27 @@ export default class AnchorEditorScene extends Phaser.Scene {
       grip: itemDef.grip ?? { x: 0.5, y: 0.5 },
     });
 
+    const swingingPreview = this.previewCrouchSwing && sheetKey === 'player_crouch';
+    const visible = shouldShowHeld({ anchor, swinging: swingingPreview, poking: false });
+    let dx = 0;
+    let dy = 0;
+    let dAngle = 0;
+    if (swingingPreview) {
+      const progress = getSwingProgress(this.previewSwingElapsed, itemDef.swingTime ?? 0.35);
+      const cSwing = getCrouchSwingTransform({
+        progress,
+        facing: this.facing,
+        startDeg: CROUCH_SWING_START_DEG,
+        endDeg: CROUCH_SWING_END_DEG,
+        thrustPx: CROUCH_SWING_THRUST_PX,
+      });
+      dx = cSwing.dx * PREVIEW_SCALE;
+      dy = cSwing.dy * PREVIEW_SCALE;
+      dAngle = cSwing.dAngleDeg;
+    }
+
     if (this.previewItem) {
-      if (anchor.hidden) {
+      if (!visible) {
         this.previewItem.setVisible(false);
       } else {
         this.previewItem.setVisible(true);
@@ -325,24 +387,27 @@ export default class AnchorEditorScene extends Phaser.Scene {
         this.previewItem.setOrigin(t.originX, t.originY);
         this.previewItem.setFlipX(t.flipX);
         this.previewItem.setScale(itemScale);
-        this.previewItem.setAngle(t.angleDeg);
-        this.previewItem.setPosition(Math.round(t.x), Math.round(t.y));
+        this.previewItem.setAngle(t.angleDeg + dAngle);
+        this.previewItem.setPosition(Math.round(t.x + dx), Math.round(t.y + dy));
       }
     }
 
+    const modeLabel = anchor.hidden ? 'hidden' : (anchor.swingOnly ? 'swingOnly' : 'tampil');
+    const markerColor = anchor.hidden ? 0xe04848 : (anchor.swingOnly ? 0xf8d040 : 0xff40ff);
     this.anchorMarker.clear();
-    this.anchorMarker.fillStyle(anchor.hidden ? 0xe04848 : 0xff40ff, 1);
-    this.anchorMarker.fillCircle(Math.round(t.x), Math.round(t.y), 3);
+    this.anchorMarker.fillStyle(markerColor, 1);
+    this.anchorMarker.fillCircle(Math.round(t.x + dx), Math.round(t.y + dy), 3);
 
     this.infoText.setText([
       `Sheet  : ${sheetKey}`,
       `Frame  : ${this.frameIdx} / ${this.getMaxFrames() - 1}`,
       `Anchor : x=${anchor.x}, y=${anchor.y}`,
       `Angle  : ${anchor.angle} deg`,
-      `Hidden : ${anchor.hidden ? 'YA' : 'TIDAK'}`,
+      `Mode   : ${modeLabel}`,
       `Item   : ${itemId} (${itemDef.heldStyle})`,
       `Facing : ${this.facing > 0 ? 'Kanan (+1)' : 'Kiri (-1)'}`,
-      `Anim   : ${this.playing ? 'PLAYING' : 'STOP'}`,
+      `Anim   : ${this.playing ? (sheetKey === 'player_crouch' ? this.crouchAnimMode : 'attack') : 'STOP'}`,
+      `SwingY : ${swingingPreview ? 'ON' : 'OFF'}`,
       `Unduh  : Ctrl+S / Shift+S`,
     ].join('\n'));
   }

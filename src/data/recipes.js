@@ -1,5 +1,3 @@
-// Resep crafting Zyfel. Urutan array = urutan tampil di panel crafting nanti.
-// Nama tampil diambil dari item hasil di src/data/items.js (tanpa field name).
 export const RECIPES = [
   {
     id: 'pickaxe_wood',

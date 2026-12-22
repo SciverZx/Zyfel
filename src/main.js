@@ -27,5 +27,4 @@ const game = new Phaser.Game({
   scene: [BootScene, TitleScene, GameScene, GameOverScene, UIScene, AnchorEditorScene, SfxTestScene],
 });
 
-// dipakai oleh smoke test
 window.__game = game;

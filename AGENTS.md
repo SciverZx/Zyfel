@@ -23,6 +23,7 @@ Semua ukuran dan angka dasar ada di `src/config.js`.
 - Dunia adalah grid tile 256x128 dalam tilemap dinamis (layer foreground + layer wall latar). Render hanya area kamera; data dunia tetap di memori. Jangan membuat satu GameObject per tile (berat).
 - Aset belum ada? Pakai placeholder (kotak warna), jangan membuat gambar sendiri.
 - Bug ditemukan tapi bukan bagian task: catat di `docs/BUGS.md`, jangan diperbaiki diam-diam.
+- Sebelum memanggil metode atau properti pada objek dari file lain (mis. Enemy, Player, scene), buka file definisinya dan pastikan namanya ada; jangan menebak nama API. Setiap entitas baru harus ikut diuji di test siklus hidup di `tests/smoke.spec.js`.
 
 ## Struktur kode yang dituju
 ```
@@ -36,8 +37,9 @@ src/entities/        Player, Slime, CaveBat, Merchant
 ## Perintah
 - `npm run dev` jalankan game
 - `npm run build` build produksi (harus lolos sebelum commit)
+- `npm run lint` cek nama tak terdefinisi (`no-undef`) dengan ESLint
 - `npm test` smoke test
 - `python tools/check_palette.py public/assets palette.hex` cek palet aset
 
 ## Definisi selesai (Definition of Done)
-Build lolos, smoke test lolos, tidak ada error di console, task di-update, commit dengan pesan jelas.
+Build lolos, lint lolos, smoke test lolos, tidak ada error di console, task di-update, commit dengan pesan jelas.

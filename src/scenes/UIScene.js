@@ -9,6 +9,18 @@ import {
   CRAFT_GRID_ROWS,
   CRAFT_FEEDBACK_TIME,
   CRAFT_DIM_ALPHA,
+  HP_BAR_COLORS,
+  COIN_ITEM_ID,
+  COIN_HUD_X,
+  COIN_HUD_Y,
+  COIN_ICON_SCALE,
+  COIN_POP_SCALE,
+  COIN_POP_MS,
+  COIN_POPUP_MERGE_MS,
+  COIN_POPUP_LIFETIME_MS,
+  COIN_POPUP_RISE_PX,
+  COIN_POPUP_POOL,
+  COIN_COMPACT_THRESHOLD,
 } from '../config.js';
 import { ITEMS } from '../data/items.js';
 import { RECIPES } from '../data/recipes.js';
@@ -26,9 +38,15 @@ import {
   getRecipeStatus,
   getIngredientLines,
 } from '../logic/craftingUi.js';
+import { getHpRatio, getHpLevel } from '../logic/combat.js';
+import {
+  getCoinCount,
+  formatCoins,
+  createPopupState,
+  addPopupDelta,
+  flushDuePopups,
+} from '../logic/coins.js';
 
-// Scene UI terpisah untuk HUD hotbar (C2), panel inventory "Tas" (C3), dan panel "Crafting" (C5).
-// Hanya menggambar ulang saat tanda tangan data berubah.
 export default class UIScene extends Phaser.Scene {
   constructor() { super('UI'); }
 
@@ -56,7 +74,73 @@ export default class UIScene extends Phaser.Scene {
     this.flashRecipe = -1;
     this.flashTimer = 0;
 
-    // 1) Hotbar (C2)
+    this.hpBarRect = { x: 8, y: 8, w: 124, h: 12 };
+    this.hpBarGraphics = this.add.graphics().setDepth(100);
+    this.hpBarText = this.add.text(
+      this.hpBarRect.x + 4,
+      this.hpBarRect.y + 1,
+      'HP 100/100',
+      {
+        fontFamily: 'monospace',
+        fontSize: '9px',
+        color: '#f4f0e0',
+        stroke: '#1a1410',
+        strokeThickness: 2,
+      }
+    ).setDepth(101);
+    this.lastHpSignature = null;
+
+    const coinIconSize = Math.round(TILE_SIZE * COIN_ICON_SCALE);
+    const coinCenterX = COIN_HUD_X + Math.round(coinIconSize / 2);
+    const coinCenterY = COIN_HUD_Y + Math.round(coinIconSize / 2);
+    if (this.hasItemsTexture) {
+      const coinFrame = ITEMS[COIN_ITEM_ID]?.iconFrame ?? 18;
+      this.coinIcon = this.add.image(coinCenterX, coinCenterY, 'items', coinFrame)
+        .setScale(COIN_ICON_SCALE)
+        .setDepth(100);
+    } else {
+      const g = this.add.graphics().setDepth(100);
+      g.fillStyle(0xf8d040, 1);
+      g.fillCircle(coinCenterX, coinCenterY, Math.max(4, Math.floor(coinIconSize / 2) - 1));
+      g.lineStyle(1, 0x1a1410, 1);
+      g.strokeCircle(coinCenterX, coinCenterY, Math.max(4, Math.floor(coinIconSize / 2) - 1));
+      this.coinIcon = g;
+    }
+
+    this.lastCoinDisplayed = getCoinCount(this.gameScene?.inventory);
+    this.coinText = this.add.text(
+      COIN_HUD_X + coinIconSize + 4,
+      coinCenterY,
+      formatCoins(this.lastCoinDisplayed, COIN_COMPACT_THRESHOLD),
+      {
+        fontFamily: 'monospace',
+        fontSize: '10px',
+        color: '#f4f0e0',
+        stroke: '#1a1410',
+        strokeThickness: 2,
+      }
+    ).setOrigin(0, 0.5).setDepth(101);
+    this.coinPopTween = null;
+
+    this.coinPopupState = createPopupState();
+    this.coinPopupPool = [];
+    for (let i = 0; i < COIN_POPUP_POOL; i += 1) {
+      const t = this.add.text(0, 0, '', {
+        fontFamily: 'monospace',
+        fontSize: '10px',
+        color: '#ffe066',
+        stroke: '#1a1410',
+        strokeThickness: 2,
+      }).setOrigin(0, 0.5).setDepth(102).setVisible(false);
+      this.coinPopupPool.push({
+        text: t,
+        active: false,
+        startMs: 0,
+        startX: 0,
+        startY: 0,
+      });
+    }
+
     this.slotGraphics = this.add.graphics().setDepth(100);
     this.hotbarViews = this.createSlotViews(this.layout.slots, 100, { showNumbers: true });
 
@@ -69,7 +153,6 @@ export default class UIScene extends Phaser.Scene {
       strokeThickness: 3,
     }).setOrigin(0.5, 1).setDepth(102);
 
-    // 2) Panel inventory "Tas" (C3, posisi digeser oleh getCombinedLayout)
     const ip = this.panelLayout.panel;
     this.panelBgGraphics = this.add.graphics().setDepth(110).setVisible(false);
     this.panelBgImage = null;
@@ -100,7 +183,6 @@ export default class UIScene extends Phaser.Scene {
       maxNumberCount: HOTBAR_SIZE,
     });
 
-    // 3) Panel "Crafting" (C5, di sebelah kanan panel Tas)
     const cp = this.craftingLayout.panel;
     this.craftBgGraphics = this.add.graphics().setDepth(110).setVisible(false);
     this.craftBgImage = null;
@@ -128,7 +210,6 @@ export default class UIScene extends Phaser.Scene {
 
     this.craftViews = this.createSlotViews(this.craftingLayout.cells, 111, { showNumbers: false });
 
-    // Teks umpan balik crafting di dekat bawah panel crafting
     this.feedbackText = this.add.text(
       Math.round(cp.x + cp.w / 2),
       cp.y + cp.h + 4,
@@ -142,7 +223,6 @@ export default class UIScene extends Phaser.Scene {
       }
     ).setOrigin(0.5, 0).setDepth(125).setVisible(false);
 
-    // 4) Tooltip (mendukung multi-baris berwarna untuk resep crafting)
     this.tooltipBg = this.add.graphics().setDepth(130).setVisible(false);
     this.tooltipLines = [];
     for (let i = 0; i < 6; i++) {
@@ -158,7 +238,6 @@ export default class UIScene extends Phaser.Scene {
     this.tooltipHeight = 0;
     this.tooltipWidth = 0;
 
-    // 5) Item yang sedang dipegang mengikuti kursor (paling atas)
     const heldIconKey = this.hasItemsTexture ? 'items' : 'tile';
     this.heldIcon = this.add.image(0, 0, heldIconKey, 0).setDepth(140).setVisible(false);
     this.heldCountText = this.add.text(0, 0, '', {
@@ -169,13 +248,11 @@ export default class UIScene extends Phaser.Scene {
       strokeThickness: 3,
     }).setOrigin(1, 1).setDepth(141).setVisible(false);
 
-    // Keyboard: Tab/I toggle panel, Esc menutup panel jika terbuka. Cegah default Tab browser.
     this.input.keyboard.addCapture([Phaser.Input.Keyboard.KeyCodes.TAB]);
     this.tabKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.TAB);
     this.iKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.I);
     this.escKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
 
-    // Klik pada panel Tas atau panel Crafting
     this.input.on('pointerdown', (pointer) => {
       if (!this.panelOpen || !this.gameScene || !this.gameScene.inventory) return;
       const hit = hitTestCombined(this.combinedLayout, pointer.x, pointer.y);
@@ -195,7 +272,6 @@ export default class UIScene extends Phaser.Scene {
       }
     });
 
-    // Scroll mouse saat kursor di atas panel crafting -> gulir resep per baris
     this.input.on('wheel', (pointer, _gameObjects, _dx, dy) => {
       if (!this.panelOpen || dy === 0) return;
       const hit = hitTestCombined(this.combinedLayout, pointer.x, pointer.y);
@@ -216,11 +292,50 @@ export default class UIScene extends Phaser.Scene {
       }
     });
 
-    // Semua objek UI sudah dibuat sebelum memanggil setPanelViewsVisible(false)
     this.lastSignature = null;
     this.drawPanelBackgrounds();
     this.setPanelViewsVisible(false);
+    this.refreshHpBar();
+    this.lastHpSignature = this.getHpSignature();
     this.refreshUI();
+
+    this.onCoinsChanged = (payload) => this.handleCoinsChanged(payload);
+    if (this.gameScene?.events) {
+      this.gameScene.events.on('coins-changed', this.onCoinsChanged);
+    }
+
+    this.events.once('shutdown', () => {
+      if (this.gameScene?.events && this.onCoinsChanged) {
+        this.gameScene.events.off('coins-changed', this.onCoinsChanged);
+      }
+      this.onCoinsChanged = null;
+      if (this.coinPopTween) {
+        this.coinPopTween.stop();
+        this.coinPopTween = null;
+      }
+      if (this.coinPopupPool) {
+        for (const entry of this.coinPopupPool) {
+          entry.text?.destroy();
+        }
+        this.coinPopupPool = [];
+      }
+      this.coinPopupState = createPopupState();
+      if (this.input?.keyboard) {
+        this.input.keyboard.removeCapture([Phaser.Input.Keyboard.KeyCodes.TAB]);
+      }
+      this.panelOpen = false;
+      this.heldItem = null;
+      this.hoverSlot = -1;
+      this.hoverRecipe = -1;
+      this.flashRecipe = -1;
+      this.flashTimer = 0;
+      this.feedbackTimer = 0;
+      this.feedbackTextStr = '';
+      this.gameScene = null;
+      if (this.input) {
+        this.input.enabled = true;
+      }
+    });
   }
 
   onCraftCellClick(recipeIndex) {
@@ -455,6 +570,133 @@ export default class UIScene extends Phaser.Scene {
     this.setPanelViewsVisible(false);
   }
 
+  handleCoinsChanged(payload) {
+    if (!this.coinText) return;
+    const total = Number.isFinite(payload?.total) ? payload.total : getCoinCount(this.gameScene?.inventory);
+    const delta = Number.isFinite(payload?.delta) ? payload.delta : 0;
+
+    if (total !== this.lastCoinDisplayed) {
+      this.lastCoinDisplayed = total;
+      this.coinText.setText(formatCoins(total, COIN_COMPACT_THRESHOLD));
+      this.triggerCoinPop();
+    }
+
+    if (delta !== 0 && !this.scene.isPaused('UI') && !this.scene.isPaused('Game')) {
+      const res = addPopupDelta(this.coinPopupState, delta, this.time.now, COIN_POPUP_MERGE_MS);
+      this.coinPopupState = res.state;
+      for (const item of res.flush) {
+        this.spawnCoinPopup(item.delta);
+      }
+    }
+  }
+
+  triggerCoinPop() {
+    if (!this.coinText) return;
+    if (this.coinPopTween) {
+      this.coinPopTween.stop();
+      this.coinPopTween = null;
+    }
+    this.coinText.setScale(1);
+    const half = Math.max(20, Math.round(COIN_POP_MS / 2));
+    this.coinPopTween = this.tweens.add({
+      targets: this.coinText,
+      scale: COIN_POP_SCALE,
+      duration: half,
+      yoyo: true,
+      ease: 'Quad.Out',
+      onComplete: () => {
+        if (this.coinText) this.coinText.setScale(1);
+        this.coinPopTween = null;
+      },
+    });
+  }
+
+  spawnCoinPopup(delta) {
+    if (!this.coinPopupPool || this.coinPopupPool.length === 0 || !this.coinText) return;
+    const d = Math.trunc(delta);
+    if (d === 0) return;
+
+    let entry = this.coinPopupPool.find((e) => !e.active);
+    if (!entry) {
+      entry = this.coinPopupPool.reduce((oldest, cur) =>
+        cur.startMs < oldest.startMs ? cur : oldest
+      );
+    }
+
+    const x = Math.round(this.coinText.x + this.coinText.width + 6);
+    const y = Math.round(this.coinText.y);
+    const sign = d > 0 ? '+' : '-';
+    const label = `${sign}${formatCoins(Math.abs(d), COIN_COMPACT_THRESHOLD)}`;
+    entry.active = true;
+    entry.startMs = this.time.now;
+    entry.startX = x;
+    entry.startY = y;
+    entry.text
+      .setText(label)
+      .setColor(d > 0 ? '#ffe066' : '#ff6b6b')
+      .setPosition(x, y)
+      .setAlpha(1)
+      .setVisible(true);
+  }
+
+  updateCoinPopups() {
+    if (!this.coinPopupPool || this.coinPopupPool.length === 0) return;
+    const nowMs = this.time.now;
+    const flushed = flushDuePopups(this.coinPopupState, nowMs, COIN_POPUP_MERGE_MS);
+    this.coinPopupState = flushed.state;
+    for (const item of flushed.flush) {
+      this.spawnCoinPopup(item.delta);
+    }
+
+    for (const entry of this.coinPopupPool) {
+      if (!entry.active) continue;
+      const age = nowMs - entry.startMs;
+      if (age >= COIN_POPUP_LIFETIME_MS) {
+        entry.active = false;
+        entry.text.setVisible(false);
+        continue;
+      }
+      const t = Math.max(0, Math.min(1, age / COIN_POPUP_LIFETIME_MS));
+      entry.text.setPosition(entry.startX, Math.round(entry.startY - COIN_POPUP_RISE_PX * t));
+      entry.text.setAlpha(1 - t);
+    }
+  }
+
+  getHpSignature() {
+    const h = this.gameScene?.playerHealth;
+    if (!h) return '';
+    return `${h.hp}/${h.max}`;
+  }
+
+  refreshHpBar() {
+    if (!this.hpBarGraphics || !this.hpBarText) return;
+    const h = this.gameScene?.playerHealth;
+    if (!h) return;
+
+    const r = this.hpBarRect;
+    const ratio = getHpRatio(h);
+    const level = getHpLevel(ratio);
+    const fillColor = HP_BAR_COLORS[level] ?? HP_BAR_COLORS.high;
+    const innerX = r.x + 2;
+    const innerY = r.y + 2;
+    const innerW = r.w - 4;
+    const innerH = r.h - 4;
+    const fillW = Math.round(innerW * ratio);
+
+    const g = this.hpBarGraphics;
+    g.clear();
+    g.fillStyle(HP_BAR_COLORS.border, 1);
+    g.fillRect(r.x, r.y, r.w, r.h);
+    g.fillStyle(HP_BAR_COLORS.bg, 1);
+    g.fillRect(innerX, innerY, innerW, innerH);
+    if (fillW > 0) {
+      g.fillStyle(fillColor, 1);
+      g.fillRect(innerX, innerY, fillW, innerH);
+    }
+
+    this.hpBarText.setText(`HP ${h.hp}/${h.max}`);
+  }
+
   getSignature() {
     if (!this.gameScene || !this.gameScene.inventory) return '';
     const { inventory, selectedSlot } = this.gameScene;
@@ -490,7 +732,6 @@ export default class UIScene extends Phaser.Scene {
     if (!this.gameScene || !this.gameScene.inventory) return;
     const { inventory, selectedSlot } = this.gameScene;
 
-    // 1) Hotbar C2 (selalu tampil dan sinkron)
     const hg = this.slotGraphics;
     hg.clear();
     for (let i = 0; i < HOTBAR_SIZE; i++) {
@@ -500,7 +741,6 @@ export default class UIScene extends Phaser.Scene {
     const activeName = activeSlot ? (ITEMS[activeSlot.itemId]?.name ?? activeSlot.itemId) : '';
     this.selectedNameText.setText(activeName);
 
-    // 2) Panel Tas & Panel Crafting (hanya digambar saat terbuka)
     if (this.panelOpen) {
       const pg = this.panelSlotGraphics;
       pg.clear();
@@ -546,7 +786,6 @@ export default class UIScene extends Phaser.Scene {
       }
     }
 
-    // 3) Item yang sedang dipegang
     if (this.heldItem && ITEMS[this.heldItem.itemId]) {
       const def = ITEMS[this.heldItem.itemId];
       if (this.hasItemsTexture) {
@@ -563,7 +802,6 @@ export default class UIScene extends Phaser.Scene {
       this.heldCountText.setVisible(false);
     }
 
-    // 4) Tooltip (hover slot Tas saat tidak memegang item, atau hover sel resep Crafting)
     if (this.panelOpen && this.hoverRecipe >= 0 && RECIPES[this.hoverRecipe]) {
       const recipe = RECIPES[this.hoverRecipe];
       const outDef = ITEMS[recipe.output.itemId];
@@ -657,12 +895,19 @@ export default class UIScene extends Phaser.Scene {
       this.hoverRecipe = -1;
     }
 
+    const hpSig = this.getHpSignature();
+    if (hpSig !== this.lastHpSignature) {
+      this.lastHpSignature = hpSig;
+      this.refreshHpBar();
+    }
+
     const sig = this.getSignature();
     if (sig !== this.lastSignature) {
       this.lastSignature = sig;
       this.refreshUI();
     }
 
+    this.updateCoinPopups();
     this.updateCursorOverlays();
   }
 }

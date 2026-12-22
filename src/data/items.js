@@ -1,4 +1,3 @@
-// Definisi item Zyfel. Indeks iconFrame sesuai tabel di public/assets/ASSETS.md (ui/items.png).
 export const ITEMS = {
   dirt: { id: 'dirt', name: 'Tanah', iconFrame: 0, maxStack: 99, placesTile: 0, heldStyle: 'block', grip: { x: 0.5, y: 0.5 } },
   stone: { id: 'stone', name: 'Batu', iconFrame: 1, maxStack: 99, placesTile: 2, heldStyle: 'block', grip: { x: 0.5, y: 0.5 } },
@@ -9,14 +8,14 @@ export const ITEMS = {
   bat_wing: { id: 'bat_wing', name: 'Sayap Kelelawar', iconFrame: 6, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   carrot: { id: 'carrot', name: 'Wortel', iconFrame: 7, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   pumpkin: { id: 'pumpkin', name: 'Labu', iconFrame: 8, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
-  carrot_seed: { id: 'carrot_seed', name: 'Bibit Wortel', iconFrame: 9, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
-  pumpkin_seed: { id: 'pumpkin_seed', name: 'Bibit Labu', iconFrame: 10, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
-  pickaxe_wood: { id: 'pickaxe_wood', name: 'Pickaxe Kayu', iconFrame: 11, maxStack: 1, heldStyle: 'tool', swingTime: 0.35, grip: { x: 0.12, y: 0.88 } },
-  pickaxe_copper: { id: 'pickaxe_copper', name: 'Pickaxe Tembaga', iconFrame: 12, maxStack: 1, heldStyle: 'tool', swingTime: 0.30, grip: { x: 0.12, y: 0.88 } },
-  axe: { id: 'axe', name: 'Kapak', iconFrame: 13, maxStack: 1, heldStyle: 'tool', swingTime: 0.40, grip: { x: 0.12, y: 0.88 } },
-  hoe: { id: 'hoe', name: 'Cangkul', iconFrame: 14, maxStack: 1, heldStyle: 'tool', swingTime: 0.40, grip: { x: 0.12, y: 0.88 } },
-  sword_wood: { id: 'sword_wood', name: 'Pedang Kayu', iconFrame: 15, maxStack: 1, heldStyle: 'weapon', swingTime: 0.28, grip: { x: 0.12, y: 0.88 } },
-  sword_copper: { id: 'sword_copper', name: 'Pedang Tembaga', iconFrame: 16, maxStack: 1, heldStyle: 'weapon', swingTime: 0.24, grip: { x: 0.12, y: 0.88 } },
+  carrot_seed: { id: 'carrot_seed', name: 'Bibit Wortel', iconFrame: 9, maxStack: 99, heldStyle: 'item', plantsCrop: 'carrot', grip: { x: 0.5, y: 0.5 } },
+  pumpkin_seed: { id: 'pumpkin_seed', name: 'Bibit Labu', iconFrame: 10, maxStack: 99, heldStyle: 'item', plantsCrop: 'pumpkin', grip: { x: 0.5, y: 0.5 } },
+  pickaxe_wood: { id: 'pickaxe_wood', name: 'Pickaxe Kayu', iconFrame: 11, maxStack: 1, heldStyle: 'tool', swingTime: 0.35, damage: 3, reachPx: 34, hitHeightPx: 44, knockback: 110, grip: { x: 0.12, y: 0.88 } },
+  pickaxe_copper: { id: 'pickaxe_copper', name: 'Pickaxe Tembaga', iconFrame: 12, maxStack: 1, heldStyle: 'tool', swingTime: 0.30, damage: 4, reachPx: 36, hitHeightPx: 44, knockback: 120, grip: { x: 0.12, y: 0.88 } },
+  axe: { id: 'axe', name: 'Kapak', iconFrame: 13, maxStack: 1, heldStyle: 'tool', swingTime: 0.40, damage: 4, reachPx: 36, hitHeightPx: 44, knockback: 130, grip: { x: 0.12, y: 0.88 } },
+  hoe: { id: 'hoe', name: 'Cangkul', iconFrame: 14, maxStack: 1, heldStyle: 'tool', swingTime: 0.40, damage: 2, reachPx: 32, hitHeightPx: 40, knockback: 90, grip: { x: 0.12, y: 0.88 } },
+  sword_wood: { id: 'sword_wood', name: 'Pedang Kayu', iconFrame: 15, maxStack: 1, heldStyle: 'weapon', swingTime: 0.28, damage: 6, reachPx: 44, hitHeightPx: 56, knockback: 170, grip: { x: 0.12, y: 0.88 } },
+  sword_copper: { id: 'sword_copper', name: 'Pedang Tembaga', iconFrame: 16, maxStack: 1, heldStyle: 'weapon', swingTime: 0.24, damage: 12, reachPx: 48, hitHeightPx: 56, knockback: 200, grip: { x: 0.12, y: 0.88 } },
   zyfel_core: { id: 'zyfel_core', name: 'Zyfel Core', iconFrame: 17, maxStack: 1, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   coin: { id: 'coin', name: 'Koin', iconFrame: 18, maxStack: 9999, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
 };

@@ -1,18 +1,10 @@
 import { HAND_FALLBACK_ANCHOR, PLAYER_W, PLAYER_H } from '../config.js';
 
-/**
- * Progres ayunan 0..1 berulang selama tombol aksi ditahan.
- */
 export function getSwingProgress(elapsed, swingTime) {
   if (!swingTime || swingTime <= 0 || !elapsed || elapsed <= 0) return 0;
   return (elapsed % swingTime) / swingTime;
 }
 
-/**
- * Cek apakah item harus mengayun saat ini.
- * True hanya untuk 'tool'/'weapon' saat klik kiri ditahan, tidak di atas UI,
- * panel tertutup, dan tidak sedang memegang item inventory (drag).
- */
 export function shouldSwing({ style, leftDown, overUI, panelOpen, holdingItem }) {
   return (
     (style === 'tool' || style === 'weapon') &&
@@ -23,10 +15,6 @@ export function shouldSwing({ style, leftDown, overUI, panelOpen, holdingItem })
   );
 }
 
-/**
- * Ambil anchor tangan untuk sheet & frame tertentu.
- * Memakai fallback jika data tidak ada.
- */
 export function getAnchor(data, sheetKey, frameIndex, fallback = HAND_FALLBACK_ANCHOR) {
   const raw = data?.[sheetKey]?.[String(frameIndex)];
   if (!raw) {
@@ -35,6 +23,7 @@ export function getAnchor(data, sheetKey, frameIndex, fallback = HAND_FALLBACK_A
       y: fallback.y,
       angle: fallback.angle ?? 0,
       hidden: Boolean(fallback.hidden),
+      swingOnly: Boolean(fallback.swingOnly),
     };
   }
   return {
@@ -42,15 +31,10 @@ export function getAnchor(data, sheetKey, frameIndex, fallback = HAND_FALLBACK_A
     y: typeof raw.y === 'number' ? raw.y : fallback.y,
     angle: typeof raw.angle === 'number' ? raw.angle : (fallback.angle ?? 0),
     hidden: Boolean(raw.hidden),
+    swingOnly: Boolean(raw.swingOnly),
   };
 }
 
-/**
- * Hitung transform dunia item yang menempel pada tangan karakter:
- * { x, y, angleDeg, flipX, originX, originY }.
- * Saat facing = -1 (menghadap kiri), x anchor dicerminkan (frameW - x),
- * sudut dikali -1, flipX true, dan originX = 1 - grip.x.
- */
 export function getHeldTransform({
   frameLeft,
   frameTop,
@@ -73,10 +57,6 @@ export function getHeldTransform({
   };
 }
 
-/**
- * Validasi struktur data handAnchors.json.
- * Mengembalikan array pesan error (kosong jika valid).
- */
 export function validateAnchors(data, frameCounts) {
   const errors = [];
   if (!data || typeof data !== 'object') {
@@ -108,16 +88,21 @@ export function validateAnchors(data, frameCounts) {
       if (typeof entry.angle !== 'number' || Number.isNaN(entry.angle) || entry.angle < -360 || entry.angle > 360) {
         errors.push(`${sheetKey}[${frameKey}].angle bukan angka valid (-360..360).`);
       }
+      if (entry.hidden !== undefined && typeof entry.hidden !== 'boolean') {
+        errors.push(`${sheetKey}[${frameKey}].hidden harus berupa boolean.`);
+      }
+      if (entry.swingOnly !== undefined && typeof entry.swingOnly !== 'boolean') {
+        errors.push(`${sheetKey}[${frameKey}].swingOnly harus berupa boolean.`);
+      }
+      if (entry.hidden === true && entry.swingOnly === true) {
+        errors.push(`${sheetKey}[${frameKey}]: hidden dan swingOnly tidak boleh keduanya true.`);
+      }
     }
   }
 
   return errors;
 }
 
-/**
- * Hitung offset mengambang item di tangan saat diam.
- * dy > 0 berarti turun. dAngle memakai fase +pi/2.
- */
 export function getFloatOffset(timeSec, amplitudePx, periodSec, angleDeg) {
   if (!periodSec || periodSec <= 0) {
     return { dy: 0, dAngle: 0 };
@@ -131,21 +116,151 @@ export function getFloatOffset(timeSec, amplitudePx, periodSec, angleDeg) {
   };
 }
 
-/**
- * True jika player diam di tanah dan tidak sedang mengayun, poke, atau lompat.
- */
 export function isFloatIdle({ onGround, speedX, swinging, poking, jumpAnimActive }) {
   return Boolean(onGround) && Math.abs(speedX ?? 0) < 1 && !swinging && !poking && !jumpAnimActive;
 }
 
-/**
- * Gerakkan weight mengambang (0..1) menuju 1 saat idle atau 0 saat tidak idle
- * dengan laju dt / blendTime.
- */
 export function stepFloatWeight(weight, idle, dt, blendTime) {
   const target = idle ? 1 : 0;
   if (!blendTime || blendTime <= 0) return target;
   const step = Math.max(0, dt) / blendTime;
   if (idle) return Math.min(1, weight + step);
   return Math.max(0, weight - step);
+}
+
+export function getSwingAngleDeg(progress, startDeg, endDeg) {
+  const p = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
+  return startDeg + (endDeg - startDeg) * p;
+}
+
+export function shouldShowHeld({ anchor, swinging = false, poking = false }) {
+  if (!anchor) return true;
+  if (anchor.hidden) return false;
+  if (anchor.swingOnly) return Boolean(swinging || poking);
+  return true;
+}
+
+export function getCrouchSwingTransform({
+  progress = 0,
+  facing = 1,
+  startDeg = -45,
+  endDeg = 60,
+  thrustPx = 5,
+}) {
+  const p = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
+  const dir = facing < 0 ? -1 : 1;
+  const rawAngle = getSwingAngleDeg(p, startDeg, endDeg);
+  const dAngleDeg = dir < 0 ? -rawAngle : rawAngle;
+  const thrust = Math.sin(p * Math.PI) * thrustPx;
+  const dx = thrust * dir;
+  const dy = -thrust * 0.5;
+  return {
+    dAngleDeg: dAngleDeg === 0 ? 0 : dAngleDeg,
+    dx: dx === 0 ? 0 : dx,
+    dy: dy === 0 ? 0 : dy,
+  };
+}
+
+export function didCrossSwingImpact(prevProgress, nowProgress, impactAt = 0.5) {
+  if (
+    !Number.isFinite(prevProgress) ||
+    !Number.isFinite(nowProgress) ||
+    !Number.isFinite(impactAt)
+  ) {
+    return false;
+  }
+  if (nowProgress === prevProgress) return false;
+  if (nowProgress > prevProgress) {
+    return prevProgress < impactAt && nowProgress >= impactAt;
+  }
+  return prevProgress < impactAt || nowProgress >= impactAt;
+}
+
+const MAX_SWING_DT_SEC = 0.25;
+
+export function createSwingState() {
+  return {
+    active: false,
+    elapsed: 0,
+    cycle: 0,
+  };
+}
+
+export function stepSwingState(state, { wantSwing = false, dtSec = 0, swingTime = 0 } = {}) {
+  const base = state ?? createSwingState();
+  const safeDt = Number.isFinite(dtSec) && dtSec > 0 ? Math.min(dtSec, MAX_SWING_DT_SEC) : 0;
+
+  if (!Number.isFinite(swingTime) || swingTime <= 0) {
+    return {
+      state: { active: false, elapsed: 0, cycle: base.cycle ?? 0 },
+      started: false,
+      completed: false,
+      progress: 0,
+      prevProgress: 0,
+    };
+  }
+
+  if (!base.active) {
+    if (wantSwing) {
+      return {
+        state: { active: true, elapsed: 0, cycle: (base.cycle ?? 0) + 1 },
+        started: true,
+        completed: false,
+        progress: 0,
+        prevProgress: 0,
+      };
+    }
+    return {
+      state: { active: false, elapsed: 0, cycle: base.cycle ?? 0 },
+      started: false,
+      completed: false,
+      progress: 0,
+      prevProgress: 0,
+    };
+  }
+
+  const prevProgress = Math.max(0, Math.min(1, (base.elapsed ?? 0) / swingTime));
+  const nextElapsed = (base.elapsed ?? 0) + safeDt;
+
+  if (nextElapsed >= swingTime) {
+    if (wantSwing) {
+      const wrappedElapsed = (nextElapsed - swingTime) % swingTime;
+      return {
+        state: { active: true, elapsed: wrappedElapsed, cycle: (base.cycle ?? 0) + 1 },
+        started: true,
+        completed: true,
+        progress: Math.min(1, wrappedElapsed / swingTime),
+        prevProgress,
+      };
+    }
+    return {
+      state: { active: false, elapsed: 0, cycle: base.cycle ?? 0 },
+      started: false,
+      completed: true,
+      progress: 1,
+      prevProgress,
+    };
+  }
+
+  return {
+    state: { active: true, elapsed: nextElapsed, cycle: base.cycle ?? 0 },
+    started: false,
+    completed: false,
+    progress: Math.min(1, nextElapsed / swingTime),
+    prevProgress,
+  };
+}
+
+export function didCrossImpact(prevProgress, nowProgress, impactAt = 0.5, { wrapped = false } = {}) {
+  if (
+    !Number.isFinite(prevProgress) ||
+    !Number.isFinite(nowProgress) ||
+    !Number.isFinite(impactAt)
+  ) {
+    return false;
+  }
+  if (wrapped) {
+    return prevProgress < impactAt || impactAt <= nowProgress;
+  }
+  return prevProgress < impactAt && impactAt <= nowProgress;
 }

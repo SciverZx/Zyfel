@@ -18,7 +18,6 @@ import {
   TREE_DENSITY,
 } from '../config.js';
 
-// Indeks tile sesuai public/assets/ASSETS.md
 export const TILE_AIR = -1;
 export const TILE_DIRT = 0;
 export const TILE_GRASS = 1;
@@ -36,9 +35,6 @@ const CARDINAL_DIRS = [
   [0, -1],
 ];
 
-/**
- * PRNG deterministik sederhana (Mulberry32).
- */
 export function createRng(seed) {
   let a = seed >>> 0;
   return () => {
@@ -49,10 +45,6 @@ export function createRng(seed) {
   };
 }
 
-/**
- * Value noise 1D sederhana berbasis titik kontrol acak.
- * Mengembalikan nilai antara -1..1.
- */
 function createValueNoise1D(rng, numPoints) {
   const values = [];
   for (let i = 0; i < numPoints; i++) {
@@ -62,15 +54,11 @@ function createValueNoise1D(rng, numPoints) {
     const t = (x / period) * (numPoints - 1);
     const i0 = Math.max(0, Math.min(numPoints - 2, Math.floor(t)));
     const frac = t - i0;
-    // Smoothstep untuk bukit yang landai
     const u = frac * frac * (3 - 2 * frac);
     return values[i0] * (1 - u) + values[i0 + 1] * u;
   };
 }
 
-/**
- * Pastikan selisih tinggi antar kolom bersebelahan maksimal 1 tile.
- */
 function clampStepHeight(heights) {
   for (let x = 1; x < heights.length; x++) {
     const diff = heights[x] - heights[x - 1];
@@ -80,10 +68,6 @@ function clampStepHeight(heights) {
   return heights;
 }
 
-/**
- * Hitung array baris permukaan awal (sebelum gua/pintu masuk digali).
- * Menggunakan PRNG & noise yang sama persis dengan generateWorld.
- */
 function computeSurfaceAndRng(seed, width, height) {
   const rng = createRng(seed);
   const noiseLarge = createValueNoise1D(rng, Math.max(8, Math.ceil(width / 24) + 2));
@@ -104,16 +88,10 @@ function computeSurfaceAndRng(seed, width, height) {
   return { rng, surfaceRows };
 }
 
-/**
- * Kembalikan baris permukaan per kolom untuk seed & ukuran dunia tertentu.
- */
 export function getSurfaceRows(seed, width, height) {
   return computeSurfaceAndRng(seed, width, height).surfaceRows;
 }
 
-/**
- * Gali lingkaran tile udara pada (cx, cy) jika lolos fungsi canCarve.
- */
 function carveCircle(grid, cx, cy, radius, canCarve) {
   const r2 = radius * radius + 0.25;
   const ix = Math.round(cx);
@@ -131,9 +109,6 @@ function carveCircle(grid, cx, cy, radius, canCarve) {
   }
 }
 
-/**
- * Pilih kolom awal pintu masuk gua yang terpisah rapi dan di luar area spawn.
- */
 function pickEntranceColumns(rng, width, spawnCol, count) {
   const minX = WORLD_MARGIN_X + CAVE_RADIUS_MAX + 2;
   const maxX = width - WORLD_MARGIN_X - CAVE_RADIUS_MAX - 3;
@@ -148,7 +123,6 @@ function pickEntranceColumns(rng, width, spawnCol, count) {
   const chosen = [];
   const minSpacing = Math.max(12, Math.floor(candidates.length / (count + 1)));
 
-  // Bagi kandidat jadi beberapa segmen supaya pintu masuk tersebar di dunia
   const actualCount = Math.min(count, candidates.length);
   for (let i = 0; i < actualCount; i++) {
     const segStart = Math.floor((i * candidates.length) / actualCount);
@@ -170,9 +144,6 @@ function pickEntranceColumns(rng, width, spawnCol, count) {
   return chosen;
 }
 
-/**
- * Cek apakah tile (x, y) bersebelahan langsung (4 arah) dengan tile udara.
- */
 function isAdjacentToAir(grid, x, y) {
   const height = grid.length;
   const width = grid[0].length;
@@ -186,9 +157,6 @@ function isAdjacentToAir(grid, x, y) {
   return false;
 }
 
-/**
- * Tempatkan gumpalan (vein) bijih tembaga hanya pada tile batu setelah gua selesai digali.
- */
 function placeCopperOre(grid, rng, surfaceRows, width, height) {
   const spawnCol = Math.floor(width / 2);
   const maxY = height - BOTTOM_SOLID_ROWS - 1;
@@ -233,7 +201,6 @@ function placeCopperOre(grid, rng, surfaceRows, width, height) {
     const veinTiles = [start];
     grid[start.y][start.x] = TILE_COPPER_ORE;
 
-    // Random walk menempel pada tile batu yang sudah terisi dalam vein ini
     let attempts = 0;
     while (veinTiles.length < targetSize && attempts < targetSize * 8) {
       attempts++;
@@ -249,15 +216,10 @@ function placeCopperOre(grid, rng, surfaceRows, width, height) {
   }
 }
 
-/**
- * Tempatkan pohon di atas permukaan rumput (setelah gua dan bijih).
- * Daun hanya mengisi sel udara dan tidak menimpa batang atau tanah.
- */
 function placeTrees(grid, rng, surfaceRows, entranceCols, width, height) {
   const spawnCol = Math.floor(width / 2);
   let lastTreeX = -Infinity;
 
-  // Tandai kolom pintu masuk gua yang terbuka di permukaan
   const isNearEntrance = (tx) => {
     if (entranceCols.some((ex) => Math.abs(tx - ex) <= 2)) return true;
     for (let dx = -2; dx <= 2; dx++) {
@@ -271,7 +233,6 @@ function placeTrees(grid, rng, surfaceRows, entranceCols, width, height) {
 
   for (let x = WORLD_MARGIN_X; x < width - WORLD_MARGIN_X; x++) {
     if (x - lastTreeX < TREE_MIN_SPACING) continue;
-    // Pastikan batang & tajuk daun tidak masuk area spawn atau tepi dunia
     if (Math.abs(x - spawnCol) <= SPAWN_SAFE_HALF_WIDTH + 2) continue;
     if (x - 2 < 0 || x + 2 >= width) continue;
     if (isNearEntrance(x)) continue;
@@ -284,10 +245,8 @@ function placeTrees(grid, rng, surfaceRows, entranceCols, width, height) {
       TREE_TRUNK_MIN +
       Math.floor(rng() * (TREE_TRUNK_MAX - TREE_TRUNK_MIN + 1));
     const topY = sy - trunkH;
-    // Pastikan tajuk daun (baris topY - 1..topY + 1) tidak keluar atas dunia
     if (topY - 1 < 0) continue;
 
-    // Pastikan kolom batang masih udara
     let blocked = false;
     for (let y = topY; y < sy; y++) {
       if (grid[y][x] !== TILE_AIR) {
@@ -297,16 +256,13 @@ function placeTrees(grid, rng, surfaceRows, entranceCols, width, height) {
     }
     if (blocked) continue;
 
-    // Pasang batang
     for (let y = topY; y < sy; y++) {
       grid[y][x] = TILE_TRUNK;
     }
 
-    // Pasang tajuk daun sekitar 5 kolom x 3 baris menutupi puncak batang
     for (let ly = topY - 1; ly <= topY + 1; ly++) {
       for (let lx = x - 2; lx <= x + 2; lx++) {
         if (lx < 0 || lx >= width || ly < 0 || ly >= height) continue;
-        // Bulatkan sudut atas tajuk daun
         if (ly === topY - 1 && Math.abs(lx - x) === 2) continue;
         if (ly >= surfaceRows[lx]) continue;
         if (grid[ly][lx] === TILE_AIR) {
@@ -319,20 +275,14 @@ function placeTrees(grid, rng, surfaceRows, entranceCols, width, height) {
   }
 }
 
-/**
- * Buat dunia 2D (array [y][x]) berisi indeks tile (-1, 0, 1, 2, 3, 6, 7).
- * Lapisan: udara -> pohon (6, 7) -> 1 baris rumput -> 5-8 baris tanah -> batu & bijih tembaga,
- * ditambah gua worm dan pintu masuk miring dari permukaan.
- */
 export function generateWorld(seed, width, height) {
   const { rng, surfaceRows } = computeSurfaceAndRng(seed, width, height);
 
-  // Kedalaman tanah 5..8 baris (sedikit bervariasi dengan noise)
   const dirtNoise = createValueNoise1D(rng, Math.max(8, Math.ceil(width / 16) + 2));
   const dirtDepths = new Array(width);
   for (let x = 0; x < width; x++) {
-    const n = (dirtNoise(x, width) + 1) / 2; // 0..1
-    dirtDepths[x] = 5 + Math.floor(n * 4);   // 5..8
+    const n = (dirtNoise(x, width) + 1) / 2;
+    dirtDepths[x] = 5 + Math.floor(n * 4);
     if (dirtDepths[x] > 8) dirtDepths[x] = 8;
   }
 
@@ -366,13 +316,11 @@ export function generateWorld(seed, width, height) {
     Math.abs(tx - spawnCol) <= SPAWN_SAFE_HALF_WIDTH &&
     ty < surfaceRows[tx] + CAVE_MIN_DEPTH + 4;
 
-  // 1) Pintu masuk gua miring dari permukaan (maks sekitar 45 derajat)
   const entranceCols = pickEntranceColumns(rng, width, spawnCol, CAVE_ENTRANCES);
   const entranceCenters = [];
 
   for (const startX of entranceCols) {
     const startY = surfaceRows[startX];
-    // Arahkan miring menjauhi spawn supaya area spawn tidak tergali
     const dirX = startX < spawnCol ? -1 : 1;
     const radius = CAVE_RADIUS_MIN;
     const targetDepth = Math.min(
@@ -391,13 +339,11 @@ export function generateWorld(seed, width, height) {
         if (pastShallow && ty < surfaceRows[tx] + CAVE_MIN_DEPTH) return false;
         return ty >= surfaceRows[tx];
       });
-      // Maks ~45 derajat: perpindahan vertikal selalu <= perpindahan horizontal
       const dx = dirX * (0.75 + rng() * 0.25);
       const dy = 0.65 + rng() * 0.25;
       const safeDy = Math.min(dy, Math.abs(dx));
       cx += dx;
       cy += safeDy;
-      // Balik arah jika mendekati tepi dunia
       if (cx < WORLD_MARGIN_X + radius + 2 || cx > maxCarveX - radius - 2) {
         cx = Math.max(WORLD_MARGIN_X + radius + 2, Math.min(maxCarveX - radius - 2, cx));
         break;
@@ -406,7 +352,6 @@ export function generateWorld(seed, width, height) {
     entranceCenters.push({ x: cx, y: cy });
   }
 
-  // 2) Gua biasa (worm) di bawah kedalaman CAVE_MIN_DEPTH
   const canCarveRegular = (tx, ty) => {
     if (!isInBounds(tx, ty)) return false;
     if (isSpawnProtected(tx, ty)) return false;
@@ -417,7 +362,6 @@ export function generateWorld(seed, width, height) {
     let startX;
     let startY;
 
-    // Pastikan gua pertama terhubung dengan salah satu pintu masuk jika ada
     if (i < entranceCenters.length) {
       startX = entranceCenters[i].x;
       startY = entranceCenters[i].y;
@@ -430,24 +374,21 @@ export function generateWorld(seed, width, height) {
       startY = minY + Math.floor(rng() * (maxY - minY + 1));
     }
 
-    const length = 60 + Math.floor(rng() * 81); // 60..140 langkah
+    const length = 60 + Math.floor(rng() * 81);
     let radius = CAVE_RADIUS_MIN + Math.floor(rng() * (CAVE_RADIUS_MAX - CAVE_RADIUS_MIN + 1));
 
     let cx = startX;
     let cy = startY;
-    // Arah cenderung mendatar dengan sedikit miring
     let vx = (rng() < 0.5 ? -1 : 1) * (0.85 + rng() * 0.25);
     let vy = (rng() * 2 - 1) * 0.3;
 
     for (let step = 0; step < length; step++) {
-      // Variasi radius halus antar segmen
       if (step % 20 === 0 && step > 0) {
         radius = CAVE_RADIUS_MIN + Math.floor(rng() * (CAVE_RADIUS_MAX - CAVE_RADIUS_MIN + 1));
       }
 
       carveCircle(grid, cx, cy, radius, canCarveRegular);
 
-      // Belokan acak kecil, tetap cenderung mendatar
       vx += (rng() * 2 - 1) * 0.25;
       vy += (rng() * 2 - 1) * 0.22;
 
@@ -463,7 +404,6 @@ export function generateWorld(seed, width, height) {
       cx += vx;
       cy += vy;
 
-      // Pantulkan dari batas aman agar tidak menumpuk di tepi
       if (cx < WORLD_MARGIN_X + radius + 1 || cx > maxCarveX - radius - 1) {
         vx = -vx;
         cx = Math.max(WORLD_MARGIN_X + radius + 1, Math.min(maxCarveX - radius - 1, cx));
@@ -481,18 +421,13 @@ export function generateWorld(seed, width, height) {
     }
   }
 
-  // 3) Bijih tembaga (B3c): gumpalan menempel di batu setelah gua dibuat
   placeCopperOre(grid, rng, surfaceRows, width, height);
 
-  // 4) Pohon (B4): batang & daun di atas rumput setelah gua dan bijih
   placeTrees(grid, rng, surfaceRows, entranceCols, width, height);
 
   return grid;
 }
 
-/**
- * Cari baris permukaan (tile solid pertama dari atas) pada kolom x.
- */
 export function findSurfaceRow(grid, x) {
   for (let y = 0; y < grid.length; y++) {
     if (grid[y][x] !== TILE_AIR) return y;

@@ -39,7 +39,6 @@ test('hotbar: getHotbarLayout menghasilkan 9 slot terpusat dan tidak keluar laya
   expect(first.y).toBeGreaterThanOrEqual(0);
   expect(first.y + first.h).toBeLessThanOrEqual(360);
 
-  // Simetris dan terpusat horizontal
   const leftMargin = first.x;
   const rightMargin = 640 - (last.x + last.w);
   expect(leftMargin).toBe(rightMargin);
@@ -53,9 +52,7 @@ test('hotbar: hitTestHotbar benar di dalam slot, di celah, dan di luar', () => {
   const s1 = layout.slots[1];
   expect(hitTestHotbar(layout, s0.x + 5, s0.y + 5)).toBe(0);
   expect(hitTestHotbar(layout, s1.x + 1, s1.y + 1)).toBe(1);
-  // Di celah antara slot 0 dan slot 1
   expect(hitTestHotbar(layout, s0.x + s0.w, s0.y + 10)).toBe(-1);
-  // Di luar hotbar
   expect(hitTestHotbar(layout, 10, 10)).toBe(-1);
 });
 

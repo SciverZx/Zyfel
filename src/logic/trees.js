@@ -1,16 +1,4 @@
-// Logika murni penebangan pohon (D5), tanpa Phaser dan tanpa memutasi input world.
 
-/**
- * Hitung daftar tile batang (trunks) dan daun (leaves) yang akan hilang
- * saat tile batang pada (col, row) ditebang.
- *
- * - Jika (col, row) bukan batang, mengembalikan { trunks: [], leaves: [] }.
- * - `trunks`: tile (col, row) ditambah semua tile batang yang terhubung tepat di atasnya
- *   pada kolom yang sama (berhenti pada celah pertama).
- * - `leaves`: tile daun di dalam bounding box di sekitar batang yang terhapus (diperluas
- *   sebesar `supportRadius`) yang tidak lagi memiliki batang tersisa dalam jarak
- *   |dx| <= supportRadius && |dy| <= supportRadius setelah `trunks` dianggap terhapus.
- */
 export function getFellResult(world, col, row, isTrunk, isLeaf, supportRadius = 2) {
   const height = world.length;
   const width = height > 0 ? world[0].length : 0;

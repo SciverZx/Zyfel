@@ -1,2 +1,26 @@
-// Definisi tanaman farming Zyfel (wortel, labu). Diisi bertahap sesuai docs/GDD.md.
-export const CROPS = {};
+export const CROPS = {
+  carrot: {
+    id: 'carrot',
+    seedItem: 'carrot_seed',
+    harvestItem: 'carrot',
+    growTimeSec: 90,
+    stageCount: 4,
+    frameBase: 0,
+    harvestMin: 1,
+    harvestMax: 2,
+    seedReturnChance: 0.5,
+    seedReturnCount: 1,
+  },
+  pumpkin: {
+    id: 'pumpkin',
+    seedItem: 'pumpkin_seed',
+    harvestItem: 'pumpkin',
+    growTimeSec: 180,
+    stageCount: 4,
+    frameBase: 4,
+    harvestMin: 1,
+    harvestMax: 1,
+    seedReturnChance: 0.6,
+    seedReturnCount: 1,
+  },
+};

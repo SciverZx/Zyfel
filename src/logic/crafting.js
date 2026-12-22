@@ -8,10 +8,6 @@ function cloneInventory(inv) {
   };
 }
 
-/**
- * Kembalikan daftar bahan yang kurang: [{ itemId, need, have }].
- * Array kosong berarti semua bahan mencukupi.
- */
 export function getMissingIngredients(inv, recipe) {
   if (!inv || !recipe || !Array.isArray(recipe.ingredients)) return [];
   const missing = [];
@@ -24,10 +20,6 @@ export function getMissingIngredients(inv, recipe) {
   return missing;
 }
 
-/**
- * Cek apakah resep bisa dibuat sekarang:
- * bahan cukup DAN hasil muat setelah bahan dikurangi (simulasi pada salinan inventory).
- */
 export function canCraft(inv, recipe) {
   if (!inv || !recipe || !recipe.output) return false;
   if (getMissingIngredients(inv, recipe).length > 0) return false;
@@ -41,10 +33,6 @@ export function canCraft(inv, recipe) {
   return canAddItem(sim, recipe.output.itemId, recipe.output.count);
 }
 
-/**
- * Buat item dari resep secara atomik.
- * Jika gagal ('missing' atau 'no_space'), inventory asli TIDAK berubah sama sekali.
- */
 export function craft(inv, recipe) {
   if (!inv || !recipe || !recipe.output) {
     return { ok: false, reason: 'missing' };
@@ -70,18 +58,11 @@ export function craft(inv, recipe) {
   return { ok: true, reason: 'ok' };
 }
 
-/**
- * Kembalikan array id resep yang dapat dibuat sekarang.
- */
 export function getCraftableRecipes(inv, recipes) {
   if (!inv || !Array.isArray(recipes)) return [];
   return recipes.filter((recipe) => canCraft(inv, recipe)).map((recipe) => recipe.id);
 }
 
-/**
- * Validasi daftar resep terhadap definisi items.
- * Mengembalikan array pesan error (kosong jika semua valid).
- */
 export function validateRecipes(recipes, items) {
   const errors = [];
   if (!Array.isArray(recipes)) {

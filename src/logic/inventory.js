@@ -1,18 +1,12 @@
 import { INVENTORY_SIZE } from '../config.js';
 import { ITEMS } from '../data/items.js';
 
-/**
- * Buat inventory kosong berukuran size (default 36: slot 0-8 hotbar, 9-35 tas utama).
- */
 export function createInventory(size = INVENTORY_SIZE) {
   return {
     slots: new Array(size).fill(null),
   };
 }
 
-/**
- * Hitung total jumlah itemId di seluruh slot inventory.
- */
 export function countItem(inv, itemId) {
   let total = 0;
   for (const slot of inv.slots) {
@@ -23,9 +17,6 @@ export function countItem(inv, itemId) {
   return total;
 }
 
-/**
- * Cek apakah count itemId bisa masuk seluruhnya tanpa mengubah inventory.
- */
 export function canAddItem(inv, itemId, count) {
   const itemDef = ITEMS[itemId];
   if (!itemDef) return false;
@@ -43,11 +34,6 @@ export function canAddItem(inv, itemId, count) {
   return false;
 }
 
-/**
- * Tambahkan itemId sejumlah count ke inventory.
- * Isi tumpukan yang sudah ada dulu, lalu slot kosong mulai dari indeks 0 (hotbar).
- * Mengembalikan sisa yang tidak muat (0 jika semua masuk).
- */
 export function addItem(inv, itemId, count) {
   const itemDef = ITEMS[itemId];
   if (!itemDef) return count;
@@ -55,7 +41,6 @@ export function addItem(inv, itemId, count) {
 
   let remaining = count;
 
-  // 1) Gabung ke tumpukan yang sudah ada dan belum penuh
   for (let i = 0; i < inv.slots.length && remaining > 0; i++) {
     const slot = inv.slots[i];
     if (slot && slot.itemId === itemId && slot.count < itemDef.maxStack) {
@@ -65,7 +50,6 @@ export function addItem(inv, itemId, count) {
     }
   }
 
-  // 2) Isi slot kosong mulai dari indeks 0 (hotbar) ke atas
   for (let i = 0; i < inv.slots.length && remaining > 0; i++) {
     if (!inv.slots[i]) {
       const add = Math.min(remaining, itemDef.maxStack);
@@ -77,10 +61,6 @@ export function addItem(inv, itemId, count) {
   return remaining;
 }
 
-/**
- * Kurangi itemId sejumlah count dari inventory, mengambil dari slot indeks tinggi dulu.
- * Jika stok tidak cukup, inventory TIDAK berubah dan mengembalikan false.
- */
 export function removeItem(inv, itemId, count) {
   if (count <= 0) return true;
   if (countItem(inv, itemId) < count) return false;
@@ -102,10 +82,6 @@ export function removeItem(inv, itemId, count) {
   return true;
 }
 
-/**
- * Kurangi item dari satu slot tertentu.
- * Mengembalikan true jika berhasil, false jika indeks tidak valid atau jumlah kurang.
- */
 export function removeFromSlot(inv, slotIndex, count) {
   if (
     !Number.isInteger(slotIndex) ||
@@ -126,10 +102,6 @@ export function removeFromSlot(inv, slotIndex, count) {
   return true;
 }
 
-/**
- * Pindah, gabung (jika item sama), atau tukar isi slot from -> to.
- * Abaikan indeks tidak valid atau from === to.
- */
 export function moveSlot(inv, from, to) {
   const len = inv.slots.length;
   if (
@@ -169,14 +141,10 @@ export function moveSlot(inv, from, to) {
     return;
   }
 
-  // Item berbeda -> tukar posisi
   inv.slots[to] = src;
   inv.slots[from] = dst;
 }
 
-/**
- * Serialisasi inventory menjadi objek JSON sederhana untuk save game.
- */
 export function serializeInventory(inv) {
   return {
     size: inv.slots.length,
@@ -186,10 +154,6 @@ export function serializeInventory(inv) {
   };
 }
 
-/**
- * Deserialisasi data inventory yang tahan data rusak:
- * item tidak dikenal dibuang, jumlah di atas maxStack dipotong, tanpa melempar error.
- */
 export function deserializeInventory(data, fallbackSize = INVENTORY_SIZE) {
   const rawSlots = Array.isArray(data)
     ? data

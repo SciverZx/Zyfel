@@ -16,16 +16,13 @@ test('inventory: addItem mengisi hotbar dulu, menggabung tumpukan, dan memecah s
   expect(addItem(inv, 'dirt', 50)).toBe(0);
   expect(inv.slots[0]).toEqual({ itemId: 'dirt', count: 50 });
 
-  // Tambah 70 lagi -> 49 masuk slot 0 (jadi 99), sisa 21 ke slot 1
   expect(addItem(inv, 'dirt', 70)).toBe(0);
   expect(inv.slots[0]).toEqual({ itemId: 'dirt', count: 99 });
   expect(inv.slots[1]).toEqual({ itemId: 'dirt', count: 21 });
 
-  // Item tidak dikenal ditolak seluruhnya
   expect(addItem(inv, 'barang_gaib', 5)).toBe(5);
   expect(inv.slots[2]).toBeNull();
 
-  // Penuhi slot tersisa dengan batu, lalu tambah 90 dirt (slot 1 hanya muat 78 lagi -> sisa 12)
   expect(addItem(inv, 'stone', 99)).toBe(0);
   expect(addItem(inv, 'stone', 99)).toBe(0);
   expect(addItem(inv, 'dirt', 90)).toBe(12);
@@ -45,15 +42,13 @@ test('inventory: canAddItem tidak mengubah inventory', () => {
 
 test('inventory: removeItem lintas slot, ambil dari indeks tinggi dulu, gagal tanpa mengubah jika kurang', () => {
   const inv = createInventory(4);
-  addItem(inv, 'dirt', 99); // slot 0
-  addItem(inv, 'dirt', 50); // slot 1
+  addItem(inv, 'dirt', 99);
+  addItem(inv, 'dirt', 50);
 
-  // Stok kurang -> false dan inventory tidak berubah
   const before = JSON.stringify(inv);
   expect(removeItem(inv, 'dirt', 200)).toBe(false);
   expect(JSON.stringify(inv)).toBe(before);
 
-  // Kurangi 60 -> ambil 50 dari slot 1 (jadi null), lalu 10 dari slot 0 (sisa 89)
   expect(removeItem(inv, 'dirt', 60)).toBe(true);
   expect(inv.slots[1]).toBeNull();
   expect(inv.slots[0]).toEqual({ itemId: 'dirt', count: 89 });
@@ -77,22 +72,18 @@ test('inventory: moveSlot untuk pindah, gabung, tukar, dan input tidak valid', (
   inv.slots[1] = { itemId: 'dirt', count: 50 };
   inv.slots[2] = { itemId: 'stone', count: 10 };
 
-  // Pindah ke slot kosong
   moveSlot(inv, 2, 3);
   expect(inv.slots[2]).toBeNull();
   expect(inv.slots[3]).toEqual({ itemId: 'stone', count: 10 });
 
-  // Gabung item sama sampai maxStack (sisa 11 tetap di asal)
   moveSlot(inv, 0, 1);
   expect(inv.slots[1]).toEqual({ itemId: 'dirt', count: 99 });
   expect(inv.slots[0]).toEqual({ itemId: 'dirt', count: 11 });
 
-  // Tukar item berbeda
   moveSlot(inv, 0, 3);
   expect(inv.slots[0]).toEqual({ itemId: 'stone', count: 10 });
   expect(inv.slots[3]).toEqual({ itemId: 'dirt', count: 11 });
 
-  // Input tidak valid / from === to tidak melempar error
   const before = JSON.stringify(inv);
   moveSlot(inv, 0, 0);
   moveSlot(inv, -1, 2);
@@ -117,7 +108,6 @@ test('inventory: serialize & deserialize identik dan tahan data rusak', () => {
   const restored = deserializeInventory(json);
   expect(restored).toEqual(inv);
 
-  // Data rusak tidak melempar error, buang item tak dikenal, potong jumlah > maxStack
   const broken = {
     size: 4,
     slots: [
@@ -133,7 +123,6 @@ test('inventory: serialize & deserialize identik dan tahan data rusak', () => {
   expect(safe.slots[2]).toBeNull();
   expect(safe.slots[3]).toBeNull();
 
-  // Null/undefined/angka -> inventory kosong
   expect(deserializeInventory(null).slots.length).toBe(36);
   expect(deserializeInventory(123).slots.every((s) => s === null)).toBe(true);
 });

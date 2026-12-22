@@ -24,7 +24,6 @@ test('mining: waktu gali sesuai rumus hardness / power', () => {
 });
 
 test('mining: canMine menghormati tier alat dan status minable', () => {
-  // Tangan kosong bisa menggali tanah, tidak bisa batu atau bijih tembaga
   expect(canMine(TILES.dirt.id, TOOLS.hand)).toBe(true);
   expect(canMine(TILES.grass.id, TOOLS.hand)).toBe(true);
   expect(canMine(TILES.farmland.id, TOOLS.hand)).toBe(true);
@@ -32,11 +31,9 @@ test('mining: canMine menghormati tier alat dan status minable', () => {
   expect(canMine(TILES.stone.id, TOOLS.hand)).toBe(false);
   expect(canMine(TILES.copper_ore.id, TOOLS.hand)).toBe(false);
 
-  // Pickaxe kayu bisa menggali batu dan bijih tembaga
   expect(canMine(TILES.stone.id, TOOLS.pickaxe_wood)).toBe(true);
   expect(canMine(TILES.copper_ore.id, TOOLS.pickaxe_wood)).toBe(true);
 
-  // Batang pohon minable (termasuk oleh tangan / alat lain via fallback hand), daun tetap tidak
   expect(canMine(TILES.trunk.id, TOOLS.hand)).toBe(true);
   expect(canMine(TILES.trunk.id, TOOLS.axe)).toBe(true);
   expect(canMine(TILES.trunk.id, TOOLS.pickaxe_copper)).toBe(true);
@@ -49,27 +46,22 @@ test('mining: aturan kind dan getEffectiveTool bekerja benar', () => {
   expect(getToolByItemId('hoe')).toBe(TOOLS.hoe);
   expect(getToolByItemId('sword_wood')).toBeNull();
 
-  // Kapak cocok dengan trunk, jatuh ke hand di stone dan dirt
   expect(getEffectiveTool(TOOLS.axe, TILES.trunk)).toBe(TOOLS.axe);
   expect(getEffectiveTool(TOOLS.axe, TILES.stone)).toBe(TOOLS.hand);
   expect(getEffectiveTool(TOOLS.axe, TILES.dirt)).toBe(TOOLS.axe);
   expect(getEffectiveTool(TOOLS.pickaxe_copper, TILES.trunk)).toBe(TOOLS.hand);
 
-  // Kapak lebih cepat daripada tangan pada trunk sesuai rasio power (2.0 vs 0.5 -> 0.5s vs 2.0s)
   const axeTrunkTime = getMineTime(TILES.trunk.id, TOOLS.axe);
   const handTrunkTime = getMineTime(TILES.trunk.id, TOOLS.hand);
   expect(axeTrunkTime).toBeCloseTo(0.5);
   expect(handTrunkTime).toBeCloseTo(2.0);
   expect(handTrunkTime / axeTrunkTime).toBeCloseTo(TOOLS.axe.power / TOOLS.hand.power);
 
-  // Pickaxe di trunk sama dengan tangan
   expect(getMineTime(TILES.trunk.id, TOOLS.pickaxe_copper)).toBeCloseTo(handTrunkTime);
 
-  // Kapak tidak bisa menggali stone / copper_ore
   expect(canMine(TILES.stone.id, TOOLS.axe)).toBe(false);
   expect(canMine(TILES.copper_ore.id, TOOLS.axe)).toBe(false);
 
-  // Kapak di dirt (kind: 'any') memakai power kapak apa adanya (0.6 / 2.0 = 0.3s)
   expect(getMineTime(TILES.dirt.id, TOOLS.axe)).toBeCloseTo(TILES.dirt.hardness / TOOLS.axe.power);
 });
 
@@ -89,17 +81,14 @@ test('mining: progres bertambah, hancur saat penuh, dan reset saat ganti target 
   expect(step1.mineable).toBe(true);
   expect(step1.ratio).toBeCloseTo(0.5);
 
-  // Ganti target -> progres direset dari awal
   const stepSwitch = advanceMining(state, 6, 5, TILES.dirt.id, TOOLS.pickaxe_wood, 0.2, 128);
   expect(stepSwitch.broken).toBe(false);
   expect(stepSwitch.progress).toBeCloseTo(0.2);
 
-  // Reset manual (tombol dilepas)
   resetMiningState(state);
   expect(state.progress).toBe(0);
   expect(state.targetX).toBe(-1);
 
-  // Gali sampai hancur
   const half = advanceMining(state, 6, 5, TILES.dirt.id, TOOLS.pickaxe_wood, 0.4, 128);
   expect(half.broken).toBe(false);
   const done = advanceMining(state, 6, 5, TILES.dirt.id, TOOLS.pickaxe_wood, 0.25, 128);
@@ -133,17 +122,12 @@ test('mining: getTileAtPoint akurat pada batas tile', () => {
 });
 
 test('mining: isInReach akurat di dalam, tepat di batas, dan di luar jangkauan', () => {
-  // Pusat player di pusat tile (5, 5) = (176, 176) dengan tileSize = 32
   const px = 5.5 * 32;
   const py = 5.5 * 32;
 
-  // Jarak 3 tile tepat (horizontal) -> masih dalam jangkauan
   expect(isInReach(px, py, 8, 5, 3, 32)).toBe(true);
   expect(isInReach(px, py, 2, 5, 3, 32)).toBe(true);
-  // Jarak 4 tile -> di luar jangkauan
   expect(isInReach(px, py, 9, 5, 3, 32)).toBe(false);
-  // Diagonal (2, 2) = sqrt(8) ~= 2.83 tile -> di dalam
   expect(isInReach(px, py, 7, 7, 3, 32)).toBe(true);
-  // Diagonal (3, 1) = sqrt(10) ~= 3.16 tile -> di luar
   expect(isInReach(px, py, 8, 6, 3, 32)).toBe(false);
 });

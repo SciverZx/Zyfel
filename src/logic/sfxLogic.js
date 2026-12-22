@@ -27,9 +27,6 @@ const STEP_NAMES = {
   ore: 'step_stone',
 };
 
-/**
- * Ambil material audio tile dari TILE_BY_ID. Leaves dan udara (-1) -> null.
- */
 export function getTileMaterial(tileId) {
   if (tileId === null || tileId === undefined || tileId < 0) return null;
   return TILE_BY_ID[tileId]?.material ?? null;
@@ -50,17 +47,11 @@ export function getStepSoundName(material) {
   return STEP_NAMES[material] ?? 'step_stone';
 }
 
-/**
- * Rasio nada acak di sekitar centerRatio +/- spread.
- */
 export function pickPitch(rng, centerRatio = 1, spread = 0.08) {
   const r = typeof rng === 'function' ? rng() : Math.random();
   return centerRatio + (r * 2 - 1) * spread;
 }
 
-/**
- * Throttle per nama suara. minIntervalMs bisa berupa angka atau peta { [name]: ms }.
- */
 export function createThrottle(minIntervalMs = 0) {
   const lastPlayed = new Map();
   const isMap = typeof minIntervalMs === 'object' && minIntervalMs !== null;
@@ -82,9 +73,6 @@ export function createThrottle(minIntervalMs = 0) {
   };
 }
 
-/**
- * Jarak piksel antar langkah kaki. Lebih panjang saat crouch/crawl.
- */
 export function getStepInterval({
   stance = 'stand',
   baseDistancePx = SFX_STEP_DISTANCE_PX,
@@ -97,9 +85,6 @@ export function getStepInterval({
   return baseDistancePx;
 }
 
-/**
- * Akumulasi jarak tempuh horizontal. Mengembalikan { acc, stepped }.
- */
 export function stepAccumulator(acc, dx, interval) {
   if (!interval || interval <= 0) {
     return { acc: 0, stepped: false };
@@ -111,9 +96,6 @@ export function stepAccumulator(acc, dx, interval) {
   return { acc: next, stepped: false };
 }
 
-/**
- * Volume suara mendarat berdasarkan kecepatan jatuh vertikal.
- */
 export function getLandVolume(
   fallSpeed,
   minSpeed = SFX_LAND_MIN_SPEED,
@@ -124,12 +106,20 @@ export function getLandVolume(
   return (fallSpeed - minSpeed) / (maxSpeed - minSpeed);
 }
 
-/**
- * Step kenaikan nada saat pickup item beruntun dalam windowMs.
- */
 export function getPickupPitchStep(timeSinceLastPickupMs, prevStep, maxStep, windowMs) {
   if (timeSinceLastPickupMs !== null && timeSinceLastPickupMs !== undefined && timeSinceLastPickupMs <= windowMs) {
     return Math.min(maxStep, prevStep + 1);
   }
   return 0;
+}
+
+export function getDistanceVolume(distPx, rangePx) {
+  if (!Number.isFinite(distPx) || !Number.isFinite(rangePx) || rangePx <= 0 || distPx < 0) {
+    return 0;
+  }
+  if (distPx >= rangePx) {
+    return 0;
+  }
+  const t = 1 - distPx / rangePx;
+  return t * t;
 }

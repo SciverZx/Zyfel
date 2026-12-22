@@ -13,9 +13,11 @@ Editor ini dipakai untuk menyetel posisi titik genggam (`x`, `y`), sudut tambaha
 - **Q / E**: putar sudut item `-5` / `+5` derajat
 - **[ / ]**: ganti item pratinjau (`pickaxe_wood`, `pickaxe_copper`, `axe`, `hoe`, `sword_wood`, `sword_copper`, `dirt`, `wood`)
 - **F**: balik arah hadap karakter (kanan / kiri)
-- **H**: nyalakan / matikan `hidden` pada frame aktif
-- **P**: salin anchor dari frame sebelumnya
-- **Spasi**: putar / hentikan pratinjau animasi (`player`: `attack`, `player_crouch`: `crouch_idle`)
+- **H**: gilir mode frame aktif: **tampil** -> **swingOnly** (muncul hanya saat ayun/poke) -> **hidden** (selalu tersembunyi) -> **tampil**
+- **P**: salin anchor (termasuk mode) dari frame sebelumnya
+- **Spasi**: putar / hentikan pratinjau animasi (`player`: `attack`, `player_crouch`: `crouch_idle` atau `crawl`)
+- **T**: (khusus sheet `player_crouch`) ganti animasi pratinjau antara `crouch_idle` dan `crawl`
+- **Y**: (khusus sheet `player_crouch`) nyalakan / matikan pratinjau ayunan jongkok (`getCrouchSwingTransform`)
 - **R**: reset draft ke isi `src/data/handAnchors.json`
 - **S**: unduh `handAnchors.json`
 

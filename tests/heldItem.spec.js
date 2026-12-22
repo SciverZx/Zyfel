@@ -9,6 +9,12 @@ import {
   getFloatOffset,
   isFloatIdle,
   stepFloatWeight,
+  shouldShowHeld,
+  getCrouchSwingTransform,
+  didCrossSwingImpact,
+  createSwingState,
+  stepSwingState,
+  didCrossImpact,
 } from '../src/logic/heldItem.js';
 import { ITEMS } from '../src/data/items.js';
 
@@ -32,14 +38,17 @@ test('heldItem: getAnchor membaca data, fallback saat tidak ada, dan hidden terb
     y: 30,
     angle: -40,
     hidden: false,
+    swingOnly: false,
   });
   expect(getAnchor(handAnchors, 'player', 14, fb).hidden).toBe(true);
-  expect(getAnchor(handAnchors, 'player_crouch', 2, fb).hidden).toBe(true);
+  expect(getAnchor(handAnchors, 'player_crouch', 2, fb).hidden).toBe(false);
+  expect(getAnchor(handAnchors, 'player_crouch', 2, fb).swingOnly).toBe(true);
   expect(getAnchor(handAnchors, 'unknown_sheet', 0, fb)).toEqual({
     x: 10,
     y: 20,
     angle: -5,
     hidden: false,
+    swingOnly: false,
   });
 });
 
@@ -67,7 +76,6 @@ test('heldItem: getHeldTransform akurat dan simetris kiri/kanan', () => {
   expect(left.originX).toBeCloseTo(1 - 0.12);
   expect(left.originY).toBeCloseTo(0.88);
 
-  // Simetri terhadap garis tengah frame
   const midX = frameLeft + frameW / 2;
   expect((right.x + left.x) / 2).toBeCloseTo(midX);
 });
@@ -145,4 +153,218 @@ test('items: setiap item tool/weapon punya grip dan swingTime valid', () => {
       expect(item.swingTime).toBeGreaterThan(0);
     }
   }
+});
+
+test('heldItem C6e: shouldShowHeld untuk hidden, swingOnly, poke, dan anchor biasa', () => {
+  expect(shouldShowHeld({ anchor: { hidden: true }, swinging: true, poking: true })).toBe(false);
+  expect(shouldShowHeld({ anchor: { swingOnly: true }, swinging: true, poking: false })).toBe(true);
+  expect(shouldShowHeld({ anchor: { swingOnly: true }, swinging: false, poking: true })).toBe(true);
+  expect(shouldShowHeld({ anchor: { swingOnly: true }, swinging: false, poking: false })).toBe(false);
+  expect(shouldShowHeld({ anchor: {}, swinging: false, poking: false })).toBe(true);
+});
+
+test('heldItem C6e: getCrouchSwingTransform puncak di 0.5 dan cermin facing -1', () => {
+  const p0 = getCrouchSwingTransform({ progress: 0, facing: 1, startDeg: -45, endDeg: 60, thrustPx: 5 });
+  expect(p0.dx).toBeCloseTo(0);
+  expect(p0.dy).toBeCloseTo(0);
+  expect(p0.dAngleDeg).toBeCloseTo(-45);
+
+  const p1 = getCrouchSwingTransform({ progress: 1, facing: 1, startDeg: -45, endDeg: 60, thrustPx: 5 });
+  expect(p1.dx).toBeCloseTo(0);
+  expect(p1.dy).toBeCloseTo(0);
+  expect(p1.dAngleDeg).toBeCloseTo(60);
+
+  const midR = getCrouchSwingTransform({ progress: 0.5, facing: 1, startDeg: -45, endDeg: 60, thrustPx: 5 });
+  const midL = getCrouchSwingTransform({ progress: 0.5, facing: -1, startDeg: -45, endDeg: 60, thrustPx: 5 });
+  expect(midR.dx).toBeCloseTo(5);
+  expect(midR.dy).toBeCloseTo(-2.5);
+  expect(midR.dAngleDeg).toBeCloseTo(7.5);
+  expect(midL.dx).toBeCloseTo(-5);
+  expect(midL.dy).toBeCloseTo(-2.5);
+  expect(midL.dAngleDeg).toBeCloseTo(-7.5);
+});
+
+test('heldItem C6e: didCrossSwingImpact akurat dan menangani wrap-around', () => {
+  expect(didCrossSwingImpact(0.1, 0.4, 0.5)).toBe(false);
+  expect(didCrossSwingImpact(0.4, 0.5, 0.5)).toBe(true);
+  expect(didCrossSwingImpact(0.4, 0.7, 0.5)).toBe(true);
+  expect(didCrossSwingImpact(0.5, 0.8, 0.5)).toBe(false);
+  expect(didCrossSwingImpact(0.5, 0.5, 0.5)).toBe(false);
+  expect(didCrossSwingImpact(0.8, 0.1, 0.5)).toBe(false);
+  expect(didCrossSwingImpact(0.4, 0.1, 0.5)).toBe(true);
+  expect(didCrossSwingImpact(0.8, 0.6, 0.5)).toBe(true);
+});
+
+test('heldItem C6e: validateAnchors menolak hidden+swingOnly bersamaan dan non-boolean', () => {
+  const counts = { player: 15, player_crouch: 8 };
+  const bad = {
+    player_crouch: {
+      2: { x: 25, y: 50, angle: -20, hidden: true, swingOnly: true },
+      3: { x: 25, y: 50, angle: -20, swingOnly: 'ya' },
+    },
+  };
+  const errs = validateAnchors(bad, counts);
+  expect(errs.length).toBeGreaterThanOrEqual(2);
+  expect(validateAnchors(handAnchors, counts)).toEqual([]);
+});
+
+test('heldItem E2b: createSwingState dan stepSwingState klik singkat menyelesaikan siklus penuh', () => {
+  const initial = createSwingState();
+  expect(initial).toEqual({ active: false, elapsed: 0, cycle: 0 });
+  const snap = { ...initial };
+
+  const idle = stepSwingState(initial, { wantSwing: false, dtSec: 0.05, swingTime: 0.24 });
+  expect(idle.state).toEqual({ active: false, elapsed: 0, cycle: 0 });
+  expect(idle.started).toBe(false);
+  expect(idle.completed).toBe(false);
+
+  const s1 = stepSwingState(initial, { wantSwing: true, dtSec: 0.016, swingTime: 0.24 });
+  expect(s1.started).toBe(true);
+  expect(s1.completed).toBe(false);
+  expect(s1.state.active).toBe(true);
+  expect(s1.state.cycle).toBe(1);
+  expect(s1.progress).toBe(0);
+  expect(initial).toEqual(snap);
+
+  const s2 = stepSwingState(s1.state, { wantSwing: false, dtSec: 0.12, swingTime: 0.24 });
+  expect(s2.started).toBe(false);
+  expect(s2.completed).toBe(false);
+  expect(s2.state.active).toBe(true);
+  expect(s2.progress).toBeCloseTo(0.5);
+
+  const s3 = stepSwingState(s2.state, { wantSwing: false, dtSec: 0.12, swingTime: 0.24 });
+  expect(s3.started).toBe(false);
+  expect(s3.completed).toBe(true);
+  expect(s3.state.active).toBe(false);
+  expect(s3.state.elapsed).toBe(0);
+  expect(s3.progress).toBe(1);
+});
+
+test('heldItem E2b: tombol ditahan menghasilkan siklus berulang, dtSec dibatasi, swingTime invalid aman', () => {
+  for (const badTime of [0, -0.5, NaN, undefined]) {
+    const r = stepSwingState(createSwingState(), { wantSwing: true, dtSec: 0.05, swingTime: badTime });
+    expect(r.state.active).toBe(false);
+    expect(r.started).toBe(false);
+    expect(r.completed).toBe(false);
+  }
+
+  const start = stepSwingState(createSwingState(), { wantSwing: true, dtSec: 0.016, swingTime: 1.0 });
+  const bigStep = stepSwingState(start.state, { wantSwing: false, dtSec: 10, swingTime: 1.0 });
+  expect(bigStep.progress).toBeCloseTo(0.25);
+
+  const s1 = stepSwingState(createSwingState(), { wantSwing: true, dtSec: 0.016, swingTime: 0.24 });
+  const s2 = stepSwingState(s1.state, { wantSwing: true, dtSec: 0.24, swingTime: 0.24 });
+  expect(s2.started).toBe(true);
+  expect(s2.completed).toBe(true);
+  expect(s2.state.active).toBe(true);
+  expect(s2.state.cycle).toBe(2);
+});
+
+test('heldItem E2b: didCrossImpact akurat untuk langkah kecil, besar, nol, dan wrapped', () => {
+  expect(didCrossImpact(0.1, 0.4, 0.5)).toBe(false);
+  expect(didCrossImpact(0.4, 0.5, 0.5)).toBe(true);
+  expect(didCrossImpact(0.49, 0.51, 0.5)).toBe(true);
+  expect(didCrossImpact(0.5, 0.9, 0.5)).toBe(false);
+  expect(didCrossImpact(0.5, 0.5, 0.5)).toBe(false);
+
+  expect(didCrossImpact(0, 1, 0.5)).toBe(true);
+
+  expect(didCrossImpact(0.8, 0.1, 0.5, { wrapped: true })).toBe(false);
+  expect(didCrossImpact(0.4, 0.1, 0.5, { wrapped: true })).toBe(true);
+  expect(didCrossImpact(0.8, 0.6, 0.5, { wrapped: true })).toBe(true);
+});
+
+test('heldItem E2b: simulasi klik singkat 60 ms menghasilkan tepat 1 started dan 1 impact', () => {
+  const swingTime = 0.24;
+  const dt = 0.016;
+  let state = createSwingState();
+  let startedCount = 0;
+  let impactCount = 0;
+  let impactEmitted = false;
+
+  for (let i = 0; i < 40; i += 1) {
+    const timeSec = i * dt;
+    const wantSwing = timeSec < 0.06;
+    const res = stepSwingState(state, { wantSwing, dtSec: dt, swingTime });
+    state = res.state;
+    if (res.started) {
+      startedCount += 1;
+      impactEmitted = false;
+    }
+    if (!impactEmitted && didCrossImpact(res.prevProgress, res.progress, 0.5, { wrapped: res.started && res.completed })) {
+      impactEmitted = true;
+      impactCount += 1;
+    }
+  }
+
+  expect(startedCount).toBe(1);
+  expect(impactCount).toBe(1);
+  expect(state.active).toBe(false);
+});
+
+test('heldItem E2b: simulasi tahan 1 detik (swingTime 0.24) dan 1000 siklus acak', () => {
+  const swingTime = 0.24;
+  const dt = 0.016;
+  let state = createSwingState();
+  let impactCount = 0;
+  let startedCount = 0;
+  let impactEmitted = false;
+
+  const steps = Math.floor(1.0 / dt);
+  for (let i = 0; i < steps; i += 1) {
+    const res = stepSwingState(state, { wantSwing: true, dtSec: dt, swingTime });
+    state = res.state;
+    const wrapped = res.started && res.completed;
+    if (wrapped) {
+      if (!impactEmitted && didCrossImpact(res.prevProgress, res.progress, 0.5, { wrapped: true })) {
+        impactCount += 1;
+      }
+      startedCount += 1;
+      impactEmitted = false;
+      continue;
+    }
+    if (res.started) {
+      startedCount += 1;
+      impactEmitted = false;
+    }
+    if (!impactEmitted && didCrossImpact(res.prevProgress, res.progress, 0.5, { wrapped: false })) {
+      impactEmitted = true;
+      impactCount += 1;
+    }
+  }
+  expect(impactCount).toBeGreaterThanOrEqual(4);
+  expect(impactCount).toBeLessThanOrEqual(5);
+  expect(impactCount).toBeLessThanOrEqual(startedCount);
+
+  let rng = 42;
+  const rand = () => {
+    rng = (rng * 1664525 + 1013904223) >>> 0;
+    return rng / 0xffffffff;
+  };
+  let rState = createSwingState();
+  let rImpacts = 0;
+  let rExpected = 0;
+  let rEmitted = false;
+  while (rState.cycle < 1000) {
+    const randDt = 0.005 + rand() * 0.05;
+    const res = stepSwingState(rState, { wantSwing: true, dtSec: randDt, swingTime: 0.24 });
+    rState = res.state;
+    const wrapped = res.started && res.completed;
+    if (wrapped) {
+      if (!rEmitted && didCrossImpact(res.prevProgress, res.progress, 0.5, { wrapped: true })) {
+        rImpacts += 1;
+      }
+      rExpected += 1;
+      rEmitted = false;
+      continue;
+    }
+    if (res.started) {
+      rEmitted = false;
+    }
+    if (!rEmitted && didCrossImpact(res.prevProgress, res.progress, 0.5, { wrapped: false })) {
+      rEmitted = true;
+      rImpacts += 1;
+    }
+  }
+  expect(rImpacts).toBe(rExpected);
 });

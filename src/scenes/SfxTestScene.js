@@ -14,7 +14,6 @@ export default class SfxTestScene extends Phaser.Scene {
 
     this.add.rectangle(0, 0, 640, 360, 0x1a1c2c).setOrigin(0, 0);
 
-    // Bangun semua objek tampilan lebih dulu sebelum refreshView()
     this.hintText = this.add.text(16, 12, 'Klik atau tekan tombol dulu untuk mengaktifkan suara', {
       fontSize: '12px',
       color: '#fff4c8',

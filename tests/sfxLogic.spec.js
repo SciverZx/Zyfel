@@ -10,6 +10,7 @@ import {
   stepAccumulator,
   getLandVolume,
   getPickupPitchStep,
+  getDistanceVolume,
 } from '../src/logic/sfxLogic.js';
 import { TILES } from '../src/data/tiles.js';
 
@@ -83,4 +84,21 @@ test('sfxLogic: getLandVolume dan getPickupPitchStep', () => {
   expect(getPickupPitchStep(100, 0, 6, 350)).toBe(1);
   expect(getPickupPitchStep(100, 6, 6, 350)).toBe(6);
   expect(getPickupPitchStep(500, 4, 6, 350)).toBe(0);
+});
+
+test('sfxLogic E3: getDistanceVolume 1 di 0, turun monoton, 0 di luar range atau invalid', () => {
+  expect(getDistanceVolume(0, 400)).toBe(1);
+  expect(getDistanceVolume(400, 400)).toBe(0);
+  expect(getDistanceVolume(500, 400)).toBe(0);
+  const v1 = getDistanceVolume(100, 400);
+  const v2 = getDistanceVolume(200, 400);
+  const v3 = getDistanceVolume(300, 400);
+  expect(v1).toBeGreaterThan(v2);
+  expect(v2).toBeGreaterThan(v3);
+  expect(v3).toBeGreaterThan(0);
+
+  expect(getDistanceVolume(-10, 400)).toBe(0);
+  expect(getDistanceVolume(100, 0)).toBe(0);
+  expect(getDistanceVolume(NaN, 400)).toBe(0);
+  expect(getDistanceVolume(undefined, 400)).toBe(0);
 });

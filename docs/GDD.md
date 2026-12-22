@@ -74,10 +74,23 @@ Angka adalah titik awal untuk balancing (taruh di file data/config, jangan hardc
 
 | Nama | Peran | Perilaku singkat | Stat awal |
 |---|---|---|---|
-| Player | Karakter utama | Gerak, lompat, gali, tanam, bertarung | HP 100, Speed 140 px/s (sekitar 4 tile/detik), jarak jangkau 3 tile (96 px) |
-| Slime | Musuh permukaan | Melompat mendekati player, damage saat bersentuhan | HP 20, Damage 8, drop: gel (jual 3 koin) |
-| Cave Bat | Musuh gua | Terbang mendekati player saat dalam jarak 6 tile, menyerang cepat | HP 12, Damage 6, drop: sayap kelelawar (jual 5 koin) |
+| Player | Karakter utama | Gerak, lompat, gali, tanam, bertarung | HP 100, regenerasi 2 HP/detik setelah 6 detik tanpa terkena serangan (jam game), kebal 0,8 detik setelah terkena, Speed 140 px/s (sekitar 4 tile/detik), jarak jangkau 3 tile (96 px) |
+| Slime | Musuh permukaan | Melompat mendekati player dalam jarak sekitar 7 tile (lebih lambat dari player), damage saat bersentuhan | HP 20, Damage kontak 8, drop: gel (100% x1-2; angka disetel di I2) |
+| Cave Bat | Musuh gua | Terbang mendekati player saat dalam jarak sekitar 6 tile (lebih lambat dari player), mundur sekitar 1 detik setelah mengenai player | HP 12, Damage kontak 6, drop: sayap kelelawar (70% x1; angka disetel di I2) |
 | Pedagang | NPC toko | Diam di dekat spawn; beli/jual item | - |
+
+**Aturan spawn & despawn musuh (E5; angka disetel di I2):**
+- **Slime**: zona permukaan (kedalaman player <= 10 tile di bawah permukaan), hanya di atas rumput terbuka (2 tile udara ketat di atasnya), batas 4 slime per radius 1000 px.
+- **Cave Bat**: zona gua (kedalaman player >= 8 tile di bawah permukaan), minimal 10 tile di bawah permukaan di ruang terbuka 3x3 tile udara ketat, batas 3 kelelawar per radius 1000 px.
+- **Umum**: spawner berjalan tiap 2 detik (jam game) setelah masa tenang awal 8 detik (3 detik setelah respawn), peluang 60% per pengecekan, paling banyak 1 musuh per pengecekan, selalu di luar layar kamera + margin 48 px, tidak di zona aman radius 12 tile dari titik spawn awal, dan tidak tumpang tindih dengan tile solid atau player.
+- **Despawn**: musuh auto-spawn (bukan dummy) dihapus tanpa loot dan tanpa suara kematian jika jarak > 1100 px dari player dan berada di luar layar kamera.
+
+**Drop loot musuh (E5; angka disetel di I2):**
+
+| Musuh | Item drop | Peluang | Jumlah |
+|---|---|---|---|
+| Slime | Gel Slime (`gel`) | 100% | 1-2 |
+| Cave Bat | Sayap Kelelawar (`bat_wing`) | 70% | 1 |
 
 **Alat & senjata (slice):**
 
@@ -94,6 +107,20 @@ Angka adalah titik awal untuk balancing (taruh di file data/config, jangan hardc
 
 Urutan tier alat: kayu -> batu -> tembaga (mengikuti Minecraft: tier di bawah harus selesai dulu).
 
+**Damage, jangkauan, & knockback senjata/alat (slice):**
+
+| Senjata / Alat | Damage | Jangkauan (px) | Tinggi hitbox (px) | Knockback |
+|---|---|---|---|---|
+| Pedang tembaga | 12 | 48 | 56 | 200 |
+| Pedang kayu | 6 | 44 | 56 | 170 |
+| Pickaxe tembaga | 4 | 36 | 44 | 120 |
+| Pickaxe kayu | 3 | 34 | 44 | 110 |
+| Kapak | 4 | 36 | 44 | 130 |
+| Cangkul | 2 | 32 | 40 | 90 |
+| Tangan kosong | 1 | 24 | 40 | 70 |
+
+Satu ayunan mengenai satu musuh sekali; damage pada momen impact; berlaku saat jongkok (tinggi hitbox dibatasi tinggi body + 8 px atas dan bawah). Semua angka akan disetel ulang di task I2 (balancing).
+
 **Tanaman (slice):**
 
 | Tanaman | Bibit | Waktu tumbuh | Harga jual dasar |
@@ -101,7 +128,16 @@ Urutan tier alat: kayu -> batu -> tembaga (mengikuti Minecraft: tier di bawah ha
 | Wortel | Bibit wortel (beli 4 koin di Pedagang, atau drop dari rumput permukaan - umum) | 90 detik | 12 koin |
 | Labu | Bibit labu (beli 10 koin di Pedagang, atau drop dari rumput di area berbatu/gua - langka) | 180 detik | 35 koin |
 
-Semua bibit bisa dibeli; drop liar hanya bonus. Rarity berbeda per lokasi (wortel umum, labu langka di area batu/gua); angka drop ada di `src/data/crops.js`. Lahan olahan membutuhkan ruang udara kosong tepat di atasnya.
+**Hasil panen (slice):**
+
+| Tanaman | Hasil panen | Peluang bibit kembali | Jumlah bibit kembali |
+|---|---|---|---|
+| Wortel | 1-2 wortel | 50% | 1 |
+| Labu | 1 labu | 60% | 1 |
+
+Semua angka hasil panen dan peluang bibit kembali akan disetel ulang di task I2 (balancing).
+
+Semua bibit bisa dibeli; drop liar hanya bonus. Rarity berbeda per lokasi (wortel umum, labu langka di area batu/gua); angka drop ada di `src/data/crops.js`. Lahan olahan membutuhkan ruang udara kosong tepat di atasnya. Tanaman tidak solid, satu per sel lahan, dan akan tercabut otomatis (menjatuhkan bibitnya) jika lahan di bawahnya digali atau berubah. Jam tanam memakai jam game yang berhenti saat game dijeda atau tab tidak aktif; save/load nanti menyimpan jam game bersama data tanaman.
 
 ## 5b. Ekonomi
 Tanpa multiplayer, "ekonomi" diwujudkan sebagai pasar NPC dengan harga dinamis.
@@ -111,6 +147,7 @@ Tanpa multiplayer, "ekonomi" diwujudkan sebagai pasar NPC dengan harga dinamis.
 - Harga beli dari Pedagang tetap atau berubah ringan, selalu lebih mahal dari harga jual (spread sekitar 30%) supaya tidak ada eksploitasi bolak-balik.
 - Efek yang diinginkan: pemain terdorong **mendiversifikasi** (tanam beberapa jenis, bukan hanya satu) dan memilih antara farming dan berburu.
 - Harga item penting: **Zyfel Core = 1.000 koin** (tujuan akhir slice, ASUMSI; sesuaikan setelah playtest agar bisa dicapai dalam sekitar 30-45 menit bermain).
+- Koin adalah item di tas (maks 9.999 per slot), tampil di HUD di bawah bar HP; perubahan jumlah ditandai popup dan suara; koin yang tidak muat dijatuhkan di dekat player. Dompet terpisah adalah opsi masa depan.
 
 ## 6. Dunia & level
 - Jumlah level di slice: 1 dunia
@@ -141,7 +178,7 @@ Tanpa multiplayer, "ekonomi" diwujudkan sebagai pasar NPC dengan harga dinamis.
 - [ ] Bisa mulai dari title screen
 - [ ] Core loop (kumpulkan -> tanam/jual -> craft -> upgrade -> jelajah) bisa dimainkan 5 menit tanpa crash
 - [ ] Kondisi menang: beli Zyfel Core di Pedagang -> layar kemenangan
-- [ ] Kondisi kalah: HP habis -> game over -> respawn (kehilangan 20% koin)
+- [ ] Kondisi kalah: HP habis -> animasi roboh -> layar Game Over -> Respawn di titik awal dengan HP penuh, kehilangan 20% koin (dibulatkan ke bawah); item, alat, dan tanaman tidak hilang
 - [ ] Semua aset slice berstatus final
 - [ ] Dunia 256x128 berjalan stabil (target 60 FPS di laptop biasa)
 

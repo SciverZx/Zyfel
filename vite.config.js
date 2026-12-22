@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  base: './', // supaya build bisa jalan di itch.io / GitHub Pages
+  base: './',
   build: { chunkSizeWarningLimit: 1500 },
 });

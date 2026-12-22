@@ -19,11 +19,11 @@
   "player_crouch": {
     "0": { "x": 20, "y": 50, "angle": -10 },
     "1": { "x": 20, "y": 50, "angle": -10 },
-    "2": { "x": 20, "y": 50, "angle": -10, "hidden": true },
-    "3": { "x": 20, "y": 50, "angle": -10, "hidden": true },
-    "4": { "x": 20, "y": 50, "angle": -10, "hidden": true },
-    "5": { "x": 20, "y": 50, "angle": -10, "hidden": true },
-    "6": { "x": 20, "y": 50, "angle": -10, "hidden": true },
-    "7": { "x": 20, "y": 50, "angle": -10, "hidden": true }
+    "2": { "x": 25, "y": 50, "angle": -20, "swingOnly": true },
+    "3": { "x": 25, "y": 50, "angle": -20, "swingOnly": true },
+    "4": { "x": 25, "y": 50, "angle": -20, "swingOnly": true },
+    "5": { "x": 25, "y": 50, "angle": -20, "swingOnly": true },
+    "6": { "x": 25, "y": 50, "angle": -20, "swingOnly": true },
+    "7": { "x": 25, "y": 50, "angle": -20, "swingOnly": true }
   }
 }
