@@ -233,16 +233,16 @@ Zyfel/
 | **B — Dunia & Gerak** | 11/15 | B1b–B1f, B3a–B3c, B4, B5, B6, B7, B8 | B1 (polish gerak halus), B2 (tilemap dinamis + cek FPS*), B9 (layer wall latar), B10 (drop bibit liar per lokasi) |
 | **C — Inventory & Crafting** | 11/12 | C1–C6e, D5 | C7 (animasi serang/terluka lengkap dari spritesheet) |
 | **D — Farming** | 4/4 | D1–D4 | — |
-| **E — Combat** | 9/10 | E1–E6 (termasuk E2b, E3b, E3c) | E7 (HUD HP bar — *sudah ada implementasi awal di `UIScene.js`, cek apakah tinggal verifikasi/tutup task*) |
+| **E — Combat** | 10/10 | E1–E7 (termasuk E2b, E3b, E3c) | — |
 | **F — Ekonomi** | 1/6 | F1 (Sistem koin) | F2 (NPC Pedagang + tombol `F`), F3 (`src/logic/market.js`), F4 (UI Toko), F5 (Scene Win), F6 (Zyfel Core 1.000 koin -> Win) |
 | **G — UI & Alur** | 0/3 | — | G1 (Menu Title lengkap), G2 (Menu Pause `Esc`), G3 (Aset UI final) |
 | **H — Aset Final** | 0/4 | *(sebagian besar sprite utama sudah final di `ASSETS.md`)* | H1 (merchant + sinkronisasi), H2, H3, H4 |
 | **I — Poles & Optimasi** | 0/4 | — | I1 (efek hit flash/partikel debu), I2 (balancing 30–45 menit), I3 (culling/pooling), I4 (save/load lokal) |
 
-### 8.2 Kondisi Git Saat Ini (PENTING)
-- **Commit terakhir**: `a260290 feat: D1 cangkul dan lahan olahan`.
-- **Working tree memiliki banyak perubahan belum di-commit** (staged + unstaged + untracked), mencakup implementasi penuh **D2–D4 (Farming)**, **E1–E6 (Combat, Slime, CaveBat, Spawner, Death/GameOver)**, **F1 (Coins)**, `eslint.config.js`, `docs/ECONOMY_API.md`, `docs/ENEMY_API.md`, serta aset final `slime.png`, `cave_bat.png`, `crops.png` dan script `tools/build_*.py`.
-- Terdapat folder artefak lokal `Microsoft/Windows/PowerShell/ModuleAnalysisCache` di root repo (untracked/tidak relevan dengan game — jangan di-commit).
+### 8.2 Kondisi Git Saat Ini
+- **Commit Tugas 1**: `7cef29f chore: commit D2-F1 gameplay, assets, tests, eslint, and MAPPING.md` (seluruh perubahan D2–F1, aset final, test, ESLint, dan `MAPPING.md`).
+- **Commit Tugas 2**: E7 (`HUD HP`) terverifikasi di `UIScene.js` (update lewat `getHpSignature()` saat damage, heal, regen, dan respawn) dan ditandai `DONE` di `docs/TASKS.md`.
+- Folder artefak lokal `Microsoft/Windows/PowerShell/ModuleAnalysisCache` di root repo sengaja tidak di-commit.
 
 ---
 
@@ -251,15 +251,12 @@ Zyfel/
 1. **Inkonsistensi `pickaxe_stone` & Indeks `iconFrame` Item**:
    - `docs/GDD.md` dan `public/assets/ASSETS.md` mencantumkan `pickaxe_batu` pada index `12` sehingga `zyfel_core` di `18` dan `coin` di `19`.
    - Namun **`src/data/items.js` (sumber kebenaran kode)** tidak memiliki `pickaxe_stone`: `pickaxe_copper` berada di `iconFrame: 12`, `zyfel_core` di `17`, dan `coin` di `18` (konsisten dengan `docs/ECONOMY_API.md` dan `UIScene.js`). Harap putuskan apakah `pickaxe_stone` akan ditambahkan atau `ASSETS.md`/`GDD.md` diselaraskan ke `items.js`.
-2. **Sinkronisasi Status `docs/TASKS.md` & `docs/ASSET_TASKS.md`**:
-   - `E7` (HUD HP) masih `TODO` di `TASKS.md`, padahal `UIScene.js` sudah menggambar `hpBarGraphics`, `hpBarText`, dan `refreshHpBar()`. Perlu dicek apakah sudah memenuhi semua kriteria E7 atau butuh penyempurnaan.
-   - `docs/ASSET_TASKS.md` masih menandai `S1`, `S2`, `S3` sebagai `TODO`, padahal `public/assets/ASSETS.md` sudah menandainya `final`.
+2. **Sinkronisasi Status `docs/ASSET_TASKS.md`**:
+   - `docs/ASSET_TASKS.md` masih menandai `S1`, `S2`, `S3` sebagai `TODO`, padahal `public/assets/ASSETS.md` sudah menandainya `final`. (Untuk `E7` HUD HP sudah diverifikasi dan ditandai `DONE` di `docs/TASKS.md`.)
 3. **Ukuran `GameScene.js` (2.425 baris)**:
    - Sudah cukup gemuk. Saat mengerjakan **Fase F (F2–F6)**, pisahkan logika pasar ke `src/logic/market.js`, entitas pedagang ke `src/entities/Merchant.js`, UI toko ke `UIScene.js` atau scene/komponen terpisah, dan layar kemenangan ke `src/scenes/WinScene.js`.
 4. **Prioritas Langkah Selanjutnya yang Direkomendasikan**:
-   - **Langkah 0 (Housekeeping)**: Verifikasi `npm run lint && npm run build && npm test`, lalu commit perubahan D2–F1 yang saat ini menumpuk di working tree agar history git bersih sebelum masuk ke fitur baru.
-   - **Langkah 1 (Tutup Combat HUD)**: Audit & selesaikan/tandai `E7` (HUD HP).
-   - **Langkah 2 (Selesaikan Core Loop Vertical Slice — Fase F)**:
+   - **Langkah 1 (Selesaikan Core Loop Vertical Slice — Fase F)**:
      - `F2`: NPC Pedagang (`src/entities/Merchant.js`) di dekat spawn + interaksi tombol `F`
      - `F3`: Logika pasar dinamis (`src/logic/market.js` + `tests/market.spec.js`)
      - `F4`: UI Toko (beli/jual, harga & tren pasar)

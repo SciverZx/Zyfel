@@ -65,7 +65,7 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [DONE] E4. Cave Bat: terbang mengejar jika dekat
 - [DONE] E5. Spawner musuh (batas jumlah, jauh dari player, sesuai zona) + drop loot
 - [DONE] E6. Player mati -> GameOver -> respawn (koin -20%)
-- [TODO] E7. HUD HP (bar nyawa) + update saat kena damage/heal
+- [DONE] E7. HUD HP (bar nyawa) + update saat kena damage/heal
 
 ## Fase F - Ekonomi
 - [DONE] F1. Sistem koin (inventory + HUD)
