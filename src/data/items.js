@@ -56,4 +56,7 @@ export const ITEMS = {
   boots_iron: { id: 'boots_iron', name: 'Sepatu Besi', iconFrame: 54, maxStack: 1, equipSlot: 'feet', armorSet: 'iron', defense: 1, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   sulfur: { id: 'sulfur', name: 'Belerang', iconFrame: 55, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   quartz: { id: 'quartz', name: 'Kuarsa', iconFrame: 56, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  silver_ore: { id: 'silver_ore', name: 'Bijih Perak', iconFrame: 57, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  gold_ore: { id: 'gold_ore', name: 'Bijih Emas', iconFrame: 58, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  lapis: { id: 'lapis', name: 'Lapis Lazuli', iconFrame: 59, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
 };

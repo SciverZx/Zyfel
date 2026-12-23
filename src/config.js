@@ -369,6 +369,9 @@ export const MAP_COLORS = {
   ironOre: '#a8a8b8',
   sulfurOre: '#f8d040',
   quartzOre: '#f4f0e0',
+  silverOre: '#a8a8b8',
+  goldOre: '#f8d040',
+  lapisOre: '#58a8e8',
   player: '#f4f0e0',
   merchant: '#f8d040',
   border: '#a8a8b8',
@@ -409,3 +412,24 @@ export const QUARTZ_VEIN_SIZE_MAX = 6;
 export const QUARTZ_MIN_DEPTH = 30;
 export const QUARTZ_MAX_DEPTH = 54;
 export const QUARTZ_EXPOSED_RATIO = 0.3;
+
+export const SILVER_VEIN_COUNT = 34;
+export const SILVER_VEIN_SIZE_MIN = 3;
+export const SILVER_VEIN_SIZE_MAX = 6;
+export const SILVER_MIN_DEPTH = 44;
+export const SILVER_MAX_DEPTH = 66;
+export const SILVER_EXPOSED_RATIO = 0.2;
+
+export const GOLD_VEIN_COUNT = 30;
+export const GOLD_VEIN_SIZE_MIN = 3;
+export const GOLD_VEIN_SIZE_MAX = 6;
+export const GOLD_MIN_DEPTH = 46;
+export const GOLD_MAX_DEPTH = 68;
+export const GOLD_EXPOSED_RATIO = 0.2;
+
+export const LAPIS_VEIN_COUNT = 26;
+export const LAPIS_VEIN_SIZE_MIN = 2;
+export const LAPIS_VEIN_SIZE_MAX = 5;
+export const LAPIS_MIN_DEPTH = 48;
+export const LAPIS_MAX_DEPTH = 70;
+export const LAPIS_EXPOSED_RATIO = 0.25;

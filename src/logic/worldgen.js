@@ -47,6 +47,24 @@ import {
   QUARTZ_MIN_DEPTH,
   QUARTZ_MAX_DEPTH,
   QUARTZ_EXPOSED_RATIO,
+  SILVER_VEIN_COUNT,
+  SILVER_VEIN_SIZE_MIN,
+  SILVER_VEIN_SIZE_MAX,
+  SILVER_MIN_DEPTH,
+  SILVER_MAX_DEPTH,
+  SILVER_EXPOSED_RATIO,
+  GOLD_VEIN_COUNT,
+  GOLD_VEIN_SIZE_MIN,
+  GOLD_VEIN_SIZE_MAX,
+  GOLD_MIN_DEPTH,
+  GOLD_MAX_DEPTH,
+  GOLD_EXPOSED_RATIO,
+  LAPIS_VEIN_COUNT,
+  LAPIS_VEIN_SIZE_MIN,
+  LAPIS_VEIN_SIZE_MAX,
+  LAPIS_MIN_DEPTH,
+  LAPIS_MAX_DEPTH,
+  LAPIS_EXPOSED_RATIO,
 } from '../config.js';
 
 export const TILE_AIR = -1;
@@ -61,12 +79,18 @@ export const TILE_TIN_ORE = 16;
 export const TILE_IRON_ORE = 17;
 export const TILE_SULFUR_ORE = 18;
 export const TILE_QUARTZ_ORE = 19;
+export const TILE_SILVER_ORE = 20;
+export const TILE_GOLD_ORE = 21;
+export const TILE_LAPIS_ORE = 22;
 
 const COAL_SEED_SALT = 0x51a7c0a1;
 const TIN_SEED_SALT = 0x7147e001;
 const IRON_SEED_SALT = 0x1204b002;
 const SULFUR_SEED_SALT = 0x501f0203;
 const QUARTZ_SEED_SALT = 0x90a27004;
+const SILVER_SEED_SALT = 0x5110e005;
+const GOLD_SEED_SALT = 0x601d0006;
+const LAPIS_SEED_SALT = 0x1a915007;
 
 const WORLD_MARGIN_X = 3;
 const BOTTOM_SOLID_ROWS = 2;
@@ -630,6 +654,33 @@ export function generateWorld(seed, width, height) {
     maxDepth: QUARTZ_MAX_DEPTH,
     exposedRatio: QUARTZ_EXPOSED_RATIO,
   });
+  placeLayeredOre(grid, createRng((seed >>> 0) ^ SILVER_SEED_SALT), surfaceRows, width, height, {
+    tileId: TILE_SILVER_ORE,
+    veinCount: SILVER_VEIN_COUNT,
+    sizeMin: SILVER_VEIN_SIZE_MIN,
+    sizeMax: SILVER_VEIN_SIZE_MAX,
+    minDepth: SILVER_MIN_DEPTH,
+    maxDepth: SILVER_MAX_DEPTH,
+    exposedRatio: SILVER_EXPOSED_RATIO,
+  });
+  placeLayeredOre(grid, createRng((seed >>> 0) ^ GOLD_SEED_SALT), surfaceRows, width, height, {
+    tileId: TILE_GOLD_ORE,
+    veinCount: GOLD_VEIN_COUNT,
+    sizeMin: GOLD_VEIN_SIZE_MIN,
+    sizeMax: GOLD_VEIN_SIZE_MAX,
+    minDepth: GOLD_MIN_DEPTH,
+    maxDepth: GOLD_MAX_DEPTH,
+    exposedRatio: GOLD_EXPOSED_RATIO,
+  });
+  placeLayeredOre(grid, createRng((seed >>> 0) ^ LAPIS_SEED_SALT), surfaceRows, width, height, {
+    tileId: TILE_LAPIS_ORE,
+    veinCount: LAPIS_VEIN_COUNT,
+    sizeMin: LAPIS_VEIN_SIZE_MIN,
+    sizeMax: LAPIS_VEIN_SIZE_MAX,
+    minDepth: LAPIS_MIN_DEPTH,
+    maxDepth: LAPIS_MAX_DEPTH,
+    exposedRatio: LAPIS_EXPOSED_RATIO,
+  });
 
   return grid;
 }
@@ -653,7 +704,10 @@ export function generateWallGrid(grid, surfaceRows, dirtDepth = WALL_DIRT_DEPTH)
         fg === TILE_TIN_ORE ||
         fg === TILE_IRON_ORE ||
         fg === TILE_SULFUR_ORE ||
-        fg === TILE_QUARTZ_ORE
+        fg === TILE_QUARTZ_ORE ||
+        fg === TILE_SILVER_ORE ||
+        fg === TILE_GOLD_ORE ||
+        fg === TILE_LAPIS_ORE
       ) {
         wallGrid[y][x] = TILE_STONE;
       } else if (fg === TILE_DIRT || fg === TILE_GRASS) {

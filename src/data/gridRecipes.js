@@ -287,4 +287,50 @@ export const GRID_RECIPES = [
     ],
     legend: { Q: 'quartz' },
   },
+  {
+    id: 'silver_bandage',
+    output: { itemId: 'silver_bandage', count: 2 },
+    pattern: ['PA'],
+    legend: { P: 'silver_ore', A: 'bat_wing' },
+  },
+  {
+    id: 'golden_carrot',
+    output: { itemId: 'golden_carrot', count: 1 },
+    pattern: [
+      'GGG',
+      'GCG',
+      'GGG',
+    ],
+    legend: { G: 'gold_ore', C: 'carrot' },
+  },
+  {
+    id: 'gold_block',
+    output: { itemId: 'gold_block', count: 1 },
+    pattern: [
+      'GGG',
+      'GGG',
+      'GGG',
+    ],
+    legend: { G: 'gold_ore' },
+  },
+  {
+    id: 'merchant_ring',
+    output: { itemId: 'merchant_ring', count: 1 },
+    pattern: [
+      '.G.',
+      'G.G',
+      '.G.',
+    ],
+    legend: { G: 'gold_ore' },
+  },
+  {
+    id: 'regen_charm',
+    output: { itemId: 'regen_charm', count: 1 },
+    pattern: [
+      '.L.',
+      'LQL',
+      '.L.',
+    ],
+    legend: { L: 'lapis', Q: 'quartz' },
+  },
 ];
