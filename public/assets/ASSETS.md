@@ -5,14 +5,14 @@ Status: `belum ada` -> `placeholder` -> `final`
 ## Daftar file
 | Key (Phaser) | File | Ukuran frame | Jumlah frame | Keterangan | Status |
 |---|---|---|---|---|---|
-| tileset | tiles/tileset.png | 32x32 | 18 (slot 18 horizontal) | tile dunia, indeks di bawah | final |
+| tileset | tiles/tileset.png | 32x32 | 20 (slot 20 horizontal) | tile dunia, indeks di bawah | final |
 | player | sprites/player.png | 32x64 | 15 | indeks frame di bawah | final |
 | player_crouch | sprites/player_crouch.png | 32x64 | 8 | 0-1 jongkok diam, 2-7 crawl | final |
 | slime | sprites/slime.png | 32x32 | 4 | 0-1 idle, 2 lompat, 3 mendarat | final |
 | cave_bat | sprites/cave_bat.png | 32x32 | 4 | 0-3 siklus kepak (0 naik tinggi, 1 setengah naik, 2 turun lebar, 3 setengah turun), badan diam di tengah sel | final |
 | merchant | sprites/merchant.png | 32x64 | 2 | idle | final |
 | crops | sprites/crops.png | 32x32 | 8 | frame 0-3 wortel, 4-7 labu, dasar tanaman di baris paling bawah sel | final |
-| items | ui/items.png | 32x32 | 55 (slot 56) | ikon item, indeks di bawah | final |
+| items | ui/items.png | 32x32 | 57 (slot 64) | ikon item, indeks di bawah | final |
 | armor_*_player | sprites/armor/{bronze,iron}_{head,body,legs,feet}_player.png | 32x64 | 15 (slot 16) | overlay armor pose idle/jalan/lompat/jatuh/serang/terluka | final |
 | armor_*_crouch | sprites/armor/{bronze,iron}_{head,body,legs,feet}_crouch.png | 32x64 | 8 | overlay armor pose jongkok & crawl | final |
 | armor_*_wall_slide | sprites/armor/{bronze,iron}_{head,body,legs,feet}_wall_slide.png | 32x64 | 2 | overlay armor pose wall slide | final |
@@ -50,6 +50,8 @@ Status: `belum ada` -> `placeholder` -> `final`
 | 15 | coal_ore (bijih batu bara) | dy 10-30, drop coal |
 | 16 | tin_ore (bijih timah) | recolor dari copper_ore (3), drop tin_ore |
 | 17 | iron_ore (bijih besi) | recolor dari copper_ore (3), drop iron_ore |
+| 18 | sulfur_ore (bijih belerang) | recolor dari copper_ore (3), dy 28-52, drop sulfur |
+| 19 | quartz_ore (bijih kuarsa) | recolor dari copper_ore (3), dy 30-54, drop quartz |
 
 Indeks "kosong/udara" = -1 di tilemap (tidak punya gambar).
 
@@ -111,4 +113,6 @@ Indeks "kosong/udara" = -1 di tilemap (tidak punya gambar).
 | | | 52 | leggings_iron |
 | | | 53 | boots_bronze |
 | | | 54 | boots_iron |
-| | | 55 | cadangan |
+| | | 55 | sulfur |
+| | | 56 | quartz |
+| | | 57-63 | cadangan |
