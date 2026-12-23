@@ -825,9 +825,35 @@ export default class GameScene extends Phaser.Scene {
     this.events.emit('player-respawned', { x: this.spawnPoint.x, y: this.spawnPoint.y });
   }
 
+  openWinScreen() {
+    if (this.scene.isActive('Win')) return;
+    const uiScene = this.scene.get('UI');
+    if (uiScene) {
+      if (uiScene.shopPanel?.isOpen) {
+        uiScene.shopPanel.close();
+      }
+      if (uiScene.panelOpen && typeof uiScene.closePanel === 'function') {
+        uiScene.closePanel();
+      }
+      if (uiScene.input) uiScene.input.enabled = false;
+    }
+    this.scene.pause('Game');
+    if (this.scene.isActive('UI')) {
+      this.scene.pause('UI');
+    }
+    this.scene.launch('Win', {
+      gameScene: this,
+      elapsedSec: Math.round((this.gameClockMs ?? 0) / 1000),
+      coins: getCoinCount(this.inventory),
+    });
+  }
+
   returnToTitle() {
     if (this.scene.isActive('GameOver')) {
       this.scene.stop('GameOver');
+    }
+    if (this.scene.isActive('Win')) {
+      this.scene.stop('Win');
     }
     if (this.scene.isActive('UI') || this.scene.isPaused('UI')) {
       this.scene.stop('UI');

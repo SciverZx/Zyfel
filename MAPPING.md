@@ -239,7 +239,7 @@ Zyfel/
 | **C — Inventory & Crafting** | 11/12 | C1–C6e, D5 | C7 (animasi serang/terluka lengkap dari spritesheet) |
 | **D — Farming** | 4/4 | D1–D4 | — |
 | **E — Combat** | 10/10 | E1–E7 (termasuk E2b, E3b, E3c) | — |
-| **F — Ekonomi** | 4/6 | F1 (Sistem koin), F2 (NPC Pedagang + tombol `F`), F3 (`src/logic/market.js` + `tests/market.spec.js`), F4 (`src/logic/shop.js`, `src/ui/ShopPanel.js`, `tests/shop.spec.js`) | F5 (Scene Win), F6 (Zyfel Core 1.000 koin -> Win) |
+| **F — Ekonomi** | 5/6 | F1 (Sistem koin), F2 (NPC Pedagang + tombol `F`), F3 (`src/logic/market.js` + `tests/market.spec.js`), F4 (`src/logic/shop.js`, `src/ui/ShopPanel.js`, `tests/shop.spec.js`), F5 (`src/scenes/WinScene.js`) | F6 (Zyfel Core 1.000 koin -> Win) |
 | **G — UI & Alur** | 0/3 | — | G1 (Menu Title lengkap), G2 (Menu Pause `Esc`), G3 (Aset UI final) |
 | **H — Aset Final** | 0/4 | *(sebagian besar sprite utama sudah final di `ASSETS.md`)* | H1 (merchant + sinkronisasi), H2, H3, H4 |
 | **I — Poles & Optimasi** | 0/4 | — | I1 (efek hit flash/partikel debu), I2 (balancing 30–45 menit), I3 (culling/pooling), I4 (save/load lokal) |

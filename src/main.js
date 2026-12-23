@@ -4,6 +4,7 @@ import BootScene from './scenes/BootScene.js';
 import TitleScene from './scenes/TitleScene.js';
 import GameScene from './scenes/GameScene.js';
 import GameOverScene from './scenes/GameOverScene.js';
+import WinScene from './scenes/WinScene.js';
 import UIScene from './scenes/UIScene.js';
 import AnchorEditorScene from './scenes/AnchorEditorScene.js';
 import SfxTestScene from './scenes/SfxTestScene.js';
@@ -24,7 +25,7 @@ const game = new Phaser.Game({
     },
   },
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [BootScene, TitleScene, GameScene, GameOverScene, UIScene, AnchorEditorScene, SfxTestScene],
+  scene: [BootScene, TitleScene, GameScene, GameOverScene, WinScene, UIScene, AnchorEditorScene, SfxTestScene],
 });
 
 window.__game = game;
