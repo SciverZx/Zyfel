@@ -84,6 +84,8 @@ export function getTileMapColor(tileId, row, surfaceRow, colors = MAP_COLORS) {
     case 15: return colors.coalOre;
     case 16: return colors.tinOre;
     case 17: return colors.ironOre;
+    case 18: return colors.sulfurOre;
+    case 19: return colors.quartzOre;
     default: return colors.stone;
   }
 }

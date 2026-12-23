@@ -79,6 +79,8 @@ export const MARKET_PRICES = {
   leggings_iron: { sell: 162, buy: null },
   boots_bronze: { sell: 60, buy: null },
   boots_iron: { sell: 94, buy: null },
+  sulfur: { sell: 12, buy: null },
+  quartz: { sell: 14, buy: null },
   [ZYFEL_CORE_ITEM_ID]: { sell: null, buy: ZYFEL_CORE_PRICE },
   coin: { sell: null, buy: null },
 };

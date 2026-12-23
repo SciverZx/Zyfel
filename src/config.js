@@ -367,6 +367,8 @@ export const MAP_COLORS = {
   coalOre: '#1a1410',
   tinOre: '#d8b070',
   ironOre: '#a8a8b8',
+  sulfurOre: '#f8d040',
+  quartzOre: '#f4f0e0',
   player: '#f4f0e0',
   merchant: '#f8d040',
   border: '#a8a8b8',
@@ -393,3 +395,17 @@ export const IRON_VEIN_SIZE_MAX = 8;
 export const IRON_MIN_DEPTH = 26;
 export const IRON_MAX_DEPTH = 50;
 export const IRON_EXPOSED_RATIO = 0.25;
+
+export const SULFUR_VEIN_COUNT = 48;
+export const SULFUR_VEIN_SIZE_MIN = 3;
+export const SULFUR_VEIN_SIZE_MAX = 7;
+export const SULFUR_MIN_DEPTH = 28;
+export const SULFUR_MAX_DEPTH = 52;
+export const SULFUR_EXPOSED_RATIO = 0.25;
+
+export const QUARTZ_VEIN_COUNT = 42;
+export const QUARTZ_VEIN_SIZE_MIN = 3;
+export const QUARTZ_VEIN_SIZE_MAX = 6;
+export const QUARTZ_MIN_DEPTH = 30;
+export const QUARTZ_MAX_DEPTH = 54;
+export const QUARTZ_EXPOSED_RATIO = 0.3;

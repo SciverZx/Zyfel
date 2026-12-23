@@ -35,6 +35,18 @@ import {
   IRON_MIN_DEPTH,
   IRON_MAX_DEPTH,
   IRON_EXPOSED_RATIO,
+  SULFUR_VEIN_COUNT,
+  SULFUR_VEIN_SIZE_MIN,
+  SULFUR_VEIN_SIZE_MAX,
+  SULFUR_MIN_DEPTH,
+  SULFUR_MAX_DEPTH,
+  SULFUR_EXPOSED_RATIO,
+  QUARTZ_VEIN_COUNT,
+  QUARTZ_VEIN_SIZE_MIN,
+  QUARTZ_VEIN_SIZE_MAX,
+  QUARTZ_MIN_DEPTH,
+  QUARTZ_MAX_DEPTH,
+  QUARTZ_EXPOSED_RATIO,
 } from '../config.js';
 
 export const TILE_AIR = -1;
@@ -47,10 +59,14 @@ export const TILE_LEAVES = 7;
 export const TILE_COAL_ORE = 15;
 export const TILE_TIN_ORE = 16;
 export const TILE_IRON_ORE = 17;
+export const TILE_SULFUR_ORE = 18;
+export const TILE_QUARTZ_ORE = 19;
 
 const COAL_SEED_SALT = 0x51a7c0a1;
 const TIN_SEED_SALT = 0x7147e001;
 const IRON_SEED_SALT = 0x1204b002;
+const SULFUR_SEED_SALT = 0x501f0203;
+const QUARTZ_SEED_SALT = 0x90a27004;
 
 const WORLD_MARGIN_X = 3;
 const BOTTOM_SOLID_ROWS = 2;
@@ -596,6 +612,24 @@ export function generateWorld(seed, width, height) {
     maxDepth: IRON_MAX_DEPTH,
     exposedRatio: IRON_EXPOSED_RATIO,
   });
+  placeLayeredOre(grid, createRng((seed >>> 0) ^ SULFUR_SEED_SALT), surfaceRows, width, height, {
+    tileId: TILE_SULFUR_ORE,
+    veinCount: SULFUR_VEIN_COUNT,
+    sizeMin: SULFUR_VEIN_SIZE_MIN,
+    sizeMax: SULFUR_VEIN_SIZE_MAX,
+    minDepth: SULFUR_MIN_DEPTH,
+    maxDepth: SULFUR_MAX_DEPTH,
+    exposedRatio: SULFUR_EXPOSED_RATIO,
+  });
+  placeLayeredOre(grid, createRng((seed >>> 0) ^ QUARTZ_SEED_SALT), surfaceRows, width, height, {
+    tileId: TILE_QUARTZ_ORE,
+    veinCount: QUARTZ_VEIN_COUNT,
+    sizeMin: QUARTZ_VEIN_SIZE_MIN,
+    sizeMax: QUARTZ_VEIN_SIZE_MAX,
+    minDepth: QUARTZ_MIN_DEPTH,
+    maxDepth: QUARTZ_MAX_DEPTH,
+    exposedRatio: QUARTZ_EXPOSED_RATIO,
+  });
 
   return grid;
 }
@@ -612,7 +646,15 @@ export function generateWallGrid(grid, surfaceRows, dirtDepth = WALL_DIRT_DEPTH)
       const fg = grid[y][x];
       if (y === sy) {
         wallGrid[y][x] = fg === TILE_AIR ? TILE_AIR : TILE_DIRT;
-      } else if (fg === TILE_STONE || fg === TILE_COPPER_ORE || fg === TILE_COAL_ORE || fg === TILE_TIN_ORE || fg === TILE_IRON_ORE) {
+      } else if (
+        fg === TILE_STONE ||
+        fg === TILE_COPPER_ORE ||
+        fg === TILE_COAL_ORE ||
+        fg === TILE_TIN_ORE ||
+        fg === TILE_IRON_ORE ||
+        fg === TILE_SULFUR_ORE ||
+        fg === TILE_QUARTZ_ORE
+      ) {
         wallGrid[y][x] = TILE_STONE;
       } else if (fg === TILE_DIRT || fg === TILE_GRASS) {
         wallGrid[y][x] = TILE_DIRT;

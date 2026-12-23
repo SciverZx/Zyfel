@@ -54,4 +54,6 @@ export const ITEMS = {
   leggings_iron: { id: 'leggings_iron', name: 'Celana Besi', iconFrame: 52, maxStack: 1, equipSlot: 'legs', armorSet: 'iron', defense: 1, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   boots_bronze: { id: 'boots_bronze', name: 'Sepatu Perunggu', iconFrame: 53, maxStack: 1, equipSlot: 'feet', armorSet: 'bronze', defense: 1, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   boots_iron: { id: 'boots_iron', name: 'Sepatu Besi', iconFrame: 54, maxStack: 1, equipSlot: 'feet', armorSet: 'iron', defense: 1, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  sulfur: { id: 'sulfur', name: 'Belerang', iconFrame: 55, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  quartz: { id: 'quartz', name: 'Kuarsa', iconFrame: 56, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
 };

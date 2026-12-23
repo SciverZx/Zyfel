@@ -262,4 +262,29 @@ export const GRID_RECIPES = [
     ],
     legend: { I: 'iron_ingot' },
   },
+  {
+    id: 'mining_bomb',
+    output: { itemId: 'mining_bomb', count: 2 },
+    pattern: [
+      '.F.',
+      'SFS',
+      '.C.',
+    ],
+    legend: { S: 'sulfur', C: 'coal', F: 'iron_ore' },
+  },
+  {
+    id: 'fertilizer',
+    output: { itemId: 'fertilizer', count: 2 },
+    pattern: ['SG'],
+    legend: { S: 'sulfur', G: 'gel' },
+  },
+  {
+    id: 'quartz_block',
+    output: { itemId: 'quartz_block', count: 2 },
+    pattern: [
+      'QQ',
+      'QQ',
+    ],
+    legend: { Q: 'quartz' },
+  },
 ];
