@@ -38,6 +38,8 @@ import {
   CROUCH_BODY_W, CROUCH_BODY_H, CROUCH_BODY_OFFSET_X, CROUCH_BODY_OFFSET_Y,
   DEBUG_PHYSICS,
   JUMP_ANIM_MIN_TIME,
+  FALL_SAFE_TILES,
+  FALL_DAMAGE_PER_TILE,
   GRAVITY_Y, SMOOTH_CAMERA_LERP,
   REACH_TILES,
   PLACE_COOLDOWN,
@@ -195,6 +197,7 @@ import {
 } from '../logic/mining.js';
 import { canPlace, rectsOverlap } from '../logic/building.js';
 import { canStand, nextStance, getMoveSpeed, canJump } from '../logic/crouch.js';
+import { createFallState, resetFallState, stepFallTracker } from '../logic/fallDamage.js';
 import {
   getFellResult,
   getFellDirection,
@@ -370,6 +373,7 @@ export default class GameScene extends Phaser.Scene {
     this.isDeadFlow = false;
     this.gameOverAtMs = null;
     this.lastDamageSource = null;
+    this.fallState = createFallState();
 
     this.player = this.physics.add.sprite(spawnX, spawnY, 'player');
     this.player.setDepth(2);
@@ -826,16 +830,18 @@ export default class GameScene extends Phaser.Scene {
 
     this.lastDamageSource = { kind: typeof opts.sourceKind === 'string' ? opts.sourceKind : null };
     this.playerHealth = result.health;
-    const fallbackDir = this.player?.flipX ? 1 : -1;
-    const kb = getKnockback({
-      sourceX: Number.isFinite(sourceX) ? sourceX : this.player.body.center.x,
-      targetX: this.player.body.center.x,
-      speedX: PLAYER_KNOCKBACK_X,
-      speedY: PLAYER_KNOCKBACK_Y,
-      fallbackDir,
-    });
-    this.player.setVelocity(kb.vx, kb.vy);
-    this.hurtControlLockUntilMs = this.gameClockMs + HURT_CONTROL_LOCK_MS;
+    if (!opts.noKnockback) {
+      const fallbackDir = this.player?.flipX ? 1 : -1;
+      const kb = getKnockback({
+        sourceX: Number.isFinite(sourceX) ? sourceX : this.player.body.center.x,
+        targetX: this.player.body.center.x,
+        speedX: PLAYER_KNOCKBACK_X,
+        speedY: PLAYER_KNOCKBACK_Y,
+        fallbackDir,
+      });
+      this.player.setVelocity(kb.vx, kb.vy);
+      this.hurtControlLockUntilMs = this.gameClockMs + HURT_CONTROL_LOCK_MS;
+    }
     this.hurtAnimUntilMs = this.gameClockMs + PLAYER_HURT_ANIM_MS;
     this.hurtTintUntilMs = this.gameClockMs + PLAYER_HURT_TINT_MS;
     this.player.setTint(0xd84838);
@@ -933,6 +939,7 @@ export default class GameScene extends Phaser.Scene {
     this.prevOnGround = false;
     this.prevVelY = 0;
     this.stepAcc = 0;
+    resetFallState(this.fallState);
     resetMiningState(this.miningState);
     this.resetCropRemoveState();
     this.targetOverlay?.clear();
@@ -1692,6 +1699,21 @@ export default class GameScene extends Phaser.Scene {
         this.sfx?.play('ui_open');
         this.merchant.interact();
       }
+    }
+
+    const fallRes = stepFallTracker(this.fallState, {
+      feetY: player.body.bottom,
+      onGround,
+      inLeaves: inLeavesNow,
+      tileSize: TILE_SIZE,
+      safeTiles: FALL_SAFE_TILES,
+      damagePerTile: FALL_DAMAGE_PER_TILE,
+    });
+    if (fallRes.damage > 0) {
+      this.damagePlayer(fallRes.damage, player.body.center.x, {
+        sourceKind: 'fall',
+        noKnockback: true,
+      });
     }
 
     if (!this.prevOnGround && onGround && this.sfx) {

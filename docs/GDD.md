@@ -77,7 +77,7 @@ Angka adalah titik awal untuk balancing (taruh di file data/config, jangan hardc
 
 | Nama | Peran | Perilaku singkat | Stat awal |
 |---|---|---|---|
-| Player | Karakter utama | Gerak, lompat, gali, tanam, bertarung | HP 100, regenerasi 2 HP/detik setelah 6 detik tanpa terkena serangan (jam game), kebal 0,8 detik setelah terkena, Speed 140 px/s (sekitar 4 tile/detik), jarak jangkau 3 tile (96 px) |
+| Player | Karakter utama | Gerak, lompat, gali, tanam, bertarung, fall damage (aman 6 tile, lalu 8 HP/tile berikutnya; daun mereset; GameOver "jatuh"), wall slide (kecepatan turun 20% maks, tahan arah ke tembok, lepas dengan S/lepas arah/tembok habis) | HP 100, regenerasi 2 HP/detik setelah 6 detik tanpa terkena serangan (jam game), kebal 0,8 detik setelah terkena, Speed 140 px/s (sekitar 4 tile/detik), jarak jangkau 3 tile (96 px) |
 | Slime | Musuh permukaan | Melompat mendekati player dalam jarak sekitar 7 tile (lebih lambat dari player), damage saat bersentuhan | HP 20, Damage kontak 8, drop: gel (100% x1-2; angka disetel di I2) |
 | Cave Bat | Musuh gua | Terbang mendekati player saat dalam jarak sekitar 6 tile (lebih lambat dari player), mundur sekitar 1 detik setelah mengenai player | HP 12, Damage kontak 6, drop: sayap kelelawar (70% x1; angka disetel di I2) |
 | Pedagang | NPC toko | Diam di dekat spawn; beli/jual item | - |

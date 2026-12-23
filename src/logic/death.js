@@ -51,6 +51,9 @@ export function getEnemiesToClear(enemies, center, radiusPx) {
 }
 
 export function formatKilledBy(kind, names = DEFAULT_ENEMY_NAMES) {
+  if (kind === 'fall') {
+    return 'Mati karena jatuh';
+  }
   if (
     typeof kind === 'string' &&
     names &&
