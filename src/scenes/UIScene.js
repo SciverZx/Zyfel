@@ -1162,11 +1162,11 @@ export default class UIScene extends Phaser.Scene {
 
     const field = hitArea === 'furnace_input' ? 'input' : 'fuel';
     const tmpInv = { slots: [state[field]] };
-    const res = isRight
-      ? rightClickSlot(tmpInv, 0, this.heldItem, ITEMS)
-      : leftClickSlot(tmpInv, 0, this.heldItem, ITEMS);
+    const nextHeld = isRight
+      ? rightClickSlot(tmpInv, this.heldItem, 0)
+      : leftClickSlot(tmpInv, this.heldItem, 0);
     state[field] = tmpInv.slots[0];
-    this.heldItem = res.held;
+    this.heldItem = nextHeld;
     this.playSfx('ui_click');
     this.lastSignature = null;
   }
