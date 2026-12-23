@@ -192,6 +192,7 @@ import {
   isBlinkVisible,
 } from '../logic/combat.js';
 import {
+  getAimDirection,
   getAttackHitbox,
   createSwingHitTracker,
   startSwing,
@@ -2500,9 +2501,21 @@ export default class GameScene extends Phaser.Scene {
       w: this.player.body.width,
       h: this.player.body.height,
     };
+    const pointer = this.input?.activePointer;
+    const worldPoint = pointer && this.cameras?.main
+      ? this.cameras.main.getWorldPoint(pointer.x, pointer.y)
+      : null;
+    const aimDir = getAimDirection({
+      anchorX: bodyRect.x + bodyRect.w / 2,
+      anchorY: bodyRect.y + bodyRect.h / 2,
+      targetX: worldPoint?.x,
+      targetY: worldPoint?.y,
+      fallbackFacing: facing,
+    });
     const hitbox = getAttackHitbox({
       bodyRect,
       facing,
+      aimDir,
       reachPx: profile.reachPx,
       hitHeightPx: profile.hitHeightPx,
     });

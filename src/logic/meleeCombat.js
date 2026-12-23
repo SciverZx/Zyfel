@@ -11,18 +11,68 @@ export { rectsOverlap };
 
 const HITBOX_VERTICAL_MARGIN_PX = 8;
 
-export function getAttackHitbox({ bodyRect, facing = 1, reachPx = 0, hitHeightPx = 0 }) {
+export function getAimDirection({ anchorX, anchorY, targetX, targetY, fallbackFacing = 1 }) {
+  if (
+    !Number.isFinite(anchorX) ||
+    !Number.isFinite(anchorY) ||
+    !Number.isFinite(targetX) ||
+    !Number.isFinite(targetY)
+  ) {
+    return fallbackFacing < 0 ? 'left' : 'right';
+  }
+  const dx = targetX - anchorX;
+  const dy = targetY - anchorY;
+  if (dx === 0 && dy === 0) {
+    return fallbackFacing < 0 ? 'left' : 'right';
+  }
+  if (Math.abs(dy) > Math.abs(dx)) {
+    return dy < 0 ? 'up' : 'down';
+  }
+  return dx < 0 ? 'left' : 'right';
+}
+
+export function getAttackHitbox({ bodyRect, facing = 1, aimDir = null, reachPx = 0, hitHeightPx = 0 }) {
   if (!bodyRect) {
     return { x: 0, y: 0, w: 0, h: 0 };
   }
-  const w = Number.isFinite(reachPx) && reachPx > 0 ? reachPx : 0;
-  const maxH = bodyRect.h + HITBOX_VERTICAL_MARGIN_PX * 2;
-  const rawH = Number.isFinite(hitHeightPx) && hitHeightPx > 0 ? hitHeightPx : 0;
-  const h = Math.min(rawH, Math.max(0, maxH));
+  const reach = Number.isFinite(reachPx) && reachPx > 0 ? reachPx : 0;
+  const maxSpan = bodyRect.h + HITBOX_VERTICAL_MARGIN_PX * 2;
+  const rawSpan = Number.isFinite(hitHeightPx) && hitHeightPx > 0 ? hitHeightPx : 0;
+  const span = Math.min(rawSpan, Math.max(0, maxSpan));
+  const centerX = bodyRect.x + bodyRect.w / 2;
   const centerY = bodyRect.y + bodyRect.h / 2;
-  const y = centerY - h / 2;
-  const x = facing < 0 ? bodyRect.x - w : bodyRect.x + bodyRect.w;
-  return { x, y, w, h };
+  const dir = aimDir ?? (facing < 0 ? 'left' : 'right');
+
+  if (dir === 'up') {
+    return {
+      x: centerX - span / 2,
+      y: bodyRect.y - reach,
+      w: span,
+      h: reach,
+    };
+  }
+  if (dir === 'down') {
+    return {
+      x: centerX - span / 2,
+      y: bodyRect.y + bodyRect.h,
+      w: span,
+      h: reach,
+    };
+  }
+  if (dir === 'left') {
+    return {
+      x: bodyRect.x - reach,
+      y: centerY - span / 2,
+      w: reach,
+      h: span,
+    };
+  }
+  return {
+    x: bodyRect.x + bodyRect.w,
+    y: centerY - span / 2,
+    w: reach,
+    h: span,
+  };
 }
 
 export function createSwingHitTracker() {

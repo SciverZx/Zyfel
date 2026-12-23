@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import {
+  getAimDirection,
   getAttackHitbox,
   rectsOverlap,
   createSwingHitTracker,
@@ -37,6 +38,30 @@ test('meleeCombat: getAttackHitbox simetris kiri/kanan, terpusat vertikal, batas
   expect(crouchHit.h).toBe(44);
   expect(crouchHit.y).toBe(crouchBody.y - 8);
   expect(crouchHit.y + crouchHit.h).toBe(crouchBody.y + crouchBody.h + 8);
+});
+
+test('meleeCombat: getAimDirection dan rotasi hitbox atas/bawah dengan ukuran sama', () => {
+  const anchor = { anchorX: 108, anchorY: 225.5 };
+  expect(getAimDirection({ ...anchor, targetX: 180, targetY: 230 })).toBe('right');
+  expect(getAimDirection({ ...anchor, targetX: 40, targetY: 230 })).toBe('left');
+  expect(getAimDirection({ ...anchor, targetX: 110, targetY: 120 })).toBe('up');
+  expect(getAimDirection({ ...anchor, targetX: 110, targetY: 320 })).toBe('down');
+  expect(getAimDirection({ ...anchor, targetX: NaN, targetY: NaN, fallbackFacing: -1 })).toBe('left');
+
+  const body = { x: 100, y: 200, w: 16, h: 51 };
+  const right = getAttackHitbox({ bodyRect: body, aimDir: 'right', reachPx: 48, hitHeightPx: 56 });
+  const up = getAttackHitbox({ bodyRect: body, aimDir: 'up', reachPx: 48, hitHeightPx: 56 });
+  const down = getAttackHitbox({ bodyRect: body, aimDir: 'down', reachPx: 48, hitHeightPx: 56 });
+
+  expect(up.w).toBe(right.h);
+  expect(up.h).toBe(right.w);
+  expect(up.x).toBeCloseTo(108 - right.h / 2);
+  expect(up.y).toBe(200 - 48);
+
+  expect(down.w).toBe(right.h);
+  expect(down.h).toBe(right.w);
+  expect(down.x).toBeCloseTo(108 - right.h / 2);
+  expect(down.y).toBe(251);
 });
 
 test('meleeCombat: rectsOverlap menangani sebagian, di dalam, terpisah, tepi, dan ukuran nol', () => {
