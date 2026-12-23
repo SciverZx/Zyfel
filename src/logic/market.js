@@ -56,6 +56,7 @@ export const MARKET_PRICES = {
   iron_fence: { sell: 6, buy: null },
   silver_bandage: { sell: 28, buy: null },
   mining_bomb: { sell: 26, buy: null },
+  fertilizer: { sell: 12, buy: null },
   [ZYFEL_CORE_ITEM_ID]: { sell: null, buy: ZYFEL_CORE_PRICE },
   coin: { sell: null, buy: null },
 };

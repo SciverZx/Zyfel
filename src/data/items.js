@@ -33,4 +33,5 @@ export const ITEMS = {
   iron_fence: { id: 'iron_fence', name: 'Pagar Besi', iconFrame: 31, maxStack: 99, placesTile: 14, heldStyle: 'block', grip: { x: 0.5, y: 0.5 } },
   silver_bandage: { id: 'silver_bandage', name: 'Perban Perak', iconFrame: 32, maxStack: 16, healAmount: 50, regenBonus: { perSec: 2, durationSec: 5 }, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   mining_bomb: { id: 'mining_bomb', name: 'Bom Tambang', iconFrame: 33, maxStack: 16, fuseSec: 1.2, blastRadius: 2, blastDamage: 25, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  fertilizer: { id: 'fertilizer', name: 'Pupuk Tanaman', iconFrame: 34, maxStack: 99, growTimeCutRatio: 0.4, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
 };
