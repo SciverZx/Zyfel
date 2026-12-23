@@ -24,6 +24,7 @@ import {
   recordPurchase,
   recordSale,
 } from './market.js';
+import { getMerchantSellPrice } from './accessories.js';
 
 export const SHOP_VISIBLE_ROWS = 5;
 export const SHOP_PANEL_W = 420;
@@ -298,7 +299,11 @@ export function sellItem({
   if (!inventory || !Number.isInteger(count) || count <= 0) {
     return { ok: false, reason: 'invalid', marketState };
   }
-  const total = getSellTotal(marketState, itemId, count);
+  const unitSell = getSellPrice(marketState, itemId);
+  const unitBuy = getBuyPrice(marketState, itemId);
+  const equipped = countItem(inventory, 'merchant_ring') > 0 ? ['merchant_ring'] : [];
+  const adjustedUnit = getMerchantSellPrice(unitSell, unitBuy, equipped);
+  const total = adjustedUnit !== null ? adjustedUnit * count : getSellTotal(marketState, itemId, count);
   if (total === null || total <= 0) {
     return { ok: false, reason: 'not_sellable', marketState };
   }

@@ -312,8 +312,14 @@ import {
   createInventory,
   addItem,
   canAddItem,
+  countItem,
   removeFromSlot,
 } from '../logic/inventory.js';
+import { isConsumable, applyConsumable } from '../logic/consumables.js';
+import { createThrownBomb, isBombReady, resolveBombExplosion } from '../logic/miningBomb.js';
+import { applyFertilizer } from '../logic/fertilizer.js';
+import { getRegenConfig } from '../logic/accessories.js';
+import { canFireGrapple, findGrappleTarget, getGrapplePullVelocity } from '../logic/grapplingHook.js';
 import {
   cycleSlot,
   slotFromKeyNumber,
@@ -427,6 +433,9 @@ export default class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.dropsGroup, this.groundLayer);
     this.drops = [];
     this.furnaces = new Map();
+    this.activeBombs = [];
+    this.consumableRegenBonus = null;
+    this.lastGrappleMs = -Infinity;
 
     this.enemies = new Map();
     this.nextEnemyId = 1;
@@ -1423,6 +1432,7 @@ export default class GameScene extends Phaser.Scene {
     if (this.furnaces && this.furnaces.size > 0) {
       stepAllFurnaces(this.furnaces, clockStepMs / 1000);
     }
+    this.stepActiveBombs();
     this.cropCheckAccMs += clockStepMs;
     if (this.cropCheckAccMs >= CROP_CHECK_INTERVAL_MS) {
       this.cropCheckAccMs %= CROP_CHECK_INTERVAL_MS;
@@ -1502,9 +1512,21 @@ export default class GameScene extends Phaser.Scene {
 
     this.checkCoinChange();
 
+    const hasRegenCharm = countItem(this.inventory, 'regen_charm') > 0;
+    const baseRegen = getRegenConfig(hasRegenCharm ? ['regen_charm'] : []);
+    let regenDelayMs = baseRegen.delayMs;
+    let regenPerSec = baseRegen.perSec;
+    if (this.consumableRegenBonus) {
+      if (this.gameClockMs < this.consumableRegenBonus.untilMs) {
+        regenDelayMs = 0;
+        regenPerSec += this.consumableRegenBonus.perSec;
+      } else {
+        this.consumableRegenBonus = null;
+      }
+    }
     const nextHealth = stepRegen(this.playerHealth, this.gameClockMs, dt, {
-      delayMs: PLAYER_REGEN_DELAY_MS,
-      perSec: PLAYER_REGEN_PER_SEC,
+      delayMs: regenDelayMs,
+      perSec: regenPerSec,
     });
     if (nextHealth !== this.playerHealth) {
       this.playerHealth = nextHealth;
@@ -2135,6 +2157,13 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
 
+    if (rightDown && this.placeCooldown <= 0 && this.tryUseSpecialItem(equippedItemId, col, row, inBounds)) {
+      resetMiningState(this.miningState);
+      this.emitSwingEvents(lockedItemDef, activeItemDef, stepRes, false, tileId);
+      this.updateHeldItem(this.swingState.active ? activeItemDef : equippedItemDef, swinging, isCrouch, stepRes.progress);
+      return;
+    }
+
     if (seedCropDef) {
       resetMiningState(this.miningState);
       this.handleSeedInteraction(col, row, inBounds, rightDown, equippedSlot, seedCropDef);
@@ -2584,6 +2613,193 @@ export default class GameScene extends Phaser.Scene {
     return state;
   }
 
+  isNearTorch(col, row) {
+    const radius = TILES.torch?.safeRadiusTiles ?? 0;
+    if (radius <= 0 || !this.worldData) return false;
+    const torchId = TILES.torch.id;
+    const rSq = radius * radius;
+    const minY = Math.max(0, row - radius);
+    const maxY = Math.min(WORLD_TILES_H - 1, row + radius);
+    const minX = Math.max(0, col - radius);
+    const maxX = Math.min(WORLD_TILES_W - 1, col + radius);
+    for (let y = minY; y <= maxY; y += 1) {
+      for (let x = minX; x <= maxX; x += 1) {
+        const dx = x - col;
+        const dy = y - row;
+        if (dx * dx + dy * dy <= rSq && this.worldData[y]?.[x] === torchId) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  getBestPickaxeTier() {
+    let best = TOOLS.hand?.tier ?? 0;
+    for (const slot of this.inventory?.slots ?? []) {
+      if (!slot || !slot.itemId) continue;
+      const tool = getToolByItemId(slot.itemId);
+      if (tool && tool.kind === 'pickaxe' && (tool.tier ?? 0) > best) {
+        best = tool.tier;
+      }
+    }
+    return best;
+  }
+
+  tryUseSpecialItem(equippedItemId, col, row, inBounds) {
+    if (!equippedItemId || !this.player?.body) return false;
+
+    // 1. Consumables (canned_food, golden_carrot, silver_bandage, carrot_soup)
+    if (isConsumable(equippedItemId)) {
+      const res = applyConsumable(this.playerHealth, equippedItemId, this.gameClockMs);
+      if (!res.consumed) return false;
+      this.playerHealth = res.health;
+      if (res.regenBonus) {
+        this.consumableRegenBonus = res.regenBonus;
+      }
+      removeFromSlot(this.inventory, this.selectedSlot, 1);
+      this.placeCooldown = PLACE_COOLDOWN;
+      this.events.emit('inventory-changed', this.inventory);
+      return true;
+    }
+
+    // 2. Fertilizer on planted crop
+    if (equippedItemId === 'fertilizer' && inBounds && this.cropState?.crops) {
+      let targetRow = row;
+      let crop = getCropAt(this.cropState, col, targetRow);
+      if (!crop && row > 0) {
+        targetRow = row - 1;
+        crop = getCropAt(this.cropState, col, targetRow);
+      }
+      if (!crop) return false;
+      const res = applyFertilizer(crop, this.gameClockMs);
+      if (!res.applied) return false;
+      this.cropState.crops[`${col},${targetRow}`] = res.crop;
+      removeFromSlot(this.inventory, this.selectedSlot, 1);
+      this.placeCooldown = PLACE_COOLDOWN;
+      this.syncCropStages();
+      this.events.emit('inventory-changed', this.inventory);
+      return true;
+    }
+
+    // 3. Mining bomb
+    if (equippedItemId === 'mining_bomb' && inBounds) {
+      const bomb = createThrownBomb({
+        tx: col,
+        ty: row,
+        nowMs: this.gameClockMs,
+        pickaxeTier: this.getBestPickaxeTier(),
+      });
+      const marker = this.add.circle(
+        col * TILE_SIZE + TILE_SIZE / 2,
+        row * TILE_SIZE + TILE_SIZE / 2,
+        6,
+        0x1a1410
+      ).setStrokeStyle(1, 0xf8d040).setDepth(this.player.depth + 1);
+      if (!this.activeBombs) this.activeBombs = [];
+      this.activeBombs.push({ bomb, marker });
+      removeFromSlot(this.inventory, this.selectedSlot, 1);
+      this.placeCooldown = PLACE_COOLDOWN;
+      this.events.emit('inventory-changed', this.inventory);
+      return true;
+    }
+
+    // 4. Grappling hook
+    if (equippedItemId === 'grappling_hook') {
+      if (!canFireGrapple(this.lastGrappleMs, this.gameClockMs)) return false;
+      const originTx = this.player.body.center.x / TILE_SIZE;
+      const originTy = this.player.body.center.y / TILE_SIZE;
+      const target = findGrappleTarget({
+        originTx,
+        originTy,
+        dirX: (col + 0.5) - originTx,
+        dirY: (row + 0.5) - originTy,
+        isSolidTile: (tx, ty) => {
+          const id = this.worldData?.[ty]?.[tx];
+          return Boolean(id !== undefined && TILE_BY_ID[id]?.solid);
+        },
+      });
+      if (!target.hit) return false;
+      const vel = getGrapplePullVelocity({
+        originTx,
+        originTy,
+        targetTx: target.tx + 0.5,
+        targetTy: target.ty + 0.5,
+        speed: 420,
+      });
+      this.lastGrappleMs = this.gameClockMs;
+      this.player.setVelocity(vel.vx, vel.vy);
+      this.placeCooldown = PLACE_COOLDOWN;
+      return true;
+    }
+
+    return false;
+  }
+
+  stepActiveBombs() {
+    if (!this.activeBombs || this.activeBombs.length === 0) return;
+    for (let i = this.activeBombs.length - 1; i >= 0; i -= 1) {
+      const entry = this.activeBombs[i];
+      if (!isBombReady(entry.bomb, this.gameClockMs)) continue;
+      this.activeBombs.splice(i, 1);
+      entry.marker?.destroy();
+
+      const entities = [];
+      for (const enemy of this.enemies ?? []) {
+        if (!enemy || enemy.destroyed || !enemy.isAlive()) continue;
+        entities.push({
+          id: enemy.id,
+          tx: enemy.getCenterX() / TILE_SIZE,
+          ty: enemy.getCenterY() / TILE_SIZE,
+          enemy,
+        });
+      }
+
+      const res = resolveBombExplosion(entry.bomb, {
+        getTileDef: (tx, ty) => {
+          const id = this.worldData?.[ty]?.[tx];
+          return id !== undefined ? TILE_BY_ID[id] ?? null : null;
+        },
+        entities,
+      });
+
+      for (const t of res.brokenTiles) {
+        const oldId = this.worldData?.[t.ty]?.[t.tx];
+        if (oldId === undefined || oldId === TILE_AIR) continue;
+        this.removeTile(t.tx, t.ty, true);
+        if (t.drop) {
+          this.spawnDrop(t.tx, t.ty, { itemId: t.drop, count: 1 });
+        }
+        this.spawnDustBurst(
+          t.tx * TILE_SIZE + TILE_SIZE / 2,
+          t.ty * TILE_SIZE + TILE_SIZE / 2,
+          oldId,
+          3
+        );
+      }
+
+      const byId = new Map(entities.map((e) => [e.id, e.enemy]));
+      for (const hit of res.damagedEntities) {
+        const enemy = byId.get(hit.id);
+        if (!enemy || enemy.destroyed) continue;
+        const ex = enemy.getCenterX();
+        const ey = enemy.getCenterY();
+        const dmgRes = enemy.takeHit({
+          amount: hit.damage,
+          knockbackVx: ex >= (entry.bomb.tx + 0.5) * TILE_SIZE ? 140 : -140,
+          knockbackVy: -120,
+          nowMs: this.gameClockMs,
+        });
+        if (!dmgRes.blocked) {
+          const textY = enemy.sprite?.body ? enemy.sprite.body.y - 4 : ey - 16;
+          this.spawnDamageText(ex, textY, dmgRes.dealt);
+          if (dmgRes.killed) enemy.die(this.gameClockMs);
+        }
+      }
+      this.cameras?.main?.shake?.(120, 0.008);
+    }
+  }
+
   removeTile(col, row, emitBreak = true, syncCanopy = true) {
     const tileId = this.worldData[row][col];
     this.setTile(col, row, TILE_AIR);
@@ -2715,6 +2931,9 @@ export default class GameScene extends Phaser.Scene {
         rng: randFn,
       });
       if (candidate) {
+        const cx = Math.floor(candidate.x / TILE_SIZE);
+        const cy = Math.floor(candidate.y / TILE_SIZE);
+        if (this.isNearTorch(cx, cy)) continue;
         return this.spawnEnemy(candidate.kind, candidate.x, candidate.y);
       }
     }
