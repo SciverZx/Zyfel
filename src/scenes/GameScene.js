@@ -635,6 +635,7 @@ export default class GameScene extends Phaser.Scene {
 
     this.cursors = this.input.keyboard.createCursorKeys();
     this.keys = this.input.keyboard.addKeys('W,A,S,D,SPACE,M,F,G,Z,X,V,B,N,C,T,K,U,J');
+    this.escKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
     this.numKeys = [
       this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ONE),
       this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.TWO),
@@ -848,7 +849,50 @@ export default class GameScene extends Phaser.Scene {
     });
   }
 
+  openPauseMenu() {
+    if (
+      this.isDeadFlow ||
+      this.scene.isActive('Pause') ||
+      this.scene.isActive('GameOver') ||
+      this.scene.isActive('Win')
+    ) {
+      return;
+    }
+    const uiScene = this.scene.get('UI');
+    if (uiScene && (uiScene.panelOpen || uiScene.shopPanel?.isOpen)) {
+      return;
+    }
+    if (uiScene?.input) uiScene.input.enabled = false;
+    if (this.input) this.input.enabled = false;
+    this.escKey?.reset();
+    this.scene.pause('Game');
+    if (this.scene.isActive('UI')) {
+      this.scene.pause('UI');
+    }
+    this.scene.launch('Pause', { gameScene: this });
+  }
+
+  resumeFromPause() {
+    if (this.scene.isActive('Pause')) {
+      this.scene.stop('Pause');
+    }
+    if (this.scene.isPaused('Game')) {
+      this.scene.resume('Game');
+    }
+    if (this.scene.isPaused('UI')) {
+      this.scene.resume('UI');
+    }
+    const uiScene = this.scene.get('UI');
+    if (uiScene?.input) uiScene.input.enabled = true;
+    if (this.input) this.input.enabled = true;
+    this.escKey?.reset();
+    uiScene?.escKey?.reset();
+  }
+
   returnToTitle() {
+    if (this.scene.isActive('Pause') || this.scene.isPaused('Pause')) {
+      this.scene.stop('Pause');
+    }
     if (this.scene.isActive('GameOver')) {
       this.scene.stop('GameOver');
     }

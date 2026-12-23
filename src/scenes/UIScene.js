@@ -263,6 +263,26 @@ export default class UIScene extends Phaser.Scene {
     };
     this.input.keyboard.on('keydown', this.onTabKeyDown);
 
+    this.onEscKeyDown = (event) => {
+      if (event?.code !== 'Escape') return;
+      if (event?.preventDefault) event.preventDefault();
+      if (event?.repeat) return;
+      if (!this.scene.isActive('UI')) return;
+
+      if (this.shopPanel?.isOpen) {
+        if (this.shopOpenedThisFrame) return;
+        if (this.gameScene) {
+          this.gameScene.shopCloseCooldownUntilMs = (this.gameScene.gameClockMs ?? 0) + 200;
+        }
+        this.shopPanel.close();
+      } else if (this.panelOpen) {
+        this.closePanel();
+      } else if (this.gameScene && typeof this.gameScene.openPauseMenu === 'function') {
+        this.gameScene.openPauseMenu();
+      }
+    };
+    this.input.keyboard.on('keydown', this.onEscKeyDown);
+
     this.input.on('pointerdown', (pointer) => {
       if (this.shopPanel?.isOpen) {
         this.shopPanel.handlePointerDown(pointer);
@@ -358,6 +378,10 @@ export default class UIScene extends Phaser.Scene {
         if (this.onTabKeyDown) {
           this.input.keyboard.off('keydown', this.onTabKeyDown);
           this.onTabKeyDown = null;
+        }
+        if (this.onEscKeyDown) {
+          this.input.keyboard.off('keydown', this.onEscKeyDown);
+          this.onEscKeyDown = null;
         }
         this.input.keyboard.removeCapture([Phaser.Input.Keyboard.KeyCodes.TAB]);
       }
@@ -935,7 +959,7 @@ export default class UIScene extends Phaser.Scene {
     if (this.shopPanel?.isOpen) {
       if (this.shopOpenedThisFrame) {
         this.shopOpenedThisFrame = false;
-      } else if (Phaser.Input.Keyboard.JustDown(this.escKey) || Phaser.Input.Keyboard.JustDown(this.fKey)) {
+      } else if (Phaser.Input.Keyboard.JustDown(this.fKey)) {
         if (this.gameScene) {
           this.gameScene.shopCloseCooldownUntilMs = (this.gameScene.gameClockMs ?? 0) + 200;
         }
@@ -945,8 +969,6 @@ export default class UIScene extends Phaser.Scene {
       }
     } else if (Phaser.Input.Keyboard.JustDown(this.iKey)) {
       this.handleTogglePanelKey();
-    } else if (this.panelOpen && Phaser.Input.Keyboard.JustDown(this.escKey)) {
-      this.closePanel();
     }
 
     if (this.panelOpen) {

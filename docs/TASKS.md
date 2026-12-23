@@ -77,7 +77,7 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 
 ## Fase G - UI & alur
 - [DONE] G1. Menu Title lengkap (Mulai, Keluar)
-- [TODO] G2. Menu Pause (Esc)
+- [DONE] G2. Menu Pause (Esc)
 - [TODO] G3. Ganti placeholder UI dengan aset final
 
 ## Fase H - Aset final (detail di docs/ASSET_TASKS.md)
