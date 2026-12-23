@@ -137,3 +137,8 @@ export function buildTreeTrunkLayout({
 
   return segments;
 }
+
+export function getFellDirection(chopperX, treeX) {
+  if (!Number.isFinite(chopperX) || !Number.isFinite(treeX)) return 1;
+  return chopperX <= treeX ? 1 : -1;
+}

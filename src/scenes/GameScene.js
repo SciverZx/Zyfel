@@ -128,6 +128,21 @@ import {
   MERCHANT_BODY_H,
   MERCHANT_BODY_OFFSET_Y,
   MERCHANT_INTERACT_RANGE_PX,
+  TREE_FALL_DURATION_MS,
+  TREE_FALL_ANGLE_DEG,
+  TREE_FELL_SHAKE_MS,
+  TREE_FELL_SHAKE_INTENSITY,
+  TREE_WOOD_CHIPS_PER_TILE,
+  TREE_LEAF_PARTICLES_PER_TILE,
+  TREE_LEAF_PARTICLE_COLORS,
+  LEAF_PARTICLE_POOL_SIZE,
+  LEAF_PARTICLE_W,
+  LEAF_PARTICLE_H,
+  LEAF_PARTICLE_LIFETIME_SEC,
+  LEAF_PARTICLE_GRAVITY_Y,
+  LEAF_PARTICLE_MAX_FALL_VY,
+  LEAF_PARTICLE_SWAY_AMP,
+  LEAF_PARTICLE_SWAY_FREQ,
 } from '../config.js';
 import { createSfx } from '../audio/sfx.js';
 import {
@@ -172,7 +187,7 @@ import {
 } from '../logic/mining.js';
 import { canPlace, rectsOverlap } from '../logic/building.js';
 import { canStand, nextStance, getMoveSpeed, canJump } from '../logic/crouch.js';
-import { getFellResult } from '../logic/trees.js';
+import { getFellResult, getFellDirection } from '../logic/trees.js';
 import {
   isBodyInLeaves,
   getLeafMovementFactors,
@@ -651,6 +666,12 @@ export default class GameScene extends Phaser.Scene {
         }
         this.dustPool = [];
       }
+      if (this.leafParticlePool) {
+        for (const entry of this.leafParticlePool) {
+          entry.rect?.destroy();
+        }
+        this.leafParticlePool = [];
+      }
       if (this.canopySprites) {
         for (const entry of this.canopySprites) {
           entry.sprite?.destroy();
@@ -711,6 +732,7 @@ export default class GameScene extends Phaser.Scene {
     this.miningState = createMiningState();
     this.targetOverlay = this.add.graphics().setDepth(10);
     this.initDustPool();
+    this.initLeafParticlePool();
     this.initTreeCanopies();
     this.prevLeftDown = false;
 
@@ -1454,6 +1476,7 @@ export default class GameScene extends Phaser.Scene {
       this.updateEnemies(dt);
       this.updateDamageTexts();
       this.updateDustParticles(dt);
+      this.updateLeafParticles(dt);
       this.updateAttackDebugOverlay();
       if (DEBUG_PHYSICS && this.stanceDebugText) {
         const invulnRem = Math.max(0, (this.playerHealth.invulnUntilMs - this.gameClockMs) / 1000).toFixed(1);
@@ -1795,6 +1818,7 @@ export default class GameScene extends Phaser.Scene {
     }
     this.updateDamageTexts();
     this.updateDustParticles(dt);
+    this.updateLeafParticles(dt);
     this.updateTreeCanopies(dt);
     this.updateAttackDebugOverlay();
 
@@ -1963,14 +1987,17 @@ export default class GameScene extends Phaser.Scene {
             (id) => id === TILES.leaves.id,
             TREE_LEAF_SUPPORT_RADIUS
           );
+          const treeCenterX = col * TILE_SIZE + TILE_SIZE / 2;
+          const fallDir = getFellDirection(this.player?.x ?? treeCenterX, treeCenterX);
           for (const t of fell.trunks) {
-            this.removeTile(t.col, t.row, false);
+            this.removeTile(t.col, t.row, false, false);
             this.spawnDrop(t.col, t.row, { itemId: 'wood', count: 1 });
           }
           for (const l of fell.leaves) {
-            this.removeTile(l.col, l.row, false);
+            this.removeTile(l.col, l.row, false, false);
           }
           if (fell.trunks.length > 0) {
+            this.spawnTreeFellEffect(fell, fallDir);
             this.events.emit('tile-broken', { tileId: TILES.trunk.id, col, row });
           }
         } else {
@@ -2341,10 +2368,10 @@ export default class GameScene extends Phaser.Scene {
     this.checkUnsupportedCropsAt(col, row);
   }
 
-  removeTile(col, row, emitBreak = true) {
+  removeTile(col, row, emitBreak = true, syncCanopy = true) {
     const tileId = this.worldData[row][col];
     this.setTile(col, row, TILE_AIR);
-    if (tileId === TILES.leaves.id || tileId === TILES.trunk.id) {
+    if (syncCanopy && (tileId === TILES.leaves.id || tileId === TILES.trunk.id)) {
       this.syncTreeCanopies();
     }
     if (emitBreak && tileId !== TILE_AIR) {
@@ -2722,6 +2749,171 @@ export default class GameScene extends Phaser.Scene {
       entry.rect.y += entry.vy * safeDt;
       const ratio = 1 - entry.age / entry.lifetime;
       entry.rect.setAlpha(Math.max(0, ratio));
+    }
+  }
+  initLeafParticlePool() {
+    this.leafParticlePool = [];
+    this.leafParticleCursor = 0;
+    for (let i = 0; i < LEAF_PARTICLE_POOL_SIZE; i += 1) {
+      const rect = this.add.rectangle(0, 0, LEAF_PARTICLE_W, LEAF_PARTICLE_H, TREE_LEAF_PARTICLE_COLORS[0], 1)
+        .setDepth(9)
+        .setVisible(false);
+      this.leafParticlePool.push({
+        rect,
+        active: false,
+        baseX: 0,
+        vx: 0,
+        vy: 0,
+        phase: 0,
+        spin: 0,
+        age: 0,
+        lifetime: LEAF_PARTICLE_LIFETIME_SEC,
+      });
+    }
+  }
+
+  spawnLeafParticles(x, y, count) {
+    if (!this.leafParticlePool || this.leafParticlePool.length === 0 || count <= 0) return;
+    for (let i = 0; i < count; i += 1) {
+      let entry = null;
+      for (let j = 0; j < this.leafParticlePool.length; j += 1) {
+        const idx = (this.leafParticleCursor + j) % this.leafParticlePool.length;
+        if (!this.leafParticlePool[idx].active) {
+          entry = this.leafParticlePool[idx];
+          this.leafParticleCursor = (idx + 1) % this.leafParticlePool.length;
+          break;
+        }
+      }
+      if (!entry) {
+        entry = this.leafParticlePool[this.leafParticleCursor];
+        this.leafParticleCursor = (this.leafParticleCursor + 1) % this.leafParticlePool.length;
+      }
+      const color = TREE_LEAF_PARTICLE_COLORS[Math.floor(Math.random() * TREE_LEAF_PARTICLE_COLORS.length)];
+      const ox = (Math.random() - 0.5) * TILE_SIZE;
+      const oy = (Math.random() - 0.5) * TILE_SIZE;
+      entry.active = true;
+      entry.baseX = x + ox;
+      entry.vx = (Math.random() - 0.5) * 32;
+      entry.vy = -25 - Math.random() * 35;
+      entry.phase = Math.random() * Math.PI * 2;
+      entry.spin = (Math.random() < 0.5 ? -1 : 1) * (120 + Math.random() * 140);
+      entry.age = 0;
+      entry.lifetime = LEAF_PARTICLE_LIFETIME_SEC * (0.75 + Math.random() * 0.5);
+      entry.rect.setFillStyle(color, 1);
+      entry.rect.setPosition(Math.round(entry.baseX), Math.round(y + oy));
+      entry.rect.setAngle(Math.random() * 360);
+      entry.rect.setAlpha(1);
+      entry.rect.setVisible(true);
+    }
+  }
+
+  updateLeafParticles(dtSec = 0) {
+    if (!this.leafParticlePool) return;
+    const safeDt = Number.isFinite(dtSec) && dtSec > 0 ? Math.min(dtSec, 0.1) : 0;
+    if (safeDt <= 0) return;
+    for (const entry of this.leafParticlePool) {
+      if (!entry.active) continue;
+      entry.age += safeDt;
+      if (entry.age >= entry.lifetime) {
+        entry.active = false;
+        entry.rect.setVisible(false);
+        continue;
+      }
+      entry.baseX += entry.vx * safeDt;
+      entry.vy = Math.min(LEAF_PARTICLE_MAX_FALL_VY, entry.vy + LEAF_PARTICLE_GRAVITY_Y * safeDt);
+      const swayX = Math.sin(entry.age * LEAF_PARTICLE_SWAY_FREQ + entry.phase) * LEAF_PARTICLE_SWAY_AMP;
+      entry.rect.x = entry.baseX + swayX * Math.min(1, entry.age * 2);
+      entry.rect.y += entry.vy * safeDt;
+      entry.rect.angle += entry.spin * safeDt;
+      const remain = 1 - entry.age / entry.lifetime;
+      entry.rect.setAlpha(remain < 0.35 ? Math.max(0, remain / 0.35) : 1);
+    }
+  }
+
+  spawnTreeFellEffect(fell, fallDir = 1) {
+    const trunks = fell?.trunks ?? [];
+    const leaves = fell?.leaves ?? [];
+    if (trunks.length === 0) return;
+
+    // Subtle camera punch on tree break
+    this.cameras?.main?.shake?.(TREE_FELL_SHAKE_MS, TREE_FELL_SHAKE_INTENSITY);
+
+    // Wood chip bursts along every felled trunk tile
+    let maxRow = -Infinity;
+    let trunkCol = trunks[0].col;
+    for (const t of trunks) {
+      const wx = t.col * TILE_SIZE + TILE_SIZE / 2;
+      const wy = t.row * TILE_SIZE + TILE_SIZE / 2;
+      this.spawnDustBurst(wx, wy, TILES.trunk.id, TREE_WOOD_CHIPS_PER_TILE);
+      if (t.row > maxRow) {
+        maxRow = t.row;
+        trunkCol = t.col;
+      }
+    }
+
+    // Fluttering leaf particle bursts across removed leaves
+    for (const l of leaves) {
+      const wx = l.col * TILE_SIZE + TILE_SIZE / 2;
+      const wy = l.row * TILE_SIZE + TILE_SIZE / 2;
+      this.spawnLeafParticles(wx, wy, TREE_LEAF_PARTICLES_PER_TILE);
+    }
+
+    // Falling visual trunk proxy pivoted at bottom-most felled tile
+    const pivotX = trunkCol * TILE_SIZE + TILE_SIZE / 2;
+    const pivotY = (maxRow + 1) * TILE_SIZE;
+    const fallContainer = this.add.container(pivotX, pivotY).setDepth(3);
+    for (const t of trunks) {
+      const localX = (t.col - trunkCol) * TILE_SIZE;
+      const localY = (t.row - maxRow - 1) * TILE_SIZE + TILE_SIZE / 2;
+      const seg = this.add.image(localX, localY, 'tileset', TILES.trunk.id);
+      fallContainer.add(seg);
+    }
+    this.tweens.add({
+      targets: fallContainer,
+      angle: fallDir * TREE_FALL_ANGLE_DEG,
+      x: pivotX + fallDir * 10,
+      y: pivotY + 6,
+      alpha: 0,
+      duration: TREE_FALL_DURATION_MS,
+      ease: 'Quad.easeIn',
+      onComplete: () => fallContainer.destroy(),
+    });
+
+    // Detach only unsupported canopy clumps (never touches neighboring trees)
+    if (this.canopySprites && this.worldData) {
+      const trunkId = TILES.trunk.id;
+      const leafId = TILES.leaves.id;
+      for (let i = this.canopySprites.length - 1; i >= 0; i -= 1) {
+        const entry = this.canopySprites[i];
+        const hasTrunk = this.worldData[entry.row]?.[entry.col] === trunkId;
+        let hasLeaf = false;
+        if (hasTrunk) {
+          for (let dy = -1; dy <= 1 && !hasLeaf; dy += 1) {
+            for (let dx = -2; dx <= 2; dx += 1) {
+              if (this.worldData[entry.row + dy]?.[entry.col + dx] === leafId) {
+                hasLeaf = true;
+                break;
+              }
+            }
+          }
+        }
+        if (!hasTrunk && !hasLeaf) {
+          this.canopySprites.splice(i, 1);
+          const sprite = entry.sprite;
+          if (sprite) {
+            this.tweens.add({
+              targets: sprite,
+              x: sprite.x + fallDir * (26 + Math.random() * 14),
+              y: sprite.y + 34 + Math.random() * 12,
+              angle: fallDir * (22 + Math.random() * 18),
+              alpha: 0,
+              duration: TREE_FALL_DURATION_MS,
+              ease: 'Quad.easeIn',
+              onComplete: () => sprite.destroy(),
+            });
+          }
+        }
+      }
     }
   }
 

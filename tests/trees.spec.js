@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { getFellResult, buildTreeTrunkLayout } from '../src/logic/trees.js';
+import { getFellResult, buildTreeTrunkLayout, getFellDirection } from '../src/logic/trees.js';
 import { TILES } from '../src/data/tiles.js';
 import { TILE_AIR } from '../src/logic/worldgen.js';
 
@@ -143,4 +143,11 @@ test('trees: buildTreeTrunkLayout tidak menaruh tunggul cabang (frame 2) bersebe
   const single = buildTreeTrunkLayout({ trunkCol: 5, baseRow: 30, topRow: 30, seed: 1337 });
   expect(single.length).toBe(1);
   expect(single[0].part).toBe('base');
+});
+
+test('trees: getFellDirection menjatuhkan pohon menjauh dari posisi pemain', () => {
+  expect(getFellDirection(100, 200)).toBe(1);
+  expect(getFellDirection(250, 200)).toBe(-1);
+  expect(getFellDirection(200, 200)).toBe(1);
+  expect(getFellDirection(NaN, 200)).toBe(1);
 });
