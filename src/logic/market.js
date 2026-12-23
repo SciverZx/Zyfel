@@ -48,6 +48,7 @@ export const MARKET_PRICES = {
   carrot_soup: { sell: 18, buy: null },
   coal: { sell: 5, buy: null },
   canned_food: { sell: 22, buy: null },
+  golden_carrot: { sell: 260, buy: null },
   [ZYFEL_CORE_ITEM_ID]: { sell: null, buy: ZYFEL_CORE_PRICE },
   coin: { sell: null, buy: null },
 };
