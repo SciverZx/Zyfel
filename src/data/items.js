@@ -29,4 +29,5 @@ export const ITEMS = {
   torch: { id: 'torch', name: 'Obor', iconFrame: 27, maxStack: 99, placesTile: 10, heldStyle: 'block', grip: { x: 0.5, y: 0.5 } },
   coal_block: { id: 'coal_block', name: 'Blok Bara', iconFrame: 28, maxStack: 99, placesTile: 11, heldStyle: 'block', grip: { x: 0.5, y: 0.5 } },
   quartz_block: { id: 'quartz_block', name: 'Blok Kuarsa', iconFrame: 29, maxStack: 99, placesTile: 12, heldStyle: 'block', grip: { x: 0.5, y: 0.5 } },
+  gold_block: { id: 'gold_block', name: 'Blok Emas', iconFrame: 30, maxStack: 99, placesTile: 13, heldStyle: 'block', grip: { x: 0.5, y: 0.5 } },
 };

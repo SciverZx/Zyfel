@@ -52,6 +52,7 @@ export const MARKET_PRICES = {
   torch: { sell: 2, buy: null },
   coal_block: { sell: 18, buy: null },
   quartz_block: { sell: 24, buy: null },
+  gold_block: { sell: 280, buy: null },
   [ZYFEL_CORE_ITEM_ID]: { sell: null, buy: ZYFEL_CORE_PRICE },
   coin: { sell: null, buy: null },
 };

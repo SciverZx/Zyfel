@@ -14,6 +14,7 @@ export const TILES = {
   torch: { id: 10, key: 'torch', solid: false, minable: true, kind: 'any', material: 'wood', hardness: 0.2, minTier: 0, drop: 'torch', safeRadiusTiles: 4 },
   coal_block: { id: 11, key: 'coal_block', solid: true, minable: true, kind: 'pickaxe', material: 'stone', hardness: 2.0, minTier: 1, drop: 'coal_block' },
   quartz_block: { id: 12, key: 'quartz_block', solid: true, minable: true, kind: 'pickaxe', material: 'stone', hardness: 2.2, minTier: 1, drop: 'quartz_block' },
+  gold_block: { id: 13, key: 'gold_block', solid: true, minable: true, kind: 'pickaxe', material: 'ore', hardness: 3.0, minTier: 2, drop: 'gold_block' },
 };
 
 export const TILE_BY_ID = Object.fromEntries(
