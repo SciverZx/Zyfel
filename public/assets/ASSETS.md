@@ -17,7 +17,9 @@ Status: `belum ada` -> `placeholder` -> `final`
 | ui_slot | ui/slot.png | 40x40 | 2 | 0 normal, 1 aktif | belum ada |
 | hud_icons | ui/hud_icons.png | 16x16 | 2 | 0 hati, 1 koin | belum ada |
 | logo | ui/logo.png | maks 256x96 | 1 | logo title | belum ada |
-| tree_canopy | sprites/tree_canopy.png | 64x64 | 1 | kanopi daun pohon di depan player (goyang saat dimasuki) | final |
+| tree_canopy | sprites/tree_canopy.png | 64x64 | 1 | kanopi lama (digantikan leaf_clump_large/small) | placeholder |
+| leaf_clump_large | sprites/leaf_clump_large.png | 72x72 (area 64x64 + margin 4px tiap sisi) | 3 | gumpalan daun besar 2x2 tile (3 variasi, latar transparan) | final |
+| leaf_clump_small | sprites/leaf_clump_small.png | 40x40 (area 32x32 + margin 4px tiap sisi) | 3 | gumpalan daun kecil 1x1 tile untuk detail/pinggiran (3 variasi, latar transparan) | final |
 
 ## Indeks tile (tiles/tileset.png, urut kiri ke kanan)
 | Indeks | Tile | Catatan |

@@ -299,8 +299,12 @@ export const DUST_COLORS = {
   wood: [0x7a4a2a, 0xb07840, 0x2e5c2a],
 };
 
-export const CANOPY_SCALE = 2;
-export const LEAF_MAX_FALL_SPEED = 180;
+export const LEAF_MOVE_FACTOR = 0.75;
+export const LEAF_JUMP_FACTOR = 0.85;
+export const LEAF_FALL_FACTOR = 0.6;
+export const LEAF_BASE_MAX_FALL_SPEED = 450;
+export const LEAF_NEAR_ALPHA = 0.45;
+export const LEAF_ALPHA_SPEED = 8;
 export const LEAF_RUSTLE_ANGLE_DEG = 5;
 export const LEAF_RUSTLE_SHIFT_PX = 2;
 export const LEAF_RUSTLE_DECAY = 5;

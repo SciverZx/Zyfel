@@ -17,8 +17,12 @@ import {
   DUST_SPEED_Y_MIN,
   DUST_SPEED_Y_MAX,
   DUST_COLORS,
-  CANOPY_SCALE,
-  LEAF_MAX_FALL_SPEED,
+  LEAF_MOVE_FACTOR,
+  LEAF_JUMP_FACTOR,
+  LEAF_FALL_FACTOR,
+  LEAF_BASE_MAX_FALL_SPEED,
+  LEAF_NEAR_ALPHA,
+  LEAF_ALPHA_SPEED,
   LEAF_RUSTLE_ANGLE_DEG,
   LEAF_RUSTLE_SHIFT_PX,
   LEAF_RUSTLE_DECAY,
@@ -169,6 +173,13 @@ import {
 import { canPlace, rectsOverlap } from '../logic/building.js';
 import { canStand, nextStance, getMoveSpeed, canJump } from '../logic/crouch.js';
 import { getFellResult } from '../logic/trees.js';
+import {
+  isBodyInLeaves,
+  getLeafMovementFactors,
+  shouldTriggerLeafRustle,
+  getLeafTargetAlpha,
+  buildTreeCanopyLayout,
+} from '../logic/leaves.js';
 import { getTillResult, getTillTarget } from '../logic/tilling.js';
 import {
   cellKey,
@@ -1493,7 +1504,14 @@ export default class GameScene extends Phaser.Scene {
     const dir = controlLocked
       ? 0
       : (c.right.isDown || k.D.isDown ? 1 : 0) - (c.left.isDown || k.A.isDown ? 1 : 0);
-    const moveSpeed = getMoveSpeed(this.stance, PLAYER_SPEED, CRAWL_SPEED_FACTOR);
+    const inLeavesNow = this.isPlayerInLeaves();
+    const leafFactors = getLeafMovementFactors({
+      inLeaves: inLeavesNow,
+      moveFactor: LEAF_MOVE_FACTOR,
+      jumpFactor: LEAF_JUMP_FACTOR,
+      fallFactor: LEAF_FALL_FACTOR,
+    });
+    const moveSpeed = getMoveSpeed(this.stance, PLAYER_SPEED, CRAWL_SPEED_FACTOR) * leafFactors.move;
     if (!controlLocked) {
       const nextVx = stepHorizontalVelocity({
         currentVx: player.body.velocity.x,
@@ -1630,7 +1648,7 @@ export default class GameScene extends Phaser.Scene {
 
     const wantJump = c.up.isDown || k.W.isDown || k.SPACE.isDown;
     if (!controlLocked && wantJump && canJump(this.stance, onGround)) {
-      player.setVelocityY(-PLAYER_JUMP);
+      player.setVelocityY(-PLAYER_JUMP * leafFactors.jump);
       this.jumpAnimTimer = JUMP_ANIM_MIN_TIME;
       this.sfx?.play('jump', { pitch: pickPitch(Math.random, 1, 0.05) });
     }
@@ -2762,36 +2780,46 @@ export default class GameScene extends Phaser.Scene {
   initTreeCanopies() {
     this.canopySprites = [];
     if (!this.worldData || !this.groundLayer) return;
-    const hasTex = this.textures?.exists('tree_canopy');
+    const hasLarge = this.textures?.exists('leaf_clump_large');
+    const hasSmall = this.textures?.exists('leaf_clump_small');
+    const hasAny = hasLarge && hasSmall;
     const leafId = TILES.leaves.id;
     const trunkId = TILES.trunk.id;
 
     for (let row = 0; row < WORLD_TILES_H; row += 1) {
       for (let col = 0; col < WORLD_TILES_W; col += 1) {
         const id = this.worldData[row][col];
-        if (id === leafId && hasTex) {
+        if (id === leafId && hasAny) {
           const tile = this.groundLayer.getTileAt(col, row);
           if (tile) tile.setAlpha(0);
         }
-        if (hasTex && id === trunkId && (row === 0 || this.worldData[row - 1][col] !== trunkId)) {
-          const baseX = col * TILE_SIZE + TILE_SIZE / 2;
-          const baseY = row * TILE_SIZE + TILE_SIZE / 2;
-          const sprite = this.add.image(baseX, baseY, 'tree_canopy')
-            .setScale(CANOPY_SCALE)
-            .setDepth(this.player.depth + 2);
-          const halfW = (64 * CANOPY_SCALE) / 2;
-          const halfH = (64 * CANOPY_SCALE) / 2;
-          this.canopySprites.push({
-            sprite,
-            col,
-            row,
-            baseX,
-            baseY,
-            halfW,
-            halfH,
-            rustle: 0,
-            phase: (col * 1.7 + row * 0.9) % (Math.PI * 2),
+        if (hasAny && id === trunkId && (row === 0 || this.worldData[row - 1][col] !== trunkId)) {
+          const layout = buildTreeCanopyLayout({
+            trunkCol: col,
+            topRow: row,
+            seed: WORLD_SEED,
+            tileSize: TILE_SIZE,
           });
+          for (const spec of layout) {
+            const texKey = spec.kind === 'large' ? 'leaf_clump_large' : 'leaf_clump_small';
+            const halfW = spec.kind === 'large' ? 36 : 20;
+            const halfH = spec.kind === 'large' ? 36 : 20;
+            const sprite = this.add.image(spec.x, spec.y, texKey, spec.frame)
+              .setFlipX(spec.flipX)
+              .setDepth(this.player.depth + 2);
+            this.canopySprites.push({
+              sprite,
+              col,
+              row,
+              baseX: spec.x,
+              baseY: spec.y,
+              halfW,
+              halfH,
+              wasInside: false,
+              rustle: 0,
+              phase: spec.phase,
+            });
+          }
         }
       }
     }
@@ -2827,25 +2855,21 @@ export default class GameScene extends Phaser.Scene {
   isPlayerInLeaves() {
     const body = this.player?.body;
     if (!body || !this.worldData) return false;
-    const leafId = TILES.leaves.id;
-    const c0 = Math.max(0, Math.floor(body.x / TILE_SIZE));
-    const c1 = Math.min(WORLD_TILES_W - 1, Math.floor((body.x + body.width) / TILE_SIZE));
-    const r0 = Math.max(0, Math.floor(body.y / TILE_SIZE));
-    const r1 = Math.min(WORLD_TILES_H - 1, Math.floor((body.y + body.height) / TILE_SIZE));
-    for (let r = r0; r <= r1; r += 1) {
-      for (let c = c0; c <= c1; c += 1) {
-        if (this.worldData[r][c] === leafId) return true;
-      }
-    }
-    return false;
+    return isBodyInLeaves(
+      this.worldData,
+      { x: body.x, y: body.y, w: body.width, h: body.height },
+      TILES.leaves.id,
+      TILE_SIZE
+    );
   }
 
   updateTreeCanopies(dtSec = 0) {
     const body = this.player?.body;
     const safeDt = Number.isFinite(dtSec) && dtSec > 0 ? Math.min(dtSec, 0.1) : 0;
     const inLeaves = this.isPlayerInLeaves();
-    if (inLeaves && body && body.velocity.y > LEAF_MAX_FALL_SPEED) {
-      this.player.setVelocityY(LEAF_MAX_FALL_SPEED);
+    const maxFallSpeed = LEAF_BASE_MAX_FALL_SPEED * LEAF_FALL_FACTOR;
+    if (inLeaves && body && body.velocity.y > maxFallSpeed) {
+      this.player.setVelocityY(maxFallSpeed);
     }
     if (!this.canopySprites || this.canopySprites.length === 0) return;
     const moving = Boolean(body && (Math.abs(body.velocity.x) > 5 || Math.abs(body.velocity.y) > 5));
@@ -2854,16 +2878,26 @@ export default class GameScene extends Phaser.Scene {
     const prx = body ? body.width / 2 : 0;
     const pry = body ? body.height / 2 : 0;
     const timeSec = this.gameClockMs / 1000;
+    const alphaStep = Math.min(1, LEAF_ALPHA_SPEED * safeDt);
 
     for (const entry of this.canopySprites) {
-      if (moving && body) {
-        const overlap =
-          Math.abs(pcx - entry.baseX) < entry.halfW + prx &&
-          Math.abs(pcy - entry.baseY) < entry.halfH + pry;
-        if (overlap) {
-          entry.rustle = 1;
-        }
+      const isInside = Boolean(
+        body &&
+        Math.abs(pcx - entry.baseX) < entry.halfW + prx &&
+        Math.abs(pcy - entry.baseY) < entry.halfH + pry
+      );
+      if (shouldTriggerLeafRustle({ wasInside: entry.wasInside, isInside, isMoving: moving })) {
+        entry.rustle = 1;
       }
+      entry.wasInside = isInside;
+
+      const targetAlpha = getLeafTargetAlpha(isInside, LEAF_NEAR_ALPHA);
+      if (Math.abs(entry.sprite.alpha - targetAlpha) > 0.01) {
+        entry.sprite.alpha += (targetAlpha - entry.sprite.alpha) * alphaStep;
+      } else if (entry.sprite.alpha !== targetAlpha) {
+        entry.sprite.alpha = targetAlpha;
+      }
+
       if (entry.rustle > 0.001) {
         entry.rustle = Math.max(0, entry.rustle - LEAF_RUSTLE_DECAY * safeDt);
         const wave = Math.sin(timeSec * LEAF_RUSTLE_FREQ + entry.phase);
