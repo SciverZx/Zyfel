@@ -847,3 +847,112 @@ test('HUD koin dan popup (F1)', async ({ page }) => {
 
   expect(errors).toEqual([]);
 });
+
+test('NPC Pedagang, interaksi F, dan siklus hidup (F2)', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+
+  await page.goto('/');
+  await page.waitForFunction(() => window.__game && window.__game.scene.isActive('Title'), null, { timeout: 10000 });
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(
+    () => window.__game && window.__game.scene.isActive('Game') && window.__game.scene.isActive('UI'),
+    null,
+    { timeout: 10000 }
+  );
+  await page.waitForTimeout(300);
+
+  const initial = await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game');
+    const m = g.merchant;
+    return {
+      exists: Boolean(m && !m.destroyed),
+      rect: m?.getRect?.() ?? null,
+      inEnemies: g.enemies ? [...g.enemies.values()].includes(m) : false,
+      promptVisibleFar: Boolean(m?.promptText?.visible),
+      playerX: g.player.x,
+    };
+  });
+  expect(initial.exists).toBe(true);
+  expect(initial.rect).not.toBeNull();
+  expect(initial.inEnemies).toBe(false);
+  expect(initial.promptVisibleFar).toBe(false);
+
+  const interactResult = await page.evaluate(async () => {
+    const g = window.__game.scene.getScene('Game');
+    const m = g.merchant;
+    let openCount = 0;
+    let lastPayload = null;
+    const onOpen = (payload) => {
+      openCount += 1;
+      lastPayload = payload;
+    };
+    g.events.on('shop-open', onOpen);
+
+    g.player.setPosition(m.getCenterX() - 12, m.sprite.y);
+    g.player.setVelocity(0, 0);
+    await new Promise((r) => setTimeout(r, 150));
+    const promptNear = Boolean(m.promptText?.visible);
+    return { promptNear, merchantX: m.getCenterX(), openCount, lastPayload };
+  });
+  expect(interactResult.promptNear).toBe(true);
+
+  const fResult = await page.evaluate(async () => {
+    const g = window.__game.scene.getScene('Game');
+    const events = [];
+    const onOpen = (p) => events.push(p);
+    g.events.on('shop-open', onOpen);
+    window.__f2Events = events;
+    window.__f2Cleanup = () => g.events.off('shop-open', onOpen);
+    return true;
+  });
+  expect(fResult).toBe(true);
+  await page.keyboard.press('f');
+  await page.waitForTimeout(150);
+  const fEvents = await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game');
+    const count = (window.__f2Events ?? []).length;
+    window.__f2Cleanup?.();
+    delete window.__f2Events;
+    delete window.__f2Cleanup;
+    return { count, merchantDestroyed: g.merchant.destroyed };
+  });
+  expect(fEvents.count).toBeGreaterThanOrEqual(1);
+  expect(fEvents.merchantDestroyed).toBe(false);
+
+  const attackAndPlaceResult = await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game');
+    const m = g.merchant;
+    const res = g.performMeleeHitCheck?.({ itemId: 'sword_copper', facing: 1 });
+    return {
+      hitCount: res?.hitCount ?? 0,
+      merchantStillAlive: Boolean(m && !m.destroyed),
+    };
+  });
+  expect(attackAndPlaceResult.merchantStillAlive).toBe(true);
+
+  await page.evaluate(() => {
+    window.__game.scene.getScene('Game').returnToTitle();
+  });
+  await page.waitForFunction(() => window.__game && window.__game.scene.isActive('Title'), null, { timeout: 5000 });
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(
+    () => window.__game && window.__game.scene.isActive('Game') && window.__game.scene.isActive('UI'),
+    null,
+    { timeout: 10000 }
+  );
+  await page.waitForTimeout(300);
+
+  const afterRestart = await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game');
+    return {
+      exists: Boolean(g.merchant && !g.merchant.destroyed),
+      rect: g.merchant?.getRect?.() ?? null,
+    };
+  });
+  expect(afterRestart.exists).toBe(true);
+  expect(afterRestart.rect).not.toBeNull();
+
+  expect(errors).toEqual([]);
+});

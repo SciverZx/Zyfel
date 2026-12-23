@@ -95,6 +95,11 @@ import {
   BAT_OPEN_RADIUS_TILES,
   SPAWN_DROP_TOSS_VX,
   SPAWN_DROP_TOSS_VY,
+  MERCHANT_OFFSET_TILES_X,
+  MERCHANT_HEIGHT,
+  MERCHANT_BODY_H,
+  MERCHANT_BODY_OFFSET_Y,
+  MERCHANT_INTERACT_RANGE_PX,
 } from '../config.js';
 import { createSfx } from '../audio/sfx.js';
 import {
@@ -123,6 +128,7 @@ import { ENEMIES } from '../data/enemies.js';
 import Enemy from '../entities/Enemy.js';
 import Slime from '../entities/Slime.js';
 import CaveBat from '../entities/CaveBat.js';
+import Merchant from '../entities/Merchant.js';
 import handAnchorsDefault from '../data/handAnchors.json';
 import { RECIPES } from '../data/recipes.js';
 import { validateRecipes } from '../logic/crafting.js';
@@ -229,6 +235,12 @@ import {
   hitTestHotbar,
 } from '../logic/hotbar.js';
 import { hitTestCombined } from '../logic/craftingUi.js';
+import {
+  findMerchantSpawnPos,
+  isPlayerNearMerchant,
+  canInteractWithMerchant,
+  getMerchantAvoidRects,
+} from '../logic/merchant.js';
 
 export default class GameScene extends Phaser.Scene {
   constructor() { super('Game'); }
@@ -282,6 +294,24 @@ export default class GameScene extends Phaser.Scene {
     this.player.body.setOffset(PLAYER_BODY_OFFSET_X, PLAYER_BODY_OFFSET_Y);
     this.player.setCollideWorldBounds(true);
     this.physics.add.collider(this.player, this.groundLayer);
+
+    const merchantPos = findMerchantSpawnPos({
+      world: this.worldData,
+      spawnCol,
+      offsetTilesX: MERCHANT_OFFSET_TILES_X,
+      tileSize: TILE_SIZE,
+      bodyH: MERCHANT_BODY_H,
+      bodyOffsetY: MERCHANT_BODY_OFFSET_Y,
+      height: MERCHANT_HEIGHT,
+      findSurfaceRowFn: findSurfaceRow,
+    });
+    this.merchant = new Merchant(this, {
+      id: 'merchant_1',
+      name: 'Pedagang',
+      x: merchantPos.x,
+      y: merchantPos.y,
+    });
+    this.merchantNear = false;
 
     this.dropsGroup = this.physics.add.group();
     this.physics.add.collider(this.dropsGroup, this.groundLayer);
@@ -502,6 +532,11 @@ export default class GameScene extends Phaser.Scene {
         }
         this.enemies.clear();
       }
+      if (this.merchant) {
+        this.merchant.destroy();
+        this.merchant = null;
+      }
+      this.merchantNear = false;
       if (this.targetOverlay) {
         this.targetOverlay.destroy();
         this.targetOverlay = null;
@@ -596,7 +631,7 @@ export default class GameScene extends Phaser.Scene {
     this.prevLeftDown = false;
 
     this.cursors = this.input.keyboard.createCursorKeys();
-    this.keys = this.input.keyboard.addKeys('W,A,S,D,SPACE,M,G,Z,X,V,B,N,C,T,K,U,J');
+    this.keys = this.input.keyboard.addKeys('W,A,S,D,SPACE,M,F,G,Z,X,V,B,N,C,T,K,U,J');
     this.numKeys = [
       this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ONE),
       this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.TWO),
@@ -1247,6 +1282,8 @@ export default class GameScene extends Phaser.Scene {
       this.resetCropRemoveState();
       this.targetOverlay.clear();
       this.updateCropHoverLabel(true, true, false, -1, -1, null);
+      this.merchant?.update({ canShowPrompt: false });
+      this.merchantNear = false;
       if (this.heldItemImage) {
         this.heldItemImage.setVisible(false);
       }
@@ -1352,6 +1389,35 @@ export default class GameScene extends Phaser.Scene {
       if (this.muteToastText) {
         this.muteToastText.setText(`Suara: ${nextMuted ? 'mati' : 'nyala'}`).setVisible(true);
         this.muteToastTimer = 1.2;
+      }
+    }
+
+    if (this.merchant && !this.merchant.destroyed) {
+      const uiSceneForMerchant = this.scene.get('UI');
+      const playerRectForMerchant = {
+        x: player.body.x,
+        y: player.body.y,
+        w: player.body.width,
+        h: player.body.height,
+      };
+      this.merchantNear = isPlayerNearMerchant(
+        playerRectForMerchant,
+        this.merchant.getRect(),
+        MERCHANT_INTERACT_RANGE_PX
+      );
+      const canInteractMerchant = canInteractWithMerchant({
+        near: this.merchantNear,
+        isDead: isDead(this.playerHealth),
+        panelOpen: Boolean(uiSceneForMerchant?.panelOpen),
+        isDeadFlow: this.isDeadFlow,
+      });
+      this.merchant.update({
+        canShowPrompt: canInteractMerchant,
+        playerCenterX: player.body.center.x,
+      });
+      if (canInteractMerchant && Phaser.Input.Keyboard.JustDown(k.F)) {
+        this.sfx?.play('ui_open');
+        this.merchant.interact();
       }
     }
 
@@ -1630,7 +1696,7 @@ export default class GameScene extends Phaser.Scene {
         inReach &&
         placeTileId !== null &&
         equippedSlot.count >= 1 &&
-        canPlace(this.worldData, col, row, [playerRect], TILE_SIZE, isCropBlocked);
+        canPlace(this.worldData, col, row, [playerRect, ...getMerchantAvoidRects(this.merchant)], TILE_SIZE, isCropBlocked);
 
       if (rightDown && canPlaceNow && this.placeCooldown <= 0) {
         this.setTile(col, row, placeTileId);

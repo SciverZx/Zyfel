@@ -254,3 +254,12 @@ export const BAT_SPAWN_MIN_DEPTH_TILES = 10;
 export const BAT_OPEN_RADIUS_TILES = 1;
 export const SPAWN_DROP_TOSS_VX = 60;
 export const SPAWN_DROP_TOSS_VY = 160;
+
+export const MERCHANT_OFFSET_TILES_X = 3;
+export const MERCHANT_WIDTH = 32;
+export const MERCHANT_HEIGHT = 64;
+export const MERCHANT_BODY_W = 24;
+export const MERCHANT_BODY_H = 56;
+export const MERCHANT_BODY_OFFSET_X = 4;
+export const MERCHANT_BODY_OFFSET_Y = 8;
+export const MERCHANT_INTERACT_RANGE_PX = 64;

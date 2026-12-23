@@ -138,6 +138,7 @@ Zyfel/
 | `spawner.js` | 382 | Penentuan zona kedalaman, cap per radius, pencarian sel spawn permukaan/gua, cek di luar kamera, no-enemy zone, despawn. | `getPlayerDepthTiles`, `getAllowedKinds`, `countNearby`, `pickKind`, `pickSpawnX`, `findSurfaceSpawnCell`, `findCaveSpawnCell`, `isOutsideView`, `isInNoEnemyZone`, `rectOverlapsSolid`, `shouldDespawn`, `shouldCheckSpawn`, `pickSpawnCandidate` |
 | `death.js` | 79 | Penalti koin saat mati (-20%), pembersihan musuh sekitar spawn, formatting teks Game Over, input delay guard. | `getDeathPenalty`, `applyDeathPenalty`, `getEnemiesToClear`, `formatKilledBy`, `formatCoinLoss`, `canAcceptGameOverInput` |
 | `sfxLogic.js` | 125 | Mapping material tile -> nama suara, variasi pitch, throttle, akumulator langkah kaki, volume landing & jarak. | `getTileMaterial`, `getHitSoundName`, `getBreakSoundName`, `getStepSoundName`, `pickPitch`, `createThrottle`, `getStepInterval`, `stepAccumulator`, `getLandVolume`, `getPickupPitchStep`, `getDistanceVolume` |
+| `merchant.js` | 73 | Logika murni NPC Pedagang: posisi spawn permukaan dekat spawn, cek jarak interaksi, aturan boleh interaksi, dan rect penghindar blok. | `findMerchantSpawnPos`, `isPlayerNearMerchant`, `canInteractWithMerchant`, `getMerchantAvoidRects`, `getMerchantBodyBounds` |
 
 ### 4.4 Entitas (`src/entities/`) & Audio (`src/audio/`)
 | File | Baris | Ringkasan |
@@ -145,16 +146,17 @@ Zyfel/
 | `src/entities/Enemy.js` | 180 | Base class musuh mengikuti kontrak `docs/ENEMY_API.md`. Mengelola sprite Arcade, `health`, `isAlive()`, `getRect()`, `takeHit()`, hit flash, stagger, `die()` + fade kematian, `despawn()`, dan `destroy()`. |
 | `src/entities/Slime.js` | 142 | Subclass `Enemy`; menghubungkan `enemyAI` (`createSlimeBrain`/`stepSlimeBrain`) dengan physics tanah, animasi `slime`, dan event `enemy-hop`/`enemy-land`. |
 | `src/entities/CaveBat.js` | 144 | Subclass `Enemy`; musuh terbang (`allowGravity: false`), memakai `createBatBrain`/`stepBatBrain`, override `onHitPlayer()` untuk memicu retreat, emit `enemy-aggro`/`enemy-flap`. |
+| `src/entities/Merchant.js` | 109 | NPC Pedagang (`F2`), berdiri di permukaan dekat spawn, memakai placeholder `merchant` (32×64), tidak masuk `enemies`, menampilkan petunjuk `F` saat dekat, dan emit `shop-open` saat ditekan `F`. |
 | `src/audio/sfx.js` | 404 | `createSfx(game, config)` — Web Audio API synthesizer tanpa file MP3/WAV eksternal. Mendukung mute toggle, voice limit (`SFX_MAX_VOICES`), throttle per suara, dan seluruh SFX gameplay/UI/musuh/koin. |
 
-> **Catatan**: Belum ada file `src/entities/Player.js` maupun `src/entities/Merchant.js`. Logika player saat ini dikelola langsung di `GameScene.js`.
+> **Catatan**: Belum ada file `src/entities/Player.js`. Logika player saat ini dikelola langsung di `GameScene.js`.
 
 ### 4.5 Scenes (`src/scenes/`)
 | Scene (Key) | File | Baris | Peran Utama |
 |---|---|---|---|
-| `Boot` | `BootScene.js` | 122 | Load 7 spritesheet final (`player`, `player_crouch`, `tileset`, `items`, `crops`, `slime`, `cave_bat`), generate texture fallback (`enemy`, `tile`, `crop_ph_*`), routing ke `Title` / `AnchorEditor` / `SfxTest`. |
+| `Boot` | `BootScene.js` | 123 | Load 7 spritesheet final (`player`, `player_crouch`, `tileset`, `items`, `crops`, `slime`, `cave_bat`), generate texture fallback (`enemy`, `tile`, `merchant`, `crop_ph_*`), routing ke `Title` / `AnchorEditor` / `SfxTest`. |
 | `Title` | `TitleScene.js` | 39 | Layar judul minimalis (`ZYFEL` + "Tekan Enter untuk mulai" -> `Game`). |
-| `Game` | `GameScene.js` | 2.425 | Orkestrator utama gameplay: tilemap 256×128, player physics/animasi/crouch/hitbox, held item & swing, mining/building/trees/tilling/crops, item drops, combat & melee hitbox, enemy manager + spawner/despawner, coin API, death -> `GameOver` overlay -> respawn/title. Meluncurkan `UI` secara paralel. |
+| `Game` | `GameScene.js` | 2.475 | Orkestrator utama gameplay: tilemap 256×128, player physics/animasi/crouch/hitbox, held item & swing, mining/building/trees/tilling/crops, item drops, combat & melee hitbox, enemy manager + spawner/despawner, NPC Pedagang (`Merchant`, `F`), coin API, death -> `GameOver` overlay -> respawn/title. Meluncurkan `UI` secara paralel. |
 | `UI` | `UIScene.js` | 913 | Overlay HUD & menu: HP bar (`refreshHpBar`), Coin HUD + floating popup pool (`coinPopupPool`), Hotbar 9 slot, Panel Inventory 36 slot + Panel Crafting (`Tab`/`I`), cursor held item, tooltip, feedback toast. |
 | `GameOver` | `GameOverScene.js` | 221 | Overlay modal di atas `Game` saat mati: info penyebab kematian & koin hilang, delay input (`GAMEOVER_INPUT_DELAY_MS`), tombol `Respawn` (`gameScene.respawnPlayer()`) & `Menu Utama` (`gameScene.returnToTitle()`). |
 | `AnchorEditor` | `AnchorEditorScene.js` | 414 | Tool internal (`?anchors`) untuk kalibrasi `src/data/handAnchors.json` & export JSON. |
@@ -167,7 +169,7 @@ Zyfel/
 ### 5.1 Event Bus (`gameScene.events`)
 - **Player & Combat**: `player-hurt`, `player-died`, `player-respawned`, `swing-start`, `swing-impact`, `enemy-hit`, `enemy-killed`, `enemy-despawned`, `enemy-hop`, `enemy-land`, `enemy-aggro`, `enemy-flap`.
 - **World & Farming**: `tile-tilled`, `tile-broken`, `place-poke`, `crop-planted`, `crop-harvested`, `crop-removed`.
-- **Ekonomi**: `coins-changed` `{ delta, total }` — didengarkan oleh `GameScene` (SFX koin) dan `UIScene` (update HUD + popup pool).
+- **Ekonomi**: `coins-changed` `{ delta, total }` — didengarkan oleh `GameScene` (SFX koin) dan `UIScene` (update HUD + popup pool); `shop-open` `{ merchantId, name, x, y }` — dipancarkan oleh `Merchant.interact()` saat menekan `F` di dekat pedagang.
 
 ### 5.2 Registry & Metode Publik Penting
 - `this.registry.set('sfx', this.sfx)` — instance SFX dibagikan ke `UIScene` dan `GameOverScene`.
@@ -182,6 +184,7 @@ Zyfel/
   - `A`/`D` atau Panah Kiri/Kanan: gerak | `W`/`Spasi`/Panah Atas: lompat | `S`: jongkok / crawl
   - `1`–`9` atau Mouse Wheel: ganti slot hotbar
   - Klik Kiri: gali / tebang / cangkul / panen / serang melee | Klik Kanan: pasang blok / tanam bibit
+  - `F`: interaksi NPC Pedagang (memicu event `shop-open`)
   - `Tab` / `I`: buka-tutup panel Inventory & Crafting | `M`: mute/unmute SFX
 - **Tombol Debug** (aktif hanya saat `DEBUG_PHYSICS = true`):
   - `G`: percepat waktu tanaman (`+30s`)
@@ -234,7 +237,7 @@ Zyfel/
 | **C — Inventory & Crafting** | 11/12 | C1–C6e, D5 | C7 (animasi serang/terluka lengkap dari spritesheet) |
 | **D — Farming** | 4/4 | D1–D4 | — |
 | **E — Combat** | 10/10 | E1–E7 (termasuk E2b, E3b, E3c) | — |
-| **F — Ekonomi** | 1/6 | F1 (Sistem koin) | F2 (NPC Pedagang + tombol `F`), F3 (`src/logic/market.js`), F4 (UI Toko), F5 (Scene Win), F6 (Zyfel Core 1.000 koin -> Win) |
+| **F — Ekonomi** | 2/6 | F1 (Sistem koin), F2 (NPC Pedagang + tombol `F`) | F3 (`src/logic/market.js`), F4 (UI Toko), F5 (Scene Win), F6 (Zyfel Core 1.000 koin -> Win) |
 | **G — UI & Alur** | 0/3 | — | G1 (Menu Title lengkap), G2 (Menu Pause `Esc`), G3 (Aset UI final) |
 | **H — Aset Final** | 0/4 | *(sebagian besar sprite utama sudah final di `ASSETS.md`)* | H1 (merchant + sinkronisasi), H2, H3, H4 |
 | **I — Poles & Optimasi** | 0/4 | — | I1 (efek hit flash/partikel debu), I2 (balancing 30–45 menit), I3 (culling/pooling), I4 (save/load lokal) |
