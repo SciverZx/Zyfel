@@ -31,6 +31,8 @@ export const SMOOTH_CAMERA_LERP = 1;
 export const WORLD_SEED = 1337;
 export const SURFACE_ROW = 40;
 export const SURFACE_HILL_AMPLITUDE = 8;
+export const WALL_LAYER_TINT = 0x5c5c6b;
+export const WALL_DIRT_DEPTH = 7;
 
 export const CAVE_COUNT = 14;
 export const CAVE_MIN_DEPTH = 10;

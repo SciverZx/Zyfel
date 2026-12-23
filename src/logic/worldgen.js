@@ -16,6 +16,7 @@ import {
   TREE_TRUNK_MAX,
   TREE_MIN_SPACING,
   TREE_DENSITY,
+  WALL_DIRT_DEPTH,
 } from '../config.js';
 
 export const TILE_AIR = -1;
@@ -426,6 +427,31 @@ export function generateWorld(seed, width, height) {
   placeTrees(grid, rng, surfaceRows, entranceCols, width, height);
 
   return grid;
+}
+
+export function generateWallGrid(grid, surfaceRows, dirtDepth = WALL_DIRT_DEPTH) {
+  const height = grid.length;
+  const width = height > 0 ? grid[0].length : 0;
+  const wallGrid = Array.from({ length: height }, () => new Array(width).fill(TILE_AIR));
+
+  for (let x = 0; x < width; x++) {
+    const sy = surfaceRows[x];
+    for (let y = sy; y < height; y++) {
+      if (y < 0) continue;
+      const fg = grid[y][x];
+      if (y === sy) {
+        wallGrid[y][x] = fg === TILE_AIR ? TILE_AIR : TILE_DIRT;
+      } else if (fg === TILE_STONE || fg === TILE_COPPER_ORE) {
+        wallGrid[y][x] = TILE_STONE;
+      } else if (fg === TILE_DIRT || fg === TILE_GRASS) {
+        wallGrid[y][x] = TILE_DIRT;
+      } else {
+        wallGrid[y][x] = y <= sy + dirtDepth ? TILE_DIRT : TILE_STONE;
+      }
+    }
+  }
+
+  return wallGrid;
 }
 
 export function findSurfaceRow(grid, x) {

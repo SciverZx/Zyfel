@@ -4,6 +4,7 @@ import {
   TILE_SIZE,
   WORLD_TILES_W, WORLD_TILES_H,
   WORLD_SEED,
+  WALL_LAYER_TINT,
   TREE_LEAF_SUPPORT_RADIUS,
   PLAYER_SPEED, CRAWL_SPEED_FACTOR, PLAYER_JUMP, PLAYER_W, PLAYER_H,
   PLAYER_BODY_W, PLAYER_BODY_H, PLAYER_BODY_OFFSET_X, PLAYER_BODY_OFFSET_Y,
@@ -116,6 +117,7 @@ import {
 } from '../logic/sfxLogic.js';
 import {
   generateWorld,
+  generateWallGrid,
   getSurfaceRows,
   findSurfaceRow,
   TILE_AIR,
@@ -256,6 +258,19 @@ export default class GameScene extends Phaser.Scene {
 
     this.worldData = generateWorld(WORLD_SEED, WORLD_TILES_W, WORLD_TILES_H);
     this.surfaceRows = getSurfaceRows(WORLD_SEED, WORLD_TILES_W, WORLD_TILES_H);
+    this.wallData = generateWallGrid(this.worldData, this.surfaceRows);
+    this.wallMap = this.make.tilemap({
+      data: this.wallData,
+      tileWidth: TILE_SIZE,
+      tileHeight: TILE_SIZE,
+    });
+    const wallTileset = this.wallMap.addTilesetImage('tileset', 'tileset', TILE_SIZE, TILE_SIZE, 0, 0);
+    this.wallLayer = this.wallMap.createLayer(0, wallTileset, 0, 0);
+    this.wallLayer.setDepth(-1);
+    if (typeof this.wallLayer.setTint === 'function') {
+      this.wallLayer.setTint(WALL_LAYER_TINT);
+    }
+
     this.map = this.make.tilemap({
       data: this.worldData,
       tileWidth: TILE_SIZE,

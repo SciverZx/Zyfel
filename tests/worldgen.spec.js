@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import {
   generateWorld,
+  generateWallGrid,
   getSurfaceRows,
   findSurfaceRow,
   TILE_AIR,
@@ -388,6 +389,38 @@ test('worldgen B4: tidak ada pohon di area spawn, pintu masuk gua, atau di dalam
       expect(y).toBeLessThan(sy);
       expect(Math.abs(x - spawnCol)).toBeGreaterThan(SPAWN_SAFE_HALF_WIDTH);
       expect(grid[sy][x]).not.toBe(TILE_AIR);
+    }
+  }
+});
+
+test('worldgen B9: generateWallGrid deterministik, kosong di langit, penuh di bawah permukaan', () => {
+  const w = 128;
+  const h = 128;
+  const seed = 1337;
+  const surfaceRows = getSurfaceRows(seed, w, h);
+  const grid = generateWorld(seed, w, h);
+  const wallA = generateWallGrid(grid, surfaceRows);
+  const wallB = generateWallGrid(grid, surfaceRows);
+
+  expect(wallA).toEqual(wallB);
+  expect(wallA.length).toBe(h);
+  const validWalls = new Set([TILE_AIR, TILE_DIRT, TILE_STONE]);
+
+  for (let x = 0; x < w; x++) {
+    const sy = surfaceRows[x];
+    expect(wallA[x] ? wallA[0].length : w).toBe(w);
+    for (let y = 0; y < sy; y++) {
+      expect(wallA[y][x]).toBe(TILE_AIR);
+    }
+    for (let y = sy + 1; y < h; y++) {
+      const tile = wallA[y][x];
+      expect(validWalls.has(tile)).toBe(true);
+      expect(tile).not.toBe(TILE_AIR);
+      if (grid[y][x] === TILE_STONE || grid[y][x] === TILE_COPPER_ORE) {
+        expect(tile).toBe(TILE_STONE);
+      } else if (grid[y][x] === TILE_DIRT || grid[y][x] === TILE_GRASS) {
+        expect(tile).toBe(TILE_DIRT);
+      }
     }
   }
 });
