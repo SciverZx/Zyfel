@@ -9,23 +9,24 @@ Prinsip: UKUR dulu, baru optimasi. Catat angka sebelum dan sesudah.
 
 ## Checklist
 **Aset**
-- [ ] Gabung sprite jadi texture atlas / spritesheet (kurangi draw call)
+- [x] Gabung sprite jadi texture atlas / spritesheet (kurangi draw call)
 - [ ] Kompres PNG (oxipng / pngquant / squoosh)
-- [ ] Audio: pakai .ogg/.mp3 bitrate wajar, durasi pendek untuk SFX
+- [x] Audio: pakai .ogg/.mp3 bitrate wajar, durasi pendek untuk SFX (saat ini prosedural Web Audio)
 - [ ] Tidak ada aset yang dimuat tapi tidak dipakai
 
 **Kode**
-- [ ] Object pooling untuk peluru/musuh/partikel (hindari create/destroy terus)
+- [x] Object pooling untuk partikel/teks damage (`dustPool`: 48, `damageTextPool`: 12). Pooling musuh (`MAX_ENEMIES = 40`, spawner cap 4 slime + 3 bat) dan drop (`MAX_DROPS = 150`) belum perlu karena tidak ada bottleneck FPS.
 - [ ] Hindari alokasi objek baru di dalam update()
-- [ ] Hapus event listener & timer saat scene berhenti
-- [ ] Batasi jumlah objek aktif; matikan yang di luar layar
-- [ ] Physics: hanya cek collision pasangan yang perlu
+- [x] Hapus event listener & timer saat scene berhenti
+- [x] Batasi jumlah objek aktif; matikan yang di luar layar (culling tile Phaser aktif: `skipCull: false`, 138/32.768 tile dirender per layer)
+- [x] Physics: hanya cek collision pasangan yang perlu
 
 **Build**
-- [ ] Production build (minify) dipakai untuk deploy
+- [x] Production build (minify) dipakai untuk deploy
 - [ ] Phaser bundle besar: normal. Pertimbangkan custom build jika perlu
 - [ ] Lazy-load scene/aset yang jarang dipakai
 
 ## Catatan hasil
 | Tanggal | Yang diubah | FPS sebelum | FPS sesudah | Ukuran build |
 |---|---|---|---|---|
+| 2026-12-23 | I3 audit/pengukuran (culling tile & pooling partikel/damageText sudah aktif, tidak ada refactor berlebih) | 110,2 FPS (avg 9,07 ms, p95 12,5 ms, displayList 74, tile aktif 138+138 / 32.768) | Tidak diubah (sudah jauh di atas 60 FPS) | 1.776,1 KB (~1,73 MB) |
