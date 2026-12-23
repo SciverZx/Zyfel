@@ -68,6 +68,7 @@ import {
 } from '../logic/coins.js';
 import CraftingGridView from '../ui/CraftingGridView.js';
 import FurnacePanel from '../ui/FurnacePanel.js';
+import { shiftMoveToFurnace } from '../logic/furnace.js';
 import GuideBookPanel from '../ui/GuideBookPanel.js';
 import ShopPanel from '../ui/ShopPanel.js';
 import MapPanel from '../ui/MapPanel.js';
@@ -495,6 +496,15 @@ export default class UIScene extends Phaser.Scene {
           return;
         }
         if (hit.area === 'inventory' && hit.slot !== -1) {
+          if (this.activeFurnace && this.furnacePanel) {
+            const fState = this.gameScene.getOrCreateFurnace(this.activeFurnace.col, this.activeFurnace.row);
+            const movedRes = shiftMoveToFurnace(inv, hit.slot, fState);
+            if (movedRes.moved > 0) {
+              this.playSfx('ui_click');
+              this.lastSignature = null;
+              return;
+            }
+          }
           const clickedItem = inv.slots[hit.slot];
           if (clickedItem && getEquipSlotForItem(clickedItem.itemId, ITEMS) && this.gameScene.equipment) {
             const res = shiftClickSlot(inv, this.gameScene.equipment, hit.slot);

@@ -323,3 +323,48 @@ export function deserializeFurnaces(raw) {
   }
   return map;
 }
+
+function moveStackIntoFurnaceSlot(inv, slotIndex, state, field, items = ITEMS) {
+  const src = inv?.slots?.[slotIndex];
+  if (!src || src.count <= 0) return 0;
+  const maxStack = getMaxStack(src.itemId, items);
+  const dst = state[field];
+  if (!dst || dst.count <= 0) {
+    const move = Math.min(maxStack, src.count);
+    state[field] = { itemId: src.itemId, count: move };
+    inv.slots[slotIndex] = src.count > move ? { itemId: src.itemId, count: src.count - move } : null;
+    return move;
+  }
+  if (dst.itemId !== src.itemId) return 0;
+  const space = Math.max(0, maxStack - dst.count);
+  const move = Math.min(space, src.count);
+  if (move <= 0) return 0;
+  state[field] = { itemId: dst.itemId, count: dst.count + move };
+  inv.slots[slotIndex] = src.count > move ? { itemId: src.itemId, count: src.count - move } : null;
+  return move;
+}
+
+export function shiftMoveToFurnace(
+  inv,
+  slotIndex,
+  state,
+  recipes = FURNACE_RECIPES,
+  fuels = FURNACE_FUELS,
+  items = ITEMS
+) {
+  if (!inv || !Array.isArray(inv.slots) || !state) return { moved: 0, field: null };
+  const src = inv.slots[slotIndex];
+  if (!src || !src.itemId || src.count <= 0) return { moved: 0, field: null };
+
+  const isInput = Boolean(getFurnaceRecipe(src.itemId, recipes));
+  const isFuel = getFuelBurnTime(src.itemId, fuels) > 0;
+  const targets = [];
+  if (isInput) targets.push('input');
+  if (isFuel) targets.push('fuel');
+
+  for (const field of targets) {
+    const moved = moveStackIntoFurnaceSlot(inv, slotIndex, state, field, items);
+    if (moved > 0) return { moved, field };
+  }
+  return { moved: 0, field: null };
+}
