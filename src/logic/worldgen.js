@@ -17,6 +17,12 @@ import {
   TREE_MIN_SPACING,
   TREE_DENSITY,
   WALL_DIRT_DEPTH,
+  COAL_VEIN_COUNT,
+  COAL_VEIN_SIZE_MIN,
+  COAL_VEIN_SIZE_MAX,
+  COAL_MIN_DEPTH,
+  COAL_MAX_DEPTH,
+  COAL_EXPOSED_RATIO,
 } from '../config.js';
 
 export const TILE_AIR = -1;
@@ -26,6 +32,9 @@ export const TILE_STONE = 2;
 export const TILE_COPPER_ORE = 3;
 export const TILE_TRUNK = 6;
 export const TILE_LEAVES = 7;
+export const TILE_COAL_ORE = 15;
+
+const COAL_SEED_SALT = 0x51a7c0a1;
 
 const WORLD_MARGIN_X = 3;
 const BOTTOM_SOLID_ROWS = 2;
@@ -211,6 +220,66 @@ function placeCopperOre(grid, rng, surfaceRows, width, height) {
       const ny = base.y + dy;
       if (isEligible(nx, ny)) {
         grid[ny][nx] = TILE_COPPER_ORE;
+        veinTiles.push({ x: nx, y: ny });
+      }
+    }
+  }
+}
+
+function placeCoalOre(grid, rng, surfaceRows, width, height) {
+  const spawnCol = Math.floor(width / 2);
+  const maxY = height - BOTTOM_SOLID_ROWS - 1;
+  const maxX = width - WORLD_MARGIN_X - 1;
+
+  const isEligible = (tx, ty) => {
+    if (tx < WORLD_MARGIN_X || tx > maxX) return false;
+    if (ty < 0 || ty > maxY) return false;
+    const dy = ty - surfaceRows[tx];
+    if (dy < COAL_MIN_DEPTH || dy > COAL_MAX_DEPTH) return false;
+    if (Math.abs(tx - spawnCol) <= SPAWN_SAFE_HALF_WIDTH && dy < COAL_MIN_DEPTH + 4) {
+      return false;
+    }
+    return grid[ty][tx] === TILE_STONE;
+  };
+
+  const findStartPoint = (preferExposed) => {
+    const maxAttempts = preferExposed ? 120 : 40;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const tx = WORLD_MARGIN_X + Math.floor(rng() * Math.max(1, maxX - WORLD_MARGIN_X + 1));
+      const minY = surfaceRows[tx] + COAL_MIN_DEPTH;
+      const capY = Math.min(maxY, surfaceRows[tx] + COAL_MAX_DEPTH);
+      if (minY > capY) continue;
+      const ty = minY + Math.floor(rng() * (capY - minY + 1));
+      if (!isEligible(tx, ty)) continue;
+      if (!preferExposed || isAdjacentToAir(grid, tx, ty)) {
+        return { x: tx, y: ty };
+      }
+    }
+    return null;
+  };
+
+  const targetExposed = Math.round(COAL_VEIN_COUNT * COAL_EXPOSED_RATIO);
+  for (let v = 0; v < COAL_VEIN_COUNT; v++) {
+    const preferExposed = v < targetExposed;
+    const start = findStartPoint(preferExposed) || (preferExposed ? findStartPoint(false) : null);
+    if (!start) continue;
+
+    const targetSize =
+      COAL_VEIN_SIZE_MIN +
+      Math.floor(rng() * (COAL_VEIN_SIZE_MAX - COAL_VEIN_SIZE_MIN + 1));
+
+    const veinTiles = [start];
+    grid[start.y][start.x] = TILE_COAL_ORE;
+
+    let attempts = 0;
+    while (veinTiles.length < targetSize && attempts < targetSize * 8) {
+      attempts++;
+      const base = veinTiles[Math.floor(rng() * veinTiles.length)];
+      const [dx, dy] = CARDINAL_DIRS[Math.floor(rng() * CARDINAL_DIRS.length)];
+      const nx = base.x + dx;
+      const ny = base.y + dy;
+      if (isEligible(nx, ny)) {
+        grid[ny][nx] = TILE_COAL_ORE;
         veinTiles.push({ x: nx, y: ny });
       }
     }
@@ -426,6 +495,9 @@ export function generateWorld(seed, width, height) {
 
   placeTrees(grid, rng, surfaceRows, entranceCols, width, height);
 
+  // Separate derived PRNG keeps all existing non-coal tiles identical per seed
+  placeCoalOre(grid, createRng((seed >>> 0) ^ COAL_SEED_SALT), surfaceRows, width, height);
+
   return grid;
 }
 
@@ -441,7 +513,7 @@ export function generateWallGrid(grid, surfaceRows, dirtDepth = WALL_DIRT_DEPTH)
       const fg = grid[y][x];
       if (y === sy) {
         wallGrid[y][x] = fg === TILE_AIR ? TILE_AIR : TILE_DIRT;
-      } else if (fg === TILE_STONE || fg === TILE_COPPER_ORE) {
+      } else if (fg === TILE_STONE || fg === TILE_COPPER_ORE || fg === TILE_COAL_ORE) {
         wallGrid[y][x] = TILE_STONE;
       } else if (fg === TILE_DIRT || fg === TILE_GRASS) {
         wallGrid[y][x] = TILE_DIRT;

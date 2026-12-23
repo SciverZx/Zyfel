@@ -364,8 +364,16 @@ export const MAP_COLORS = {
   workbench: '#f08838',
   furnace: '#d84838',
   torch: '#f8d040',
+  coalOre: '#1a1410',
   player: '#f4f0e0',
   merchant: '#f8d040',
   border: '#a8a8b8',
   borderDark: '#1a1410',
 };
+
+export const COAL_VEIN_COUNT = 110;
+export const COAL_VEIN_SIZE_MIN = 5;
+export const COAL_VEIN_SIZE_MAX = 10;
+export const COAL_MIN_DEPTH = 10;
+export const COAL_MAX_DEPTH = 30;
+export const COAL_EXPOSED_RATIO = 0.4;
