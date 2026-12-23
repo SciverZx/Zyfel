@@ -28,4 +28,5 @@ export const ITEMS = {
   golden_carrot: { id: 'golden_carrot', name: 'Wortel Emas', iconFrame: 26, maxStack: 16, healAmount: 100, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   torch: { id: 'torch', name: 'Obor', iconFrame: 27, maxStack: 99, placesTile: 10, heldStyle: 'block', grip: { x: 0.5, y: 0.5 } },
   coal_block: { id: 'coal_block', name: 'Blok Bara', iconFrame: 28, maxStack: 99, placesTile: 11, heldStyle: 'block', grip: { x: 0.5, y: 0.5 } },
+  quartz_block: { id: 'quartz_block', name: 'Blok Kuarsa', iconFrame: 29, maxStack: 99, placesTile: 12, heldStyle: 'block', grip: { x: 0.5, y: 0.5 } },
 };
