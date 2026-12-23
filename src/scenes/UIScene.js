@@ -1135,10 +1135,10 @@ export default class UIScene extends Phaser.Scene {
       if (!state.output || state.output.count <= 0) return;
       const out = state.output;
       if (pointer?.event?.shiftKey && inv) {
-        const added = inv ? addItem(inv, out.itemId, out.count) : 0;
-        if (added > 0) {
-          const remain = out.count - added;
-          state.output = remain > 0 ? { itemId: out.itemId, count: remain } : null;
+        const remaining = addItem(inv, out.itemId, out.count);
+        const moved = out.count - remaining;
+        if (moved > 0) {
+          state.output = remaining > 0 ? { itemId: out.itemId, count: remaining } : null;
           this.playSfx('craft_ok');
         }
       } else if (!this.heldItem) {
