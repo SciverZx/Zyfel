@@ -1932,6 +1932,18 @@ export default class GameScene extends Phaser.Scene {
 
     this.resetCropRemoveState();
 
+    if (rightDown && inBounds && inReach && tileId === TILES.workbench.id) {
+      resetMiningState(this.miningState);
+      if (this.placeCooldown <= 0) {
+        this.placeCooldown = PLACE_COOLDOWN;
+        this.events.emit('workbench-open', { col, row });
+      }
+      this.drawTargetOverlay(col, row, true, true, true, 0);
+      this.emitSwingEvents(lockedItemDef, activeItemDef, stepRes, false, tileId);
+      this.updateHeldItem(this.swingState.active ? activeItemDef : equippedItemDef, swinging, isCrouch, stepRes.progress);
+      return;
+    }
+
     if (seedCropDef) {
       resetMiningState(this.miningState);
       this.handleSeedInteraction(col, row, inBounds, rightDown, equippedSlot, seedCropDef);

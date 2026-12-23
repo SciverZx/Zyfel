@@ -50,6 +50,7 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [DONE] C7. Animasi player (idle, jalan, lompat/jatuh, serang, terluka) dari frame spritesheet
 - [DONE] C8. Data & logika crafting grid 2×2/3×3 (pola berbentuk, cermin kiri/kanan, stik & workbench, konsumsi atomik)
 - [DONE] C9. UI crafting grid 2×2 + kotak hasil di inventory (komponen reusable `CraftingGridView` untuk 3×3, hapus UI & kode crafting lama)
+- [DONE] C10. Workbench (tile `id: 8`, pixel art `palette.hex`, ikon `stick` & `workbench`, klik kanan buka grid 3×3, auto-tutup aman, warna minimap)
 
 ## Fase D - Farming
 - [DONE] D1. Cangkul: tanah -> lahan olahan

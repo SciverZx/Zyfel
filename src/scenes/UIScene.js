@@ -5,6 +5,7 @@ import {
   HOTBAR_SIZE,
   INVENTORY_SIZE,
   TILE_SIZE,
+  REACH_TILES,
   INVENTORY_CRAFT_GRID_SIZE,
   CRAFT_FEEDBACK_TIME,
   HP_BAR_COLORS,
@@ -32,6 +33,7 @@ import {
   getCombinedGridLayout,
   hitTestInventoryAndCrafting,
 } from '../logic/craftingGridUi.js';
+import { shouldCloseWorkbench } from '../logic/workbench.js';
 import { getHpRatio, getHpLevel } from '../logic/combat.js';
 import {
   getCoinCount,
@@ -53,7 +55,9 @@ export default class UIScene extends Phaser.Scene {
 
   create() {
     this.layout = getHotbarLayout(GAME_WIDTH, GAME_HEIGHT);
-    this.combinedLayout = getCombinedGridLayout(GAME_WIDTH, GAME_HEIGHT, INVENTORY_CRAFT_GRID_SIZE);
+    this.activeCraftSize = INVENTORY_CRAFT_GRID_SIZE;
+    this.activeWorkbench = null;
+    this.combinedLayout = getCombinedGridLayout(GAME_WIDTH, GAME_HEIGHT, this.activeCraftSize);
     this.panelLayout = this.combinedLayout.inventory;
     this.craftingLayout = this.combinedLayout.crafting;
 
@@ -365,9 +369,24 @@ export default class UIScene extends Phaser.Scene {
       this.fKey?.reset();
       this.escKey?.reset();
     };
+    this.onWorkbenchOpen = (payload) => {
+      this.openWorkbench(payload);
+    };
+    this.onTileBroken = (payload) => {
+      if (
+        this.panelOpen &&
+        this.activeWorkbench &&
+        payload?.col === this.activeWorkbench.col &&
+        payload?.row === this.activeWorkbench.row
+      ) {
+        this.closePanel();
+      }
+    };
     if (this.gameScene?.events) {
       this.gameScene.events.on('coins-changed', this.onCoinsChanged);
       this.gameScene.events.on('shop-open', this.onShopOpen);
+      this.gameScene.events.on('workbench-open', this.onWorkbenchOpen);
+      this.gameScene.events.on('tile-broken', this.onTileBroken);
     }
 
     this.events.once('shutdown', () => {
@@ -377,8 +396,17 @@ export default class UIScene extends Phaser.Scene {
       if (this.gameScene?.events && this.onShopOpen) {
         this.gameScene.events.off('shop-open', this.onShopOpen);
       }
+      if (this.gameScene?.events && this.onWorkbenchOpen) {
+        this.gameScene.events.off('workbench-open', this.onWorkbenchOpen);
+      }
+      if (this.gameScene?.events && this.onTileBroken) {
+        this.gameScene.events.off('tile-broken', this.onTileBroken);
+      }
       this.onCoinsChanged = null;
       this.onShopOpen = null;
+      this.onWorkbenchOpen = null;
+      this.onTileBroken = null;
+      this.activeWorkbench = null;
       if (this.craftingGridView) {
         this.craftingGridView.destroy();
         this.craftingGridView = null;
@@ -603,10 +631,101 @@ export default class UIScene extends Phaser.Scene {
     }
   }
 
+  repositionPanelViews() {
+    const ip = this.panelLayout.panel;
+    if (this.panelBgImage) {
+      this.panelBgImage.setPosition(ip.x, ip.y).setSize(ip.w, ip.h);
+    }
+    this.panelTitleText.setPosition(
+      Math.round(this.panelLayout.title.x + this.panelLayout.title.w / 2),
+      this.panelLayout.title.y + 4
+    );
+
+    for (let i = 0; i < this.panelViews.length; i += 1) {
+      const v = this.panelViews[i];
+      const rect = this.panelLayout.slots[i];
+      if (!rect) continue;
+      v.rect = rect;
+      const cx = Math.round(rect.x + rect.w / 2);
+      const cy = Math.round(rect.y + rect.h / 2);
+      v.bgSprite?.setPosition(cx, cy);
+      v.icon?.setPosition(cx, cy);
+      v.numText?.setPosition(rect.x + 3, rect.y + 2);
+      v.countText?.setPosition(rect.x + rect.w - 3, rect.y + rect.h - 2);
+    }
+
+    const cp = this.craftingLayout.panel;
+    if (this.craftBgImage) {
+      this.craftBgImage.setPosition(cp.x, cp.y).setSize(cp.w, cp.h);
+    }
+    this.craftTitleText.setPosition(
+      Math.round(this.craftingLayout.title.x + this.craftingLayout.title.w / 2),
+      this.craftingLayout.title.y + 4
+    );
+    this.feedbackText.setPosition(Math.round(cp.x + cp.w / 2), cp.y + cp.h + 4);
+    this.drawPanelBackgrounds();
+  }
+
+  returnGridItemsToInventoryOrDrop() {
+    const inv = this.gameScene?.inventory;
+    if (!this.craftingGridView || !inv) return;
+    const drops = this.craftingGridView.returnAllToInventory(inv);
+    for (const drop of drops) {
+      if (!this.gameScene?.player) break;
+      const px = this.gameScene.player.body.center.x;
+      const py = this.gameScene.player.body.center.y;
+      const col = Math.floor(px / TILE_SIZE);
+      const row = Math.floor(py / TILE_SIZE);
+      this.gameScene.spawnDrop(col, row, drop);
+    }
+  }
+
+  setCraftingSize(size) {
+    if (this.activeCraftSize === size && this.craftingGridView) return;
+    this.returnGridItemsToInventoryOrDrop();
+    if (this.craftingGridView) {
+      this.craftingGridView.destroy();
+      this.craftingGridView = null;
+    }
+    this.activeCraftSize = size;
+    this.combinedLayout = getCombinedGridLayout(GAME_WIDTH, GAME_HEIGHT, size);
+    this.panelLayout = this.combinedLayout.inventory;
+    this.craftingLayout = this.combinedLayout.crafting;
+    this.repositionPanelViews();
+    this.craftingGridView = new CraftingGridView(this, {
+      size,
+      layout: this.craftingLayout.grid,
+      recipes: GRID_RECIPES,
+      baseDepth: 111,
+    });
+    this.craftingGridView.setVisible(this.panelOpen);
+    this.lastSignature = null;
+  }
+
+  openWorkbench(payload) {
+    if (!payload || !Number.isInteger(payload.col) || !Number.isInteger(payload.row)) return;
+    if (this.mapPanel?.isOpen) this.mapPanel.close();
+    if (this.shopPanel?.isOpen) this.shopPanel.close();
+    this.activeWorkbench = { col: payload.col, row: payload.row };
+    this.setCraftingSize(3);
+    this.craftTitleText.setText('Workbench');
+    if (!this.panelOpen) {
+      this.panelOpen = true;
+      this.setPanelViewsVisible(true);
+      this.playSfx('ui_open');
+    } else {
+      this.setPanelViewsVisible(true);
+    }
+    this.lastSignature = null;
+  }
+
   togglePanel() {
     if (this.panelOpen) {
       this.closePanel();
     } else {
+      this.activeWorkbench = null;
+      this.setCraftingSize(INVENTORY_CRAFT_GRID_SIZE);
+      this.craftTitleText.setText('Crafting');
       this.panelOpen = true;
       this.setPanelViewsVisible(true);
       this.playSfx('ui_open');
@@ -616,6 +735,7 @@ export default class UIScene extends Phaser.Scene {
   closePanel() {
     if (!this.panelOpen) return;
     this.panelOpen = false;
+    this.activeWorkbench = null;
     this.playSfx('ui_close');
     this.hoverSlot = -1;
     this.hoverCraftCell = -1;
@@ -641,13 +761,7 @@ export default class UIScene extends Phaser.Scene {
       }
     }
 
-    if (this.craftingGridView && inv) {
-      const drops = this.craftingGridView.returnAllToInventory(inv);
-      for (const drop of drops) {
-        dropAtPlayer(drop);
-      }
-    }
-
+    this.returnGridItemsToInventoryOrDrop();
     this.setPanelViewsVisible(false);
   }
 
@@ -966,6 +1080,23 @@ export default class UIScene extends Phaser.Scene {
     }
 
     this.mapPanel?.update(dt);
+
+    if (this.panelOpen && this.activeWorkbench && this.gameScene?.player?.body) {
+      const px = this.gameScene.player.body.center.x;
+      const py = this.gameScene.player.body.center.y;
+      if (
+        shouldCloseWorkbench(
+          this.gameScene.worldData,
+          this.activeWorkbench,
+          px,
+          py,
+          REACH_TILES,
+          TILE_SIZE
+        )
+      ) {
+        this.closePanel();
+      }
+    }
 
     if (this.panelOpen) {
       const pointer = this.input.activePointer;

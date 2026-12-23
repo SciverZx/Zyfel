@@ -19,5 +19,5 @@ export const ITEMS = {
   zyfel_core: { id: 'zyfel_core', name: 'Zyfel Core', iconFrame: 17, maxStack: 1, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   coin: { id: 'coin', name: 'Koin', iconFrame: 18, maxStack: 9999, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   stick: { id: 'stick', name: 'Stik', iconFrame: 19, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
-  workbench: { id: 'workbench', name: 'Workbench', iconFrame: 20, maxStack: 99, heldStyle: 'block', grip: { x: 0.5, y: 0.5 } },
+  workbench: { id: 'workbench', name: 'Workbench', iconFrame: 20, maxStack: 99, placesTile: 8, heldStyle: 'block', grip: { x: 0.5, y: 0.5 } },
 };
