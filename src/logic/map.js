@@ -224,6 +224,35 @@ export function panMap(state, deltaScreenX, deltaScreenY, viewport, worldW, worl
   };
 }
 
+export function getMapImageTransform(state, viewport, worldW, worldH) {
+  return {
+    x: viewport.x + viewport.w / 2 + (worldW / 2 - state.centerX) * state.zoom,
+    y: viewport.y + viewport.h / 2 + (worldH / 2 - state.centerY) * state.zoom,
+    w: worldW * state.zoom,
+    h: worldH * state.zoom,
+  };
+}
+
+export function getMinimapState(playerCol, playerRow, minimapRect, worldW, worldH, viewW, viewH) {
+  const zoomX = minimapRect.w / Math.min(viewW, worldW);
+  const zoomY = minimapRect.h / Math.min(viewH, worldH);
+  const zoom = Math.max(zoomX, zoomY);
+  const clamped = clampMapCenter(
+    playerCol + 0.5,
+    playerRow + 0.5,
+    zoom,
+    minimapRect.w,
+    minimapRect.h,
+    worldW,
+    worldH
+  );
+  return {
+    zoom,
+    centerX: clamped.centerX,
+    centerY: clamped.centerY,
+  };
+}
+
 export function tileToMinimapScreen(col, row, crop, minimapRect) {
   const scaleX = minimapRect.w / crop.w;
   const scaleY = minimapRect.h / crop.h;

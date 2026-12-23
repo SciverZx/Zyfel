@@ -26,13 +26,13 @@ import {
   hexToRgb,
   getTileMapColor,
   getMinimapLayout,
-  getMinimapCrop,
+  getMinimapState,
+  getMapImageTransform,
   getBigMapLayout,
   clampMapCenter,
   zoomAroundPoint,
   panMap,
   worldTileToScreen,
-  tileToMinimapScreen,
 } from '../logic/map.js';
 
 const MAP_TEXTURE_KEY = 'world_map_canvas';
@@ -63,7 +63,6 @@ export default class MapPanel {
     this.lastPlayerCol = -1;
     this.lastPlayerRow = -1;
     this.textureDirty = false;
-    this.minimapCrop = { x: 0, y: 0, w: MINIMAP_VIEW_TILES_W, h: MINIMAP_VIEW_TILES_H };
 
     this.minimapRect = getMinimapLayout(GAME_WIDTH, GAME_HEIGHT, {
       width: MINIMAP_WIDTH_PX,
@@ -71,6 +70,16 @@ export default class MapPanel {
       marginX: MINIMAP_MARGIN_X,
       marginY: MINIMAP_MARGIN_Y,
     });
+    this.minimapState = getMinimapState(
+      this.worldW / 2,
+      this.worldH / 2,
+      this.minimapRect,
+      this.worldW,
+      this.worldH,
+      MINIMAP_VIEW_TILES_W,
+      MINIMAP_VIEW_TILES_H
+    );
+
     this.bigLayout = getBigMapLayout(GAME_WIDTH, GAME_HEIGHT, MAP_PANEL_MARGIN_X, MAP_PANEL_MARGIN_Y);
     this.mapState = {
       zoom: MAP_DEFAULT_ZOOM,
@@ -86,15 +95,34 @@ export default class MapPanel {
     this.imageData = this.mapCtx.createImageData(this.worldW, this.worldH);
     this.fillFogBuffer();
 
-    // Minimap UI (pojok kanan atas)
+    // Minimap UI (pojok kanan atas) — pakai GeometryMask & koordinat yang sama dengan peta besar
     this.minimapFrame = uiScene.add.graphics().setDepth(99);
     this.drawMinimapFrame();
+
+    this.minimapMaskGraphics = uiScene.make.graphics({ add: false });
+    this.minimapMaskGraphics.fillStyle(0xffffff);
+    this.minimapMaskGraphics.fillRect(
+      this.minimapRect.x,
+      this.minimapRect.y,
+      this.minimapRect.w,
+      this.minimapRect.h
+    );
+    this.minimapMask = this.minimapMaskGraphics.createGeometryMask();
+
     this.minimapImage = uiScene.add
-      .image(this.minimapRect.x, this.minimapRect.y, MAP_TEXTURE_KEY)
-      .setOrigin(0, 0)
-      .setDisplaySize(this.minimapRect.w, this.minimapRect.h)
-      .setDepth(100);
-    this.minimapMarkers = uiScene.add.graphics().setDepth(101);
+      .image(
+        this.minimapRect.x + this.minimapRect.w / 2,
+        this.minimapRect.y + this.minimapRect.h / 2,
+        MAP_TEXTURE_KEY
+      )
+      .setOrigin(0.5, 0.5)
+      .setDepth(100)
+      .setMask(this.minimapMask);
+
+    this.minimapMarkers = uiScene.add
+      .graphics()
+      .setDepth(101)
+      .setMask(this.minimapMask);
 
     // Peta besar overlay (tekan M)
     this.backdrop = uiScene.add.graphics().setDepth(115).setVisible(false);
@@ -209,7 +237,8 @@ export default class MapPanel {
     const r = this.minimapRect;
     const g = this.minimapFrame;
     g.clear();
-    g.fillStyle(this.fogColorInt, 0.92);
+    // Latar solid agar terrain/daun di belakang minimap tidak tembus
+    g.fillStyle(this.fogColorInt, 1);
     g.fillRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4);
     g.lineStyle(2, this.borderDarkInt, 1);
     g.strokeRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4);
@@ -279,33 +308,34 @@ export default class MapPanel {
   refreshMinimap() {
     const pt = this.getPlayerTile();
     if (!pt) return;
-    const crop = getMinimapCrop(
+    const r = this.minimapRect;
+    this.minimapState = getMinimapState(
       pt.col,
       pt.row,
+      r,
       this.worldW,
       this.worldH,
       MINIMAP_VIEW_TILES_W,
       MINIMAP_VIEW_TILES_H
     );
-    this.minimapCrop = crop;
-    this.minimapImage.setCrop(crop.x, crop.y, crop.w, crop.h);
-    this.minimapImage.setDisplaySize(this.minimapRect.w, this.minimapRect.h);
+
+    const tf = getMapImageTransform(this.minimapState, r, this.worldW, this.worldH);
+    this.minimapImage.setDisplaySize(tf.w, tf.h);
+    this.minimapImage.setPosition(Math.round(tf.x), Math.round(tf.y));
 
     const g = this.minimapMarkers;
     g.clear();
 
     const mt = this.getMerchantTile();
     if (mt && isExplored(this.explored, this.worldW, this.worldH, mt.col, mt.row)) {
-      if (mt.col >= crop.x && mt.col < crop.x + crop.w && mt.row >= crop.y && mt.row < crop.y + crop.h) {
-        const ms = tileToMinimapScreen(mt.col, mt.row, crop, this.minimapRect);
-        g.fillStyle(this.borderDarkInt, 1);
-        g.fillRect(Math.round(ms.x) - 2, Math.round(ms.y) - 2, 5, 5);
-        g.fillStyle(this.merchantColorInt, 1);
-        g.fillRect(Math.round(ms.x) - 1, Math.round(ms.y) - 1, 3, 3);
-      }
+      const ms = worldTileToScreen(mt.col + 0.5, mt.row + 0.5, this.minimapState, r);
+      g.fillStyle(this.borderDarkInt, 1);
+      g.fillRect(Math.round(ms.x) - 2, Math.round(ms.y) - 2, 5, 5);
+      g.fillStyle(this.merchantColorInt, 1);
+      g.fillRect(Math.round(ms.x) - 1, Math.round(ms.y) - 1, 3, 3);
     }
 
-    const ps = tileToMinimapScreen(pt.col, pt.row, crop, this.minimapRect);
+    const ps = worldTileToScreen(pt.col + 0.5, pt.row + 0.5, this.minimapState, r);
     g.fillStyle(this.borderDarkInt, 1);
     g.fillRect(Math.round(ps.x) - 2, Math.round(ps.y) - 2, 5, 5);
     g.fillStyle(this.playerColorInt, 1);
@@ -315,19 +345,15 @@ export default class MapPanel {
   refreshBigMap() {
     if (!this.isOpen) return;
     const vp = this.bigLayout.viewport;
-    const { zoom, centerX, centerY } = this.mapState;
-    const imgW = this.worldW * zoom;
-    const imgH = this.worldH * zoom;
-    const imgX = vp.x + vp.w / 2 + (this.worldW / 2 - centerX) * zoom;
-    const imgY = vp.y + vp.h / 2 + (this.worldH / 2 - centerY) * zoom;
+    const tf = getMapImageTransform(this.mapState, vp, this.worldW, this.worldH);
 
-    this.bigMapImage.setDisplaySize(imgW, imgH);
-    this.bigMapImage.setPosition(Math.round(imgX), Math.round(imgY));
-    this.zoomText.setText(`${zoom.toFixed(1)}x`);
+    this.bigMapImage.setDisplaySize(tf.w, tf.h);
+    this.bigMapImage.setPosition(Math.round(tf.x), Math.round(tf.y));
+    this.zoomText.setText(`${this.mapState.zoom.toFixed(1)}x`);
 
     const g = this.bigMapMarkers;
     g.clear();
-    const markerSize = Math.max(4, Math.min(8, Math.round(zoom * 1.5)));
+    const markerSize = Math.max(4, Math.min(8, Math.round(this.mapState.zoom * 1.5)));
     const half = Math.floor(markerSize / 2);
 
     const mt = this.getMerchantTile();
@@ -470,6 +496,8 @@ export default class MapPanel {
     this.minimapFrame?.destroy();
     this.minimapImage?.destroy();
     this.minimapMarkers?.destroy();
+    this.minimapMaskGraphics?.destroy();
+    this.minimapMask?.destroy();
     this.backdrop?.destroy();
     this.panelBg?.destroy();
     this.bigMapImage?.destroy();

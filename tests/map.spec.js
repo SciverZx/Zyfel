@@ -9,6 +9,8 @@ import {
   getTileMapColor,
   getMinimapLayout,
   getMinimapCrop,
+  getMinimapState,
+  getMapImageTransform,
   getBigMapLayout,
   clampZoom,
   clampMapCenter,
@@ -120,6 +122,47 @@ test.describe('map logic', () => {
     const ms = tileToMinimapScreen(10, 10, { x: 0, y: 0, w: 52, h: 34 }, { x: 528, y: 8, w: 104, h: 68 });
     expect(ms.x).toBeCloseTo(528 + 10.5 * 2, 5);
     expect(ms.y).toBeCloseTo(8 + 10.5 * 2, 5);
+  });
+
+  test('posisi penanda player di minimap jatuh tepat di tile yang sama pada gambar terrain', () => {
+    const rect = getMinimapLayout(640, 360, { width: 104, height: 68, marginX: 8, marginY: 8 });
+    const worldW = 256;
+    const worldH = 128;
+    const viewW = 52;
+    const viewH = 34;
+
+    const samples = [
+      { col: 128, row: 40, expectCentered: true },
+      { col: 200, row: 60, expectCentered: true },
+      { col: 0, row: 40, expectCentered: false },
+      { col: 255, row: 40, expectCentered: false },
+      { col: 128, row: 0, expectCentered: false },
+      { col: 128, row: 127, expectCentered: false },
+    ];
+
+    for (const sample of samples) {
+      const state = getMinimapState(sample.col, sample.row, rect, worldW, worldH, viewW, viewH);
+      const tf = getMapImageTransform(state, rect, worldW, worldH);
+      const marker = worldTileToScreen(sample.col + 0.5, sample.row + 0.5, state, rect);
+
+      // Posisi tile pada gambar terrain (origin tengah)
+      const imgLeft = tf.x - tf.w / 2;
+      const imgTop = tf.y - tf.h / 2;
+      const terrainTileX = imgLeft + (sample.col + 0.5) * state.zoom;
+      const terrainTileY = imgTop + (sample.row + 0.5) * state.zoom;
+
+      expect(marker.x).toBeCloseTo(terrainTileX, 5);
+      expect(marker.y).toBeCloseTo(terrainTileY, 5);
+
+      if (sample.expectCentered) {
+        expect(marker.x).toBeCloseTo(rect.x + rect.w / 2, 5);
+        expect(marker.y).toBeCloseTo(rect.y + rect.h / 2, 5);
+      }
+      expect(marker.x).toBeGreaterThanOrEqual(rect.x);
+      expect(marker.x).toBeLessThanOrEqual(rect.x + rect.w);
+      expect(marker.y).toBeGreaterThanOrEqual(rect.y);
+      expect(marker.y).toBeLessThanOrEqual(rect.y + rect.h);
+    }
   });
 
   test('serializeExplored dan deserializeExplored bolak-balik identik', () => {
