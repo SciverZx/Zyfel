@@ -24,4 +24,5 @@ export const ITEMS = {
   copper_ingot: { id: 'copper_ingot', name: 'Batangan Tembaga', iconFrame: 22, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   carrot_soup: { id: 'carrot_soup', name: 'Sup Wortel', iconFrame: 23, maxStack: 16, healAmount: 30, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   coal: { id: 'coal', name: 'Batu Bara', iconFrame: 24, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  canned_food: { id: 'canned_food', name: 'Makanan Kaleng', iconFrame: 25, maxStack: 16, healAmount: 40, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
 };
