@@ -250,18 +250,18 @@ export default class UIScene extends Phaser.Scene {
     }).setOrigin(1, 1).setDepth(141).setVisible(false);
 
     this.input.keyboard.addCapture([Phaser.Input.Keyboard.KeyCodes.TAB]);
-    this.tabKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.TAB);
     this.iKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.I);
     this.escKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
     this.fKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.F);
     this.shopPanel = new ShopPanel(this, this.gameScene);
 
     this.onTabKeyDown = (event) => {
+      if (event?.code !== 'Tab') return;
       if (event?.preventDefault) event.preventDefault();
       if (event?.repeat) return;
       this.handleTogglePanelKey();
     };
-    this.input.keyboard.on('keydown-TAB', this.onTabKeyDown);
+    this.input.keyboard.on('keydown', this.onTabKeyDown);
 
     this.input.on('pointerdown', (pointer) => {
       if (this.shopPanel?.isOpen) {
@@ -356,7 +356,7 @@ export default class UIScene extends Phaser.Scene {
       this.coinPopupState = createPopupState();
       if (this.input?.keyboard) {
         if (this.onTabKeyDown) {
-          this.input.keyboard.off('keydown-TAB', this.onTabKeyDown);
+          this.input.keyboard.off('keydown', this.onTabKeyDown);
           this.onTabKeyDown = null;
         }
         this.input.keyboard.removeCapture([Phaser.Input.Keyboard.KeyCodes.TAB]);
