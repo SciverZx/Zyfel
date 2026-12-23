@@ -353,4 +353,14 @@ export const GRID_RECIPES = [
     ],
     legend: { P: 'silver_ore', S: 'stick' },
   },
+  {
+    id: 'pickaxe_diamond',
+    output: { itemId: 'pickaxe_diamond', count: 1 },
+    pattern: [
+      'DDD',
+      '.S.',
+      '.S.',
+    ],
+    legend: { D: 'diamond', S: 'stick' },
+  },
 ];

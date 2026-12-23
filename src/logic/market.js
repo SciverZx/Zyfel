@@ -88,6 +88,8 @@ export const MARKET_PRICES = {
   sword_silver: { sell: 120, buy: null },
   ruby: { sell: 50, buy: null },
   diamond: { sell: 70, buy: null },
+  pickaxe_diamond: { sell: 290, buy: null },
+  titanium_ore: { sell: 75, buy: null },
   [ZYFEL_CORE_ITEM_ID]: { sell: null, buy: ZYFEL_CORE_PRICE },
   coin: { sell: null, buy: null },
 };

@@ -91,6 +91,7 @@ export function getTileMapColor(tileId, row, surfaceRow, colors = MAP_COLORS) {
     case 22: return colors.lapisOre;
     case 23: return colors.rubyOre;
     case 24: return colors.diamondOre;
+    case 25: return colors.titaniumOre;
     default: return colors.stone;
   }
 }

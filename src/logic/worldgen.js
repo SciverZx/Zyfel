@@ -77,6 +77,12 @@ import {
   DIAMOND_MIN_DEPTH,
   DIAMOND_MAX_DEPTH,
   DIAMOND_EXPOSED_RATIO,
+  TITANIUM_VEIN_COUNT,
+  TITANIUM_VEIN_SIZE_MIN,
+  TITANIUM_VEIN_SIZE_MAX,
+  TITANIUM_MIN_DEPTH,
+  TITANIUM_MAX_DEPTH,
+  TITANIUM_EXPOSED_RATIO,
 } from '../config.js';
 
 export const TILE_AIR = -1;
@@ -96,6 +102,7 @@ export const TILE_GOLD_ORE = 21;
 export const TILE_LAPIS_ORE = 22;
 export const TILE_RUBY_ORE = 23;
 export const TILE_DIAMOND_ORE = 24;
+export const TILE_TITANIUM_ORE = 25;
 
 const COAL_SEED_SALT = 0x51a7c0a1;
 const TIN_SEED_SALT = 0x7147e001;
@@ -107,6 +114,7 @@ const GOLD_SEED_SALT = 0x601d0006;
 const LAPIS_SEED_SALT = 0x1a915007;
 const RUBY_SEED_SALT = 0x20b90008;
 const DIAMOND_SEED_SALT = 0xd1a30009;
+const TITANIUM_SEED_SALT = 0x717a000a;
 
 const WORLD_MARGIN_X = 3;
 const BOTTOM_SOLID_ROWS = 2;
@@ -715,6 +723,15 @@ export function generateWorld(seed, width, height) {
     maxDepth: DIAMOND_MAX_DEPTH,
     exposedRatio: DIAMOND_EXPOSED_RATIO,
   });
+  placeLayeredOre(grid, createRng((seed >>> 0) ^ TITANIUM_SEED_SALT), surfaceRows, width, height, {
+    tileId: TILE_TITANIUM_ORE,
+    veinCount: TITANIUM_VEIN_COUNT,
+    sizeMin: TITANIUM_VEIN_SIZE_MIN,
+    sizeMax: TITANIUM_VEIN_SIZE_MAX,
+    minDepth: TITANIUM_MIN_DEPTH,
+    maxDepth: TITANIUM_MAX_DEPTH,
+    exposedRatio: TITANIUM_EXPOSED_RATIO,
+  });
 
   return grid;
 }
@@ -743,7 +760,8 @@ export function generateWallGrid(grid, surfaceRows, dirtDepth = WALL_DIRT_DEPTH)
         fg === TILE_GOLD_ORE ||
         fg === TILE_LAPIS_ORE ||
         fg === TILE_RUBY_ORE ||
-        fg === TILE_DIAMOND_ORE
+        fg === TILE_DIAMOND_ORE ||
+        fg === TILE_TITANIUM_ORE
       ) {
         wallGrid[y][x] = TILE_STONE;
       } else if (fg === TILE_DIRT || fg === TILE_GRASS) {

@@ -374,6 +374,7 @@ export const MAP_COLORS = {
   lapisOre: '#58a8e8',
   rubyOre: '#d84838',
   diamondOre: '#58a8e8',
+  titaniumOre: '#f4f0e0',
   player: '#f4f0e0',
   merchant: '#f8d040',
   border: '#a8a8b8',
@@ -449,3 +450,10 @@ export const DIAMOND_VEIN_SIZE_MAX = 3;
 export const DIAMOND_MIN_DEPTH = 62;
 export const DIAMOND_MAX_DEPTH = 78;
 export const DIAMOND_EXPOSED_RATIO = 0.15;
+
+export const TITANIUM_VEIN_COUNT = 10;
+export const TITANIUM_VEIN_SIZE_MIN = 2;
+export const TITANIUM_VEIN_SIZE_MAX = 3;
+export const TITANIUM_MIN_DEPTH = 70;
+export const TITANIUM_MAX_DEPTH = 84;
+export const TITANIUM_EXPOSED_RATIO = 0.1;
