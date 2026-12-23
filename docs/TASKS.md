@@ -70,7 +70,7 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 ## Fase F - Ekonomi
 - [DONE] F1. Sistem koin (inventory + HUD)
 - [DONE] F2. NPC Pedagang: berdiri di dunia, interaksi tombol F
-- [TODO] F3. Logika pasar (src/logic/market.js): harga dasar, pengali 0.6-1.4, turun saat dijual, pulih seiring waktu, spread beli/jual + test
+- [DONE] F3. Logika pasar (src/logic/market.js): harga dasar, pengali 0.6-1.4, turun saat dijual, pulih seiring waktu, spread beli/jual + test
 - [TODO] F4. UI toko: beli dan jual, tampilkan harga dan tren
 - [TODO] F5. Scene Win (layar kemenangan, kembali ke title)
 - [TODO] F6. Zyfel Core di toko (1.000 koin) -> scene Win

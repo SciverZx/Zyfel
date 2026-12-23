@@ -258,6 +258,13 @@ export const SPAWN_DROP_TOSS_VY = 160;
 export const MERCHANT_OFFSET_TILES_X = 3;
 export const MERCHANT_WIDTH = 32;
 export const MERCHANT_HEIGHT = 64;
+
+export const MARKET_MIN_MULT = 0.6;
+export const MARKET_MAX_MULT = 1.4;
+export const MARKET_BASE_MULT = 1.0;
+export const MARKET_SELL_IMPACT = 0.03;
+export const MARKET_RECOVERY_PER_MIN = 0.01;
+export const MARKET_SPREAD = 0.3;
 export const MERCHANT_BODY_W = 24;
 export const MERCHANT_BODY_H = 56;
 export const MERCHANT_BODY_OFFSET_X = 4;
