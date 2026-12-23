@@ -235,7 +235,7 @@ Zyfel/
 | Fase | Status | Selesai (`DONE`) | Belum Selesai (`TODO`) |
 |---|---|---|---|
 | **A — Fondasi** | 4/4 | A1–A4 | — |
-| **B — Dunia & Gerak** | 14/15 | B1, B1b–B1f, B3a–B3c, B4, B5, B6, B7, B8, B9, B10 | B2 (tilemap dinamis + cek FPS*) |
+| **B — Dunia & Gerak** | 15/15 | B1, B1b–B1f, B2 (144.1 FPS / p95 7.0 ms), B3a–B3c, B4, B5, B6, B7, B8, B9, B10 | — |
 | **C — Inventory & Crafting** | 11/12 | C1–C6e, D5 | C7 (animasi serang/terluka lengkap dari spritesheet) |
 | **D — Farming** | 4/4 | D1–D4 | — |
 | **E — Combat** | 10/10 | E1–E7 (termasuk E2b, E3b, E3c) | — |

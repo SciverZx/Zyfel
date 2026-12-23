@@ -22,7 +22,7 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [DONE] B1d. Perbaiki ghosting/jitter gerakan (fixedStep: false, roundPixels, pisah visual drop dari body fisika)
 - [DONE] B1e. Perbaiki hitbox vertikal dan animasi lompat saat terhalang
 - [DONE] B1f. Jongkok dan crawl (tahan S di tanah = jongkok; gerak = crawl ~45%; hitbox maks 28 px agar muat lorong 1 tile; berdiri hanya jika ruang di atas kosong; butuh aset S2b)
-- [TODO] B2. Tilemap dinamis 256x128 (array data di memori, render hanya area kamera + margin) + collision + cek FPS
+- [DONE] B2. Tilemap dinamis 256x128 (array data di memori, render hanya area kamera + margin) + collision + cek FPS
 - [DONE] B5. Kamera mengikuti player, dibatasi tepi dunia
 - [DONE] B3a. Generator dunia permukaan (src/logic/worldgen.js): heightmap bukit landai, rumput/tanah/batu, seed + test
 - [DONE] B3b. Generator dunia gua
