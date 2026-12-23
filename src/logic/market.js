@@ -43,6 +43,10 @@ export const MARKET_PRICES = {
   hoe: { sell: 14, buy: null },
   sword_wood: { sell: 14, buy: null },
   sword_copper: { sell: 52, buy: null },
+  furnace: { sell: 20, buy: null },
+  copper_ingot: { sell: 12, buy: null },
+  carrot_soup: { sell: 18, buy: null },
+  coal: { sell: 5, buy: null },
   [ZYFEL_CORE_ITEM_ID]: { sell: null, buy: ZYFEL_CORE_PRICE },
   coin: { sell: null, buy: null },
 };

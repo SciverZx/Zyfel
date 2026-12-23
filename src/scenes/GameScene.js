@@ -167,6 +167,12 @@ import {
   TILE_AIR,
 } from '../logic/worldgen.js';
 import { stepHorizontalVelocity, computeCeilingCornerNudge } from '../logic/movement.js';
+import {
+  furnaceKey,
+  createFurnaceState,
+  stepAllFurnaces,
+  extractFurnaceContents,
+} from '../logic/furnace.js';
 import { TILES, SOLID_TILE_IDS, TILE_BY_ID } from '../data/tiles.js';
 import { TOOLS, getToolByItemId } from '../data/tools.js';
 import { ITEMS } from '../data/items.js';
@@ -389,6 +395,7 @@ export default class GameScene extends Phaser.Scene {
     this.dropsGroup = this.physics.add.group();
     this.physics.add.collider(this.dropsGroup, this.groundLayer);
     this.drops = [];
+    this.furnaces = new Map();
 
     this.enemies = new Map();
     this.nextEnemyId = 1;
@@ -554,6 +561,17 @@ export default class GameScene extends Phaser.Scene {
         this.sfx?.play(name, { pitch: pickPitch(Math.random, 1, 0.06) });
       }
       if (typeof p?.col === 'number' && typeof p?.row === 'number') {
+        if (p.tileId === TILES.furnace.id && this.furnaces) {
+          const key = furnaceKey(p.col, p.row);
+          const state = this.furnaces.get(key);
+          if (state) {
+            const contents = extractFurnaceContents(state);
+            this.furnaces.delete(key);
+            for (const item of contents) {
+              this.spawnDrop(p.col, p.row, item);
+            }
+          }
+        }
         this.spawnDustBurst(
           p.col * TILE_SIZE + TILE_SIZE / 2,
           p.row * TILE_SIZE + TILE_SIZE / 2,
@@ -1349,6 +1367,9 @@ export default class GameScene extends Phaser.Scene {
     const dt = Math.min(0.1, delta / 1000);
     const clockStepMs = clampClockStep(delta, GAME_CLOCK_MAX_STEP_MS);
     this.gameClockMs += clockStepMs;
+    if (this.furnaces && this.furnaces.size > 0) {
+      stepAllFurnaces(this.furnaces, clockStepMs / 1000);
+    }
     this.cropCheckAccMs += clockStepMs;
     if (this.cropCheckAccMs >= CROP_CHECK_INTERVAL_MS) {
       this.cropCheckAccMs %= CROP_CHECK_INTERVAL_MS;
@@ -1960,6 +1981,18 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
 
+    if (rightDown && inBounds && inReach && tileId === TILES.furnace.id) {
+      resetMiningState(this.miningState);
+      if (this.placeCooldown <= 0) {
+        this.placeCooldown = PLACE_COOLDOWN;
+        this.events.emit('furnace-open', { col, row });
+      }
+      this.drawTargetOverlay(col, row, true, true, true, 0);
+      this.emitSwingEvents(lockedItemDef, activeItemDef, stepRes, false, tileId);
+      this.updateHeldItem(this.swingState.active ? activeItemDef : equippedItemDef, swinging, isCrouch, stepRes.progress);
+      return;
+    }
+
     if (seedCropDef) {
       resetMiningState(this.miningState);
       this.handleSeedInteraction(col, row, inBounds, rightDown, equippedSlot, seedCropDef);
@@ -2394,6 +2427,17 @@ export default class GameScene extends Phaser.Scene {
     }
     this.checkUnsupportedCropsAt(col, row);
     this.events.emit('tile-changed', { col, row, tileId });
+  }
+
+  getOrCreateFurnace(col, row) {
+    if (!this.furnaces) this.furnaces = new Map();
+    const key = furnaceKey(col, row);
+    let state = this.furnaces.get(key);
+    if (!state) {
+      state = createFurnaceState();
+      this.furnaces.set(key, state);
+    }
+    return state;
   }
 
   removeTile(col, row, emitBreak = true, syncCanopy = true) {

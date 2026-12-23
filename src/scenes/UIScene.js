@@ -25,6 +25,7 @@ import {
 import { ITEMS } from '../data/items.js';
 import { GRID_RECIPES } from '../data/gridRecipes.js';
 import { getHotbarLayout } from '../logic/hotbar.js';
+import { addItem } from '../logic/inventory.js';
 import {
   leftClickSlot,
   rightClickSlot,
@@ -35,6 +36,7 @@ import {
   hitTestInventoryAndCrafting,
 } from '../logic/craftingGridUi.js';
 import { shouldCloseWorkbench } from '../logic/workbench.js';
+import { shouldCloseFurnace } from '../logic/furnace.js';
 import {
   shiftClickOutputMax,
   quickMoveSlot,
@@ -57,6 +59,7 @@ import {
   flushDuePopups,
 } from '../logic/coins.js';
 import CraftingGridView from '../ui/CraftingGridView.js';
+import FurnacePanel from '../ui/FurnacePanel.js';
 import GuideBookPanel from '../ui/GuideBookPanel.js';
 import ShopPanel from '../ui/ShopPanel.js';
 import MapPanel from '../ui/MapPanel.js';
@@ -72,6 +75,8 @@ export default class UIScene extends Phaser.Scene {
     this.layout = getHotbarLayout(GAME_WIDTH, GAME_HEIGHT);
     this.activeCraftSize = INVENTORY_CRAFT_GRID_SIZE;
     this.activeWorkbench = null;
+    this.activeFurnace = null;
+    this.hoverFurnaceArea = null;
     this.combinedLayout = getCombinedGridLayout(GAME_WIDTH, GAME_HEIGHT, this.activeCraftSize);
     this.panelLayout = this.combinedLayout.inventory;
     this.craftingLayout = this.combinedLayout.crafting;
@@ -411,6 +416,13 @@ export default class UIScene extends Phaser.Scene {
         this.guideBookPanel?.open();
         return;
       }
+      if (this.activeFurnace && this.furnacePanel) {
+        const fHit = this.furnacePanel.hitTest(pointer.x, pointer.y);
+        if (fHit) {
+          this.handleFurnaceSlotClick(fHit, pointer);
+          return;
+        }
+      }
       const hit = hitTestInventoryAndCrafting(this.combinedLayout, pointer.x, pointer.y);
       const inv = this.gameScene.inventory;
       const grid = this.craftingGridView?.grid;
@@ -587,6 +599,9 @@ export default class UIScene extends Phaser.Scene {
     this.onWorkbenchOpen = (payload) => {
       this.openWorkbench(payload);
     };
+    this.onFurnaceOpen = (payload) => {
+      this.openFurnace(payload);
+    };
     this.onTileBroken = (payload) => {
       if (
         this.panelOpen &&
@@ -596,11 +611,20 @@ export default class UIScene extends Phaser.Scene {
       ) {
         this.closePanel();
       }
+      if (
+        this.panelOpen &&
+        this.activeFurnace &&
+        payload?.col === this.activeFurnace.col &&
+        payload?.row === this.activeFurnace.row
+      ) {
+        this.closePanel();
+      }
     };
     if (this.gameScene?.events) {
       this.gameScene.events.on('coins-changed', this.onCoinsChanged);
       this.gameScene.events.on('shop-open', this.onShopOpen);
       this.gameScene.events.on('workbench-open', this.onWorkbenchOpen);
+      this.gameScene.events.on('furnace-open', this.onFurnaceOpen);
       this.gameScene.events.on('tile-broken', this.onTileBroken);
     }
 
@@ -614,14 +638,23 @@ export default class UIScene extends Phaser.Scene {
       if (this.gameScene?.events && this.onWorkbenchOpen) {
         this.gameScene.events.off('workbench-open', this.onWorkbenchOpen);
       }
+      if (this.gameScene?.events && this.onFurnaceOpen) {
+        this.gameScene.events.off('furnace-open', this.onFurnaceOpen);
+      }
       if (this.gameScene?.events && this.onTileBroken) {
         this.gameScene.events.off('tile-broken', this.onTileBroken);
       }
       this.onCoinsChanged = null;
       this.onShopOpen = null;
       this.onWorkbenchOpen = null;
+      this.onFurnaceOpen = null;
       this.onTileBroken = null;
       this.activeWorkbench = null;
+      this.activeFurnace = null;
+      if (this.furnacePanel) {
+        this.furnacePanel.destroy();
+        this.furnacePanel = null;
+      }
       if (this.guideBookPanel) {
         this.guideBookPanel.destroy();
         this.guideBookPanel = null;
@@ -804,11 +837,17 @@ export default class UIScene extends Phaser.Scene {
     this.panelSlotGraphics.setVisible(visible);
     this.panelTitleText.setVisible(visible);
 
+    const showFurnace = visible && Boolean(this.activeFurnace);
+    const showCraft = visible && !showFurnace;
     if (this.craftBgImage) this.craftBgImage.setVisible(visible);
     this.craftBgGraphics.setVisible(visible && !this.hasPanelTexture);
     this.craftTitleText.setVisible(visible);
-    this.guideBookBtn?.setVisible(visible);
-    this.craftingGridView?.setVisible(visible);
+    this.guideBookBtn?.setVisible(showCraft);
+    this.craftingGridView?.setVisible(showCraft);
+    if (showFurnace && !this.furnacePanel) {
+      this.furnacePanel = new FurnacePanel(this, { panel: this.craftingLayout.panel, baseDepth: 111 });
+    }
+    this.furnacePanel?.setVisible(showFurnace);
 
     for (const v of this.panelViews) {
       if (v.bgSprite) v.bgSprite.setVisible(visible);
@@ -949,6 +988,7 @@ export default class UIScene extends Phaser.Scene {
     if (!payload || !Number.isInteger(payload.col) || !Number.isInteger(payload.row)) return;
     if (this.mapPanel?.isOpen) this.mapPanel.close();
     if (this.shopPanel?.isOpen) this.shopPanel.close();
+    this.activeFurnace = null;
     this.activeWorkbench = { col: payload.col, row: payload.row };
     this.setCraftingSize(3);
     this.craftTitleText.setText('Workbench');
@@ -962,11 +1002,82 @@ export default class UIScene extends Phaser.Scene {
     this.lastSignature = null;
   }
 
+  openFurnace(payload) {
+    if (!payload || !Number.isInteger(payload.col) || !Number.isInteger(payload.row)) return;
+    if (this.mapPanel?.isOpen) this.mapPanel.close();
+    if (this.shopPanel?.isOpen) this.shopPanel.close();
+    if (this.guideBookPanel?.isOpen) this.guideBookPanel.close();
+    this.activeWorkbench = null;
+    this.activeFurnace = { col: payload.col, row: payload.row };
+    this.gameScene?.getOrCreateFurnace?.(payload.col, payload.row);
+    this.setCraftingSize(INVENTORY_CRAFT_GRID_SIZE);
+    if (this.furnacePanel) {
+      this.furnacePanel.destroy();
+      this.furnacePanel = null;
+    }
+    this.furnacePanel = new FurnacePanel(this, { panel: this.craftingLayout.panel, baseDepth: 111 });
+    this.craftTitleText.setText('Furnace');
+    if (!this.panelOpen) {
+      this.panelOpen = true;
+      this.playSfx('ui_open');
+    }
+    this.setPanelViewsVisible(true);
+    this.lastSignature = null;
+  }
+
+  handleFurnaceSlotClick(hitArea, pointer) {
+    if (!this.activeFurnace || !this.gameScene) return;
+    const state = this.gameScene.getOrCreateFurnace(this.activeFurnace.col, this.activeFurnace.row);
+    if (!state) return;
+    const inv = this.gameScene.inventory;
+    const isRight = pointer.rightButtonDown();
+
+    if (hitArea === 'furnace_output') {
+      if (!state.output || state.output.count <= 0) return;
+      const out = state.output;
+      if (pointer?.event?.shiftKey && inv) {
+        const added = inv ? addItem(inv, out.itemId, out.count) : 0;
+        if (added > 0) {
+          const remain = out.count - added;
+          state.output = remain > 0 ? { itemId: out.itemId, count: remain } : null;
+          this.playSfx('craft_ok');
+        }
+      } else if (!this.heldItem) {
+        this.heldItem = { itemId: out.itemId, count: out.count };
+        state.output = null;
+        this.playSfx('ui_click');
+      } else if (this.heldItem.itemId === out.itemId) {
+        const maxStack = ITEMS[out.itemId]?.maxStack ?? 99;
+        const space = Math.max(0, maxStack - this.heldItem.count);
+        const take = Math.min(space, out.count);
+        if (take > 0) {
+          this.heldItem = { itemId: out.itemId, count: this.heldItem.count + take };
+          const remain = out.count - take;
+          state.output = remain > 0 ? { itemId: out.itemId, count: remain } : null;
+          this.playSfx('ui_click');
+        }
+      }
+      this.lastSignature = null;
+      return;
+    }
+
+    const field = hitArea === 'furnace_input' ? 'input' : 'fuel';
+    const tmpInv = { slots: [state[field]] };
+    const res = isRight
+      ? rightClickSlot(tmpInv, 0, this.heldItem, ITEMS)
+      : leftClickSlot(tmpInv, 0, this.heldItem, ITEMS);
+    state[field] = tmpInv.slots[0];
+    this.heldItem = res.held;
+    this.playSfx('ui_click');
+    this.lastSignature = null;
+  }
+
   togglePanel() {
     if (this.panelOpen) {
       this.closePanel();
     } else {
       this.activeWorkbench = null;
+      this.activeFurnace = null;
       this.setCraftingSize(INVENTORY_CRAFT_GRID_SIZE);
       this.craftTitleText.setText('Crafting');
       this.panelOpen = true;
@@ -982,6 +1093,8 @@ export default class UIScene extends Phaser.Scene {
     }
     this.panelOpen = false;
     this.activeWorkbench = null;
+    this.activeFurnace = null;
+    this.hoverFurnaceArea = null;
     this.playSfx('ui_close');
     this.hoverSlot = -1;
     this.hoverCraftCell = -1;
@@ -1145,17 +1258,24 @@ export default class UIScene extends Phaser.Scene {
     if (!this.gameScene || !this.gameScene.inventory) return '';
     const { inventory, selectedSlot } = this.gameScene;
     const heldPart = this.heldItem ? `${this.heldItem.itemId}:${this.heldItem.count}` : '';
-    const craftSig = this.panelOpen && this.craftingGridView ? this.craftingGridView.getSignature() : '';
+    const craftSig = this.panelOpen && !this.activeFurnace && this.craftingGridView
+      ? this.craftingGridView.getSignature()
+      : '';
+    const furnaceSig = this.panelOpen && this.activeFurnace && this.furnacePanel
+      ? this.furnacePanel.getSignature(this.gameScene.getOrCreateFurnace(this.activeFurnace.col, this.activeFurnace.row))
+      : '';
     const parts = [
       String(this.panelOpen ? 1 : 0),
       String(selectedSlot),
       String(this.hoverSlot),
       String(this.hoverCraftCell),
       String(this.hoverCraftOutput ? 1 : 0),
+      String(this.hoverFurnaceArea ?? ''),
       String(this.flashOutputTimer > 0 ? 1 : 0),
       this.feedbackTextStr,
       heldPart,
       craftSig,
+      furnaceSig,
     ];
     for (let i = 0; i < INVENTORY_SIZE; i++) {
       const slot = inventory.slots[i];
@@ -1198,11 +1318,16 @@ export default class UIScene extends Phaser.Scene {
         );
       }
 
-      this.craftingGridView?.render(
-        this.hoverCraftCell,
-        this.hoverCraftOutput,
-        this.flashOutputTimer > 0
-      );
+      if (this.activeFurnace && this.furnacePanel) {
+        const fState = this.gameScene.getOrCreateFurnace(this.activeFurnace.col, this.activeFurnace.row);
+        this.furnacePanel.render(fState, this.hoverFurnaceArea);
+      } else {
+        this.craftingGridView?.render(
+          this.hoverCraftCell,
+          this.hoverCraftOutput,
+          this.flashOutputTimer > 0
+        );
+      }
 
       if (this.feedbackTextStr) {
         this.feedbackText.setText(this.feedbackTextStr).setVisible(true);
@@ -1345,16 +1470,41 @@ export default class UIScene extends Phaser.Scene {
       }
     }
 
+    if (this.panelOpen && this.activeFurnace && this.gameScene?.player?.body) {
+      const px = this.gameScene.player.body.center.x;
+      const py = this.gameScene.player.body.center.y;
+      if (
+        shouldCloseFurnace(
+          this.gameScene.worldData,
+          this.activeFurnace,
+          px,
+          py,
+          REACH_TILES,
+          TILE_SIZE
+        )
+      ) {
+        this.closePanel();
+      }
+    }
+
     if (this.panelOpen) {
       const pointer = this.input.activePointer;
       const hit = hitTestInventoryAndCrafting(this.combinedLayout, pointer.x, pointer.y);
       this.hoverSlot = hit.area === 'inventory' ? hit.slot : -1;
-      this.hoverCraftCell = hit.area === 'crafting_grid' ? hit.cellIndex : -1;
-      this.hoverCraftOutput = hit.area === 'crafting_output';
+      if (this.activeFurnace && this.furnacePanel) {
+        this.hoverFurnaceArea = this.furnacePanel.hitTest(pointer.x, pointer.y);
+        this.hoverCraftCell = -1;
+        this.hoverCraftOutput = false;
+      } else {
+        this.hoverFurnaceArea = null;
+        this.hoverCraftCell = hit.area === 'crafting_grid' ? hit.cellIndex : -1;
+        this.hoverCraftOutput = hit.area === 'crafting_output';
+      }
     } else {
       this.hoverSlot = -1;
       this.hoverCraftCell = -1;
       this.hoverCraftOutput = false;
+      this.hoverFurnaceArea = null;
     }
 
     const hpSig = this.getHpSignature();

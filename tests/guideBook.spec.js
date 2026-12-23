@@ -22,7 +22,7 @@ test('guideBook: pagination 2 spread resep + 1 spread shortcut (total 3 spread)'
   expect(s0.isShortcutsSpread).toBe(false);
   const s1 = getSpreadRecipes(GRID_RECIPES, 1);
   expect(s1.left.length).toBe(3);
-  expect(s1.right.length).toBe(0);
+  expect(s1.right.length).toBe(1);
   expect(s1.isShortcutsSpread).toBe(false);
   const s2 = getSpreadRecipes(GRID_RECIPES, 2);
   expect(s2.isShortcutsSpread).toBe(true);

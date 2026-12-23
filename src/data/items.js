@@ -20,4 +20,8 @@ export const ITEMS = {
   coin: { id: 'coin', name: 'Koin', iconFrame: 18, maxStack: 9999, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   stick: { id: 'stick', name: 'Stik', iconFrame: 19, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   workbench: { id: 'workbench', name: 'Workbench', iconFrame: 20, maxStack: 99, placesTile: 8, heldStyle: 'block', grip: { x: 0.5, y: 0.5 } },
+  furnace: { id: 'furnace', name: 'Furnace', iconFrame: 21, maxStack: 99, placesTile: 9, heldStyle: 'block', grip: { x: 0.5, y: 0.5 } },
+  copper_ingot: { id: 'copper_ingot', name: 'Batangan Tembaga', iconFrame: 22, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  carrot_soup: { id: 'carrot_soup', name: 'Sup Wortel', iconFrame: 23, maxStack: 16, healAmount: 30, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  coal: { id: 'coal', name: 'Batu Bara', iconFrame: 24, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
 };

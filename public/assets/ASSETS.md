@@ -5,14 +5,14 @@ Status: `belum ada` -> `placeholder` -> `final`
 ## Daftar file
 | Key (Phaser) | File | Ukuran frame | Jumlah frame | Keterangan | Status |
 |---|---|---|---|---|---|
-| tileset | tiles/tileset.png | 32x32 | 9 (slot 16) | tile dunia, indeks di bawah | final |
+| tileset | tiles/tileset.png | 32x32 | 10 (slot 10 horizontal) | tile dunia, indeks di bawah | final |
 | player | sprites/player.png | 32x64 | 15 | indeks frame di bawah | final |
 | player_crouch | sprites/player_crouch.png | 32x64 | 8 | 0-1 jongkok diam, 2-7 crawl | final |
 | slime | sprites/slime.png | 32x32 | 4 | 0-1 idle, 2 lompat, 3 mendarat | final |
 | cave_bat | sprites/cave_bat.png | 32x32 | 4 | 0-3 siklus kepak (0 naik tinggi, 1 setengah naik, 2 turun lebar, 3 setengah turun), badan diam di tengah sel | final |
 | merchant | sprites/merchant.png | 32x64 | 2 | idle | final |
 | crops | sprites/crops.png | 32x32 | 8 | frame 0-3 wortel, 4-7 labu, dasar tanaman di baris paling bawah sel | final |
-| items | ui/items.png | 32x32 | 21 (slot 24) | ikon item, indeks di bawah | final |
+| items | ui/items.png | 32x32 | 25 (slot 32) | ikon item, indeks di bawah | final |
 | guide_book_icon | ui/guide_book_icon.png | 20x20 | 1 | ikon tombol buku panduan resep | final |
 | guide_book_spread | ui/guide_book_spread.png | 504x276 | 1 | latar buku panduan resep 2 halaman terbuka | final |
 | ui_panel | ui/panel.png | 48x48 (9-slice 12px) | 1 | panel menu | belum ada |
@@ -38,7 +38,7 @@ Status: `belum ada` -> `placeholder` -> `final`
 | 6 | trunk (batang pohon) | |
 | 7 | leaves (daun) | |
 | 8 | workbench (meja crafting 3x3) | bisa dipasang pemain |
-| 9-15 | cadangan | |
+| 9 | furnace (tungku peleburan & masak) | bisa dipasang pemain |
 
 Indeks "kosong/udara" = -1 di tilemap (tidak punya gambar).
 
@@ -66,4 +66,8 @@ Indeks "kosong/udara" = -1 di tilemap (tidak punya gambar).
 | 7 | carrot | 18 | coin |
 | 8 | pumpkin | 19 | stick |
 | 9 | carrot_seed | 20 | workbench |
-| 10 | pumpkin_seed | 21-23 | cadangan |
+| 10 | pumpkin_seed | 21 | furnace |
+| | | 22 | copper_ingot |
+| | | 23 | carrot_soup |
+| | | 24 | coal |
+| | | 25-31 | cadangan |

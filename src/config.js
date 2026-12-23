@@ -352,6 +352,7 @@ export const MAP_COLORS = {
   trunk: '#b07840',
   leaves: '#2e5c2a',
   workbench: '#f08838',
+  furnace: '#d84838',
   player: '#f4f0e0',
   merchant: '#f8d040',
   border: '#a8a8b8',
