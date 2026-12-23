@@ -195,7 +195,7 @@ import {
 } from '../logic/mining.js';
 import { canPlace, rectsOverlap } from '../logic/building.js';
 import { canStand, nextStance, getMoveSpeed, canJump } from '../logic/crouch.js';
-import { getFellResult, getFellDirection } from '../logic/trees.js';
+import { getFellResult, getFellDirection, buildTreeTrunkLayout } from '../logic/trees.js';
 import {
   isBodyInLeaves,
   getLeafMovementFactors,
@@ -700,6 +700,13 @@ export default class GameScene extends Phaser.Scene {
         }
         this.canopySprites = [];
       }
+      if (this.trunkSprites) {
+        for (const entry of this.trunkSprites) {
+          entry.sprite?.destroy();
+        }
+        this.trunkSprites = [];
+        this.trunkSpriteMap?.clear();
+      }
       if (this.attackDebugGraphics) {
         this.attackDebugGraphics.destroy();
         this.attackDebugGraphics = null;
@@ -755,6 +762,7 @@ export default class GameScene extends Phaser.Scene {
     this.targetOverlay = this.add.graphics().setDepth(10);
     this.initDustPool();
     this.initLeafParticlePool();
+    this.initTreeTrunks();
     this.initTreeCanopies();
     this.prevLeftDown = false;
 
@@ -2444,6 +2452,7 @@ export default class GameScene extends Phaser.Scene {
     const tileId = this.worldData[row][col];
     this.setTile(col, row, TILE_AIR);
     if (syncCanopy && (tileId === TILES.leaves.id || tileId === TILES.trunk.id)) {
+      this.syncTreeTrunks();
       this.syncTreeCanopies();
     }
     if (emitBreak && tileId !== TILE_AIR) {
@@ -2936,9 +2945,19 @@ export default class GameScene extends Phaser.Scene {
     const fallContainer = this.add.container(pivotX, pivotY).setDepth(3);
     for (const t of trunks) {
       const localX = (t.col - trunkCol) * TILE_SIZE;
-      const localY = (t.row - maxRow - 1) * TILE_SIZE + TILE_SIZE / 2;
-      const seg = this.add.image(localX, localY, 'tileset', TILES.trunk.id);
-      fallContainer.add(seg);
+      const entry = this.trunkSpriteMap?.get(`${t.col},${t.row}`);
+      if (entry) {
+        const texKey = entry.part === 'base' ? 'trunk_base' : entry.part === 'top' ? 'trunk_top' : 'trunk_mid';
+        const localY = entry.originY === 1
+          ? (t.row - maxRow) * TILE_SIZE
+          : (t.row - maxRow - 1) * TILE_SIZE;
+        const seg = this.add.image(localX, localY, texKey, entry.part === 'mid' ? entry.frame : undefined).setOrigin(entry.originX, entry.originY).setFlipX(entry.flipX);
+        fallContainer.add(seg);
+      } else {
+        const localY = (t.row - maxRow - 1) * TILE_SIZE + TILE_SIZE / 2;
+        const seg = this.add.image(localX, localY, 'tileset', TILES.trunk.id);
+        fallContainer.add(seg);
+      }
     }
     this.tweens.add({
       targets: fallContainer,
@@ -3039,6 +3058,72 @@ export default class GameScene extends Phaser.Scene {
     this.attackDebugGraphics.fillRect(r.x, r.y, r.w, r.h);
     this.attackDebugGraphics.lineStyle(1, 0xf8e840, 0.9);
     this.attackDebugGraphics.strokeRect(r.x, r.y, r.w, r.h);
+  }
+
+  initTreeTrunks() {
+    this.trunkSprites = [];
+    this.trunkSpriteMap = new Map();
+    if (!this.worldData || !this.groundLayer) return;
+    const hasBase = this.textures?.exists('trunk_base');
+    const hasMid = this.textures?.exists('trunk_mid');
+    const hasTop = this.textures?.exists('trunk_top');
+    if (!hasBase || !hasMid || !hasTop) return;
+    const trunkId = TILES.trunk.id;
+
+    for (let col = 0; col < WORLD_TILES_W; col += 1) {
+      let row = WORLD_TILES_H - 1;
+      while (row >= 0) {
+        if (this.worldData[row][col] !== trunkId) {
+          row -= 1;
+          continue;
+        }
+        const baseRow = row;
+        while (row >= 0 && this.worldData[row][col] === trunkId) {
+          row -= 1;
+        }
+        const topRow = row + 1;
+        for (let r = baseRow; r >= topRow; r -= 1) {
+          const tile = this.groundLayer.getTileAt(col, r);
+          if (tile) tile.setAlpha(0);
+        }
+        const layout = buildTreeTrunkLayout({
+          trunkCol: col,
+          baseRow,
+          topRow,
+          seed: WORLD_SEED,
+          tileSize: TILE_SIZE,
+        });
+        for (const seg of layout) {
+          const texKey = seg.part === 'base' ? 'trunk_base' : seg.part === 'top' ? 'trunk_top' : 'trunk_mid';
+          const sprite = this.add.image(seg.x, seg.y, texKey, seg.part === 'mid' ? seg.frame : undefined).setOrigin(seg.originX, seg.originY).setFlipX(seg.flipX).setDepth(this.player.depth - 1);
+          const entry = {
+            sprite,
+            col: seg.col,
+            row: seg.row,
+            part: seg.part,
+            frame: seg.frame,
+            originX: seg.originX,
+            originY: seg.originY,
+            flipX: seg.flipX,
+          };
+          this.trunkSprites.push(entry);
+          this.trunkSpriteMap.set(`${seg.col},${seg.row}`, entry);
+        }
+      }
+    }
+  }
+
+  syncTreeTrunks() {
+    if (!this.trunkSprites || !this.worldData) return;
+    const trunkId = TILES.trunk.id;
+    for (let i = this.trunkSprites.length - 1; i >= 0; i -= 1) {
+      const entry = this.trunkSprites[i];
+      if (this.worldData[entry.row]?.[entry.col] !== trunkId) {
+        entry.sprite?.destroy();
+        this.trunkSpriteMap?.delete(`${entry.col},${entry.row}`);
+        this.trunkSprites.splice(i, 1);
+      }
+    }
   }
 
   initTreeCanopies() {
