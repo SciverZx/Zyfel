@@ -5,7 +5,7 @@ import { MARKET_PRICES } from '../src/logic/market.js';
 
 test('golden_carrot: heal penuh +100 HP & bernilai jual 260 koin', () => {
   expect(isConsumable('golden_carrot')).toBe(true);
-  expect(MARKET_PRICES.golden_carrot.sell).toBe(260);
+  expect(MARKET_PRICES.golden_carrot.sell).toBe(295);
 
   const hurt = { ...createHealth(100), hp: 12 };
   const res = applyConsumable(hurt, 'golden_carrot');

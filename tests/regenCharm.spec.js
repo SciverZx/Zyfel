@@ -10,7 +10,7 @@ import {
 } from '../src/logic/accessories.js';
 
 test('regen_charm: jeda regen 6s -> 3.5s dan laju 2 -> 3 HP/s', () => {
-  expect(MARKET_PRICES.regen_charm.sell).toBe(120);
+  expect(MARKET_PRICES.regen_charm.sell).toBe(95);
   expect(getRegenConfig([])).toEqual({
     delayMs: BASE_REGEN_DELAY_MS,
     perSec: BASE_REGEN_PER_SEC,

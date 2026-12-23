@@ -46,11 +46,11 @@ Setiap ore selalu bisa digali dengan pickaxe dari tier sebelumnya yang sudah bis
 
 ## 3. Referensi Harga Pasar Dasar (Acuan Keseimbangan)
 
-Patokan dari `src/logic/market.js` saat ini: `dirt=1`, `stone=2`, `wood=3`, `gel=4`, `copper_ore=8`, `bat_wing=10`, `carrot=12`, `pumpkin=35`, `pickaxe_copper=50`, `zyfel_core=1000` (beli).
+Patokan dari `src/logic/market.js` saat ini: `dirt=1`, `stone=2`, `wood=3`, `gel=4`, `copper_ore=8`, `bat_wing=10`, `carrot=12`, `pumpkin=35`, `pickaxe_copper=34`, `zyfel_core=3000` (beli).
 
 - Semua harga **jual** di bawah adalah harga dasar sebelum pengali pasar `0.6–1.4`.
 - Harga **beli** (jika dijual Pedagang) selalu mengikuti aturan anti-arbitrase: `buy > round(sell * 1.4)`.
-- **Catatan keseimbangan:** Dengan masuknya 11 ore baru, jika pendapatan dari tambang dalam terasa terlalu cepat mencapai **Zyfel Core**, disarankan menaikkan harga `zyfel_core` dari `1.000` → **`2.500`–`3.000` koin** (dibahas di Bagian 5).
+- **Catatan keseimbangan:** Dengan masuknya 11 ore baru, harga `zyfel_core` dinaikkan menjadi **`3.000` koin** agar target tetap tercapai sekitar **30–45 menit** (dibahas di Bagian 5).
 
 ---
 
@@ -67,12 +67,12 @@ Konvensi resep grid:
 ### 4.1 Batu bara (`coal_ore`) — Dangkal
 - **Kedalaman:** `dy 10–30` tile | **Kelangkaan:** Sangat umum (`110` urat, `5–10` tile)
 - **Pickaxe min.:** Tier 1 (`pickaxe_wood`) | **Hardness:** `1.8`
-- **Drop:** `coal` (100% × `1–2`) | **Harga jual `coal`:** `5` koin
+- **Drop:** `coal` (100% × `1–2`) | **Harga jual `coal`:** `4` koin
 - **Warna minimap (`palette.hex`):** `#1a1410` (dengan bintik batu `#3a3a50` di sprite tile)
 
 | Item | Resep Grid | Efek / Kegunaan di Game | Harga Jual |
 |---|---|---|---:|
-| **Bara Api / Batu Bara** (`coal`) | *(drop tambang)* | Bahan bakar furnace (jika furnace diaktifkan), bahan obor, blok bara, dan pengisian daya bor | `5` |
+| **Bara Api / Batu Bara** (`coal`) | *(drop tambang)* | Bahan bakar furnace (jika furnace diaktifkan), bahan obor, blok bara, dan pengisian daya bor | `4` |
 | **Obor** (`torch`) ×4 | `2×2`: `C` / `S` (`C=coal`, `S=stick`) | Blok dekorasi non-solid yang bisa dipasang di gua; penanda rute terang di minimap dan memperkecil peluang spawn musuh dalam radius 4 tile | `2` |
 | **Blok Bara** (`coal_block`) ×1 | `2×2`: `CC` / `CC` (`C=coal`) | Blok bangunan gelap solid; menyimpan 4 batu bara secara ringkas; bisa dipakai sebagai bahan bakar tahan lama (4× nilai `coal`) | `18` |
 | **Furnace** (`furnace`) ×1 | `3×3`: `BBB` / `B.B` / `BBB` (`B=stone`) *(diaktifkan batu bara)* | Station peleburan *(opsional, lihat Bagian 5)*: melebur 1 ore + `coal` → 1 ingot/bonus ×2 efisiensi jual | `20` |
@@ -87,8 +87,8 @@ Konvensi resep grid:
 
 | Item | Resep Grid | Efek / Kegunaan di Game | Harga Jual |
 |---|---|---|---:|
-| **Pickaxe Tembaga** (`pickaxe_copper`) *(ada)* | `3×3`: `CCC` / `.S.` / `.S.` | Tier 2, power `2.0`, membuka Besi, Belerang, Kuarsa | `50` |
-| **Pedang Tembaga** (`sword_copper`) *(ada)* | `3×3`: `C` / `C` / `S` | Damage `12`, reach `48`, knockback `200` | `52` |
+| **Pickaxe Tembaga** (`pickaxe_copper`) *(ada)* | `3×3`: `CCC` / `.S.` / `.S.` | Tier 2, power `2.0`, membuka Besi, Belerang, Kuarsa | `34` |
+| **Pedang Tembaga** (`sword_copper`) *(ada)* | `3×3`: `C` / `C` / `S` | Damage `12`, reach `48`, knockback `200` | `24` |
 | **Panci Masak** (`cooking_pot`) *(baru)* | `3×3`: `C.C` / `CBC` / `.S.` (`B=coal`, `S=stick`) | Station masak / item aktif sederhana: mengolah hasil kebun (`carrot`, `pumpkin`, `tin_can`) menjadi makanan penyembuh HP | `30` |
 | **Sup Wortel** (`carrot_soup`) *(baru)* | `2×2`: `W` / `P` (`W=carrot`, `P=cooking_pot` non-habis *(atau `2` wortel + `1` kayu)*) | Heal `+30` HP instan (jauh lebih hemat daripada jual mentah saat eksplorasi gua) | `18` |
 
@@ -102,7 +102,7 @@ Konvensi resep grid:
 
 | Item | Resep Grid | Efek / Kegunaan di Game | Harga Jual |
 |---|---|---|---:|
-| **Makanan Kaleng** (`canned_food`) ×2 | `2×2`: `TF` (`T=tin_ore`, `F=carrot` atau `pumpkin`) | Konsumsi: heal `+40` HP instan & bisa ditumpuk 16; bernilai jual lebih tinggi dari bahan mentah (jembatan **farming ↔ mining ↔ economy**) | `22` |
+| **Makanan Kaleng** (`canned_food`) ×2 | `2×2`: `TF` (`T=tin_ore`, `F=carrot` atau `pumpkin`) | Konsumsi: heal `+40` HP instan & bisa ditumpuk 16; bernilai jual lebih tinggi dari bahan mentah (jembatan **farming ↔ mining ↔ economy**) | `14` |
 | **Perunggu** (`bronze_ingot`) ×2 | `2×2`: `CT` (`C=copper_ore`, `T=tin_ore`) | Campuran logam Tembaga + Timah; bahan alat, senjata, dan armor pemula | `14` |
 | **Pickaxe Perunggu** (`pickaxe_bronze`) | `3×3`: `BBB` / `.S.` / `.S.` (`B=bronze_ingot`, `S=stick`) | Tier 2+, power `2.4` (20% lebih cepat dari Tembaga) | `62` |
 | **Pedang Perunggu** (`sword_bronze`) | `3×3`: `B` / `B` / `S` | Damage `14`, reach `48`, knockback `210` | `58` |
@@ -135,7 +135,7 @@ Konvensi resep grid:
 | Item | Resep Grid | Efek / Kegunaan di Game | Harga Jual |
 |---|---|---|---:|
 | **Bom Tambang** (`mining_bomb`) ×2 | `3×3`: `.F.` / `SFS` / `.C.` (`S=sulfur`, `C=coal`, `F=iron_ore` *(atau `stone`)*) | Item lempar: meledak setelah 1,2 detik, menghancurkan tile minable radius `2` (sesuai tier pickaxe yang dibawa) & memberi `25` damage area ke musuh. Tidak menghancurkan workbench/unbreakable. | `26` |
-| **Pupuk Tanaman** (`fertilizer`) ×2 | `2×2`: `SG` (`S=sulfur`, `G=gel` atau `dirt`) | Dipakai pada lahan berisi tanaman: memangkas sisa waktu tumbuh **-40%** (1× per tanaman) → mendongkrak profit farming | `12` |
+| **Pupuk Tanaman** (`fertilizer`) ×2 | `2×2`: `SG` (`S=sulfur`, `G=gel` atau `dirt`) | Dipakai pada lahan berisi tanaman: memangkas sisa waktu tumbuh **-40%** (1× per tanaman) → mendongkrak profit farming | `10` |
 
 ---
 
@@ -160,7 +160,7 @@ Konvensi resep grid:
 
 | Item | Resep Grid | Efek / Kegunaan di Game | Harga Jual |
 |---|---|---|---:|
-| **Perban Perak** (`silver_bandage`) ×2 | `2×2`: `PA` (`P=silver_ore`, `A=bat_wing` atau `wood`) | Konsumsi cepat: heal `+50` HP dan memicu regen `+2 HP/s` selama 5 detik berikutnya | `28` |
+| **Perban Perak** (`silver_bandage`) ×2 | `2×2`: `PA` (`P=silver_ore`, `A=bat_wing` atau `wood`) | Konsumsi cepat: heal `+50` HP dan memicu regen `+2 HP/s` selama 5 detik berikutnya | `22` |
 | **Pickaxe Perak** (`pickaxe_silver`) | `3×3`: `PPP` / `.S.` / `.S.` (`P=silver_ore`, `S=stick`) | Tier 4, power `3.8`, membuka **Ruby** dan **Berlian** | `130` |
 | **Pedang Perak** (`sword_silver`) | `3×3`: `P` / `P` / `S` | Damage `16` (normal), **`+50%` (24 damage) terhadap musuh terbang/gua (`cave_bat`)**; reach `52`, knockback `240` | `120` |
 
@@ -174,7 +174,7 @@ Konvensi resep grid:
 
 | Item | Resep Grid | Efek / Kegunaan di Game | Harga Jual |
 |---|---|---|---:|
-| **Wortel Emas** (`golden_carrot`) | `3×3`: `GGG` / `GCG` / `GGG` (`G=gold_ore`, `C=carrot`) | Item bernilai tinggi: heal penuh `+100` HP (darurat) **atau** dijual ke Pedagang dengan margin besar | `260` |
+| **Wortel Emas** (`golden_carrot`) | `3×3`: `GGG` / `GCG` / `GGG` (`G=gold_ore`, `C=carrot`) | Item bernilai tinggi: heal penuh `+100` HP (darurat) **atau** dijual ke Pedagang dengan margin besar | `295` |
 | **Blok Emas** (`gold_block`) ×1 | `3×3`: `GGG` / `GGG` / `GGG` | Blok dekorasi mewah & penyimpan nilai koin (anti penalti kematian `-20%` koin karena berupa barang!) | `280` |
 | **Cincin Pedagang** (`merchant_ring`) | `3×3`: `.G.` / `G.G` / `.G.` | Aksesori pasif: **+15% harga jual ke Pedagang** (tetap di-clamp `< harga beli` agar tidak ada eksploitasi arbitrase) | `150` |
 | **Armor Emas** (`armor_gold`) | `3×3`: `G.G` / `GGG` / `GGG` | Slot armor tunggal: **+1 defense** (lemah) tapi memberi **bonus +15% koin/drop bernilai** dari musuh yang dikalahkan | `240` |
@@ -189,8 +189,8 @@ Konvensi resep grid:
 
 | Item | Resep Grid | Efek / Kegunaan di Game | Harga Jual |
 |---|---|---|---:|
-| **Cat Biru** (`blue_dye`) ×2 | `2×2`: `LG` (`L=lapis`, `G=gel`) | Mewarnai blok bangunan (`wood_block`, `quartz_block`, `iron_fence`) menjadi varian biru *(atau sebagai item komoditas jual)* | `18` |
-| **Jimat Regen** (`regen_charm`) | `3×3`: `.L.` / `LQL` / `.L.` (`L=lapis`, `Q=quartz`) | Aksesori pasif: mempercepat jeda regen dari `6s → 3.5s` dan menambah kecepatan regen dari `2 → 3 HP/s` | `120` |
+| **Cat Biru** (`blue_dye`) ×2 | `2×2`: `LG` (`L=lapis`, `G=gel`) | Mewarnai blok bangunan (`wood_block`, `quartz_block`, `iron_fence`) menjadi varian biru *(atau sebagai item komoditas jual)* | `12` |
+| **Jimat Regen** (`regen_charm`) | `3×3`: `.L.` / `LQL` / `.L.` (`L=lapis`, `Q=quartz`) | Aksesori pasif: mempercepat jeda regen dari `6s → 3.5s` dan menambah kecepatan regen dari `2 → 3 HP/s` | `95` |
 
 ---
 
@@ -254,9 +254,9 @@ Berikut beberapa poin pada rancangan awal yang **bertabrakan dengan GDD saat ini
    - Musuh sekarang hanya `slime` (damage `8`) dan `cave_bat` (damage `6`). Dengan rumus `max(1, base - defense)`, defense `+10` membuat semua musuh cuma hit `1`.
    - **Usulan:** Skala defense diturunkan menjadi **`Perunggu +1`, `Besi +2`, `Emas +1 (+15% koin)`, `Titanium +4 (+20 Max HP)`**. Saat musuh kedalaman baru ditambahkan nanti, nilai ini tetap relevan tanpa membuat player kebal.
 
-5. **Harga Pasar vs `Zyfel Core` (`1.000` koin)**
-   - Dengan ore baru bernilai `16–75` koin dan `wortel emas` bernilai `260` koin, `Zyfel Core` bisa terbeli terlalu cepat.
-   - **Usulan:** Naikkan harga `Zyfel Core` ke **`2.500` koin** (atau biarkan `1.000` untuk mode slice cepat dan buat target balancing baru di task `I2`).
+5. **Harga Pasar vs `Zyfel Core` (`3.000` koin)**
+   - Dengan ore baru bernilai `16–75` koin dan `wortel emas` bernilai `295` koin, `Zyfel Core` sebelumnya terlalu cepat terbeli di harga `1.000`.
+   - **Diterapkan:** `ZYFEL_CORE_PRICE` dinaikkan ke **`3.000` koin** agar target tetap tercapai sekitar **30–45 menit**.
 
 6. **Cincin Pedagang & Anti-Arbitrase**
    - **Usulan:** Bonus `+15%` harga jual dari `merchant_ring` **selalu di-clamp** agar `harga jual <= harga beli - 1`, sehingga mustahil eksploitasi beli→jual.

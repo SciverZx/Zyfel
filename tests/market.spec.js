@@ -37,7 +37,7 @@ test.describe('market logic (F3)', () => {
     expect(MARKET_PRICES.pumpkin.sell).toBe(35);
     expect(MARKET_PRICES.carrot_seed.buy).toBe(4);
     expect(MARKET_PRICES.pumpkin_seed.buy).toBe(10);
-    expect(MARKET_PRICES.zyfel_core.buy).toBe(1000);
+    expect(MARKET_PRICES.zyfel_core.buy).toBe(3000);
     expect(MARKET_PRICES.zyfel_core.sell).toBeNull();
   });
 

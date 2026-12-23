@@ -7,7 +7,7 @@ import {
 } from '../src/logic/fertilizer.js';
 
 test('fertilizer: memangkas sisa waktu tumbuh -40%, 1x per tanaman', () => {
-  expect(MARKET_PRICES.fertilizer.sell).toBe(12);
+  expect(MARKET_PRICES.fertilizer.sell).toBe(10);
   expect(FERTILIZER_TIME_CUT_RATIO).toBe(0.4);
 
   const crop = { plantedAtMs: 0, growDurationMs: 10000, fertilized: false };

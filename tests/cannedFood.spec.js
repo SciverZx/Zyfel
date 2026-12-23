@@ -5,7 +5,7 @@ import { MARKET_PRICES } from '../src/logic/market.js';
 
 test('canned_food: heal +40 HP instan dan tidak dikonsumsi saat HP penuh', () => {
   expect(isConsumable('canned_food')).toBe(true);
-  expect(MARKET_PRICES.canned_food.sell).toBe(22);
+  expect(MARKET_PRICES.canned_food.sell).toBe(14);
 
   const full = createHealth(100);
   expect(canConsume(full, 'canned_food')).toBe(false);
