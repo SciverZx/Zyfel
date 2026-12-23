@@ -12,10 +12,10 @@ Status: `belum ada` -> `placeholder` -> `final`
 | cave_bat | sprites/cave_bat.png | 32x32 | 4 | 0-3 siklus kepak (0 naik tinggi, 1 setengah naik, 2 turun lebar, 3 setengah turun), badan diam di tengah sel | final |
 | merchant | sprites/merchant.png | 32x64 | 2 | idle | final |
 | crops | sprites/crops.png | 32x32 | 8 | frame 0-3 wortel, 4-7 labu, dasar tanaman di baris paling bawah sel | final |
-| items | ui/items.png | 32x32 | 69 (slot 72) | ikon item, indeks di bawah | final |
-| armor_*_player | sprites/armor/{bronze,iron}_{head,body,legs,feet}_player.png | 32x64 | 15 (slot 16) | overlay armor pose idle/jalan/lompat/jatuh/serang/terluka | final |
-| armor_*_crouch | sprites/armor/{bronze,iron}_{head,body,legs,feet}_crouch.png | 32x64 | 8 | overlay armor pose jongkok & crawl | final |
-| armor_*_wall_slide | sprites/armor/{bronze,iron}_{head,body,legs,feet}_wall_slide.png | 32x64 | 2 | overlay armor pose wall slide | final |
+| items | ui/items.png | 32x32 | 77 (slot 80) | ikon item, indeks di bawah | final |
+| armor_*_player | sprites/armor/{bronze,iron,gold,titanium}_{head,body,legs,feet}_player.png | 32x64 | 15 (slot 16) | overlay armor pose idle/jalan/lompat/jatuh/serang/terluka | final |
+| armor_*_crouch | sprites/armor/{bronze,iron,gold,titanium}_{head,body,legs,feet}_crouch.png | 32x64 | 8 | overlay armor pose jongkok & crawl | final |
+| armor_*_wall_slide | sprites/armor/{bronze,iron,gold,titanium}_{head,body,legs,feet}_wall_slide.png | 32x64 | 2 | overlay armor pose wall slide | final |
 | guide_book_icon | ui/guide_book_icon.png | 20x20 | 1 | ikon tombol buku panduan resep | final |
 | guide_book_spread | ui/guide_book_spread.png | 504x276 | 1 | latar buku panduan resep 2 halaman terbuka | final |
 | ui_panel | ui/panel.png | 48x48 (9-slice 12px) | 1 | panel menu | belum ada |
@@ -134,4 +134,12 @@ Indeks "kosong/udara" = -1 di tilemap (tidak punya gambar).
 | | | 66 | damage_pendant |
 | | | 67 | red_lantern |
 | | | 68 | drill_diamond |
-| | | 69-71 | cadangan |
+| | | 69 | helmet_gold |
+| | | 70 | chestplate_gold |
+| | | 71 | leggings_gold |
+| | | 72 | boots_gold |
+| | | 73 | helmet_titanium |
+| | | 74 | chestplate_titanium |
+| | | 75 | leggings_titanium |
+| | | 76 | boots_titanium |
+| | | 77-79 | cadangan |
