@@ -68,4 +68,12 @@ export const ITEMS = {
   damage_pendant: { id: 'damage_pendant', name: 'Liontin Damage', iconFrame: 66, maxStack: 1, equipSlot: 'accessory', meleeDamageBonusRatio: 0.25, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   red_lantern: { id: 'red_lantern', name: 'Lentera Merah', iconFrame: 67, maxStack: 99, placesTile: 26, heldStyle: 'block', grip: { x: 0.5, y: 0.5 } },
   drill_diamond: { id: 'drill_diamond', name: 'Bor Berlian', iconFrame: 68, maxStack: 1, heldStyle: 'tool', swingTime: 0.14, damage: 1, reachPx: 42, hitHeightPx: 44, knockback: 40, maxCharge: 100, chargePerCoal: 25, grip: { x: 0.12, y: 0.88 } },
+  helmet_gold: { id: 'helmet_gold', name: 'Helm Emas', iconFrame: 69, maxStack: 1, equipSlot: 'head', armorSet: 'gold', defense: 1, coinBonusRatio: 0.04, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  chestplate_gold: { id: 'chestplate_gold', name: 'Baju Zirah Emas', iconFrame: 70, maxStack: 1, equipSlot: 'body', armorSet: 'gold', defense: 1, coinBonusRatio: 0.05, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  leggings_gold: { id: 'leggings_gold', name: 'Celana Emas', iconFrame: 71, maxStack: 1, equipSlot: 'legs', armorSet: 'gold', defense: 1, coinBonusRatio: 0.04, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  boots_gold: { id: 'boots_gold', name: 'Sepatu Emas', iconFrame: 72, maxStack: 1, equipSlot: 'feet', armorSet: 'gold', defense: 1, coinBonusRatio: 0.02, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  helmet_titanium: { id: 'helmet_titanium', name: 'Helm Titanium', iconFrame: 73, maxStack: 1, equipSlot: 'head', armorSet: 'titanium', defense: 2, maxHpBonus: 5, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  chestplate_titanium: { id: 'chestplate_titanium', name: 'Baju Zirah Titanium', iconFrame: 74, maxStack: 1, equipSlot: 'body', armorSet: 'titanium', defense: 4, maxHpBonus: 5, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  leggings_titanium: { id: 'leggings_titanium', name: 'Celana Titanium', iconFrame: 75, maxStack: 1, equipSlot: 'legs', armorSet: 'titanium', defense: 2, maxHpBonus: 5, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  boots_titanium: { id: 'boots_titanium', name: 'Sepatu Titanium', iconFrame: 76, maxStack: 1, equipSlot: 'feet', armorSet: 'titanium', defense: 2, maxHpBonus: 5, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
 };

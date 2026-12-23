@@ -403,4 +403,84 @@ export const GRID_RECIPES = [
     ],
     legend: { T: 'titanium_ore', I: 'iron_ore' },
   },
+  {
+    id: 'helmet_gold',
+    output: { itemId: 'helmet_gold', count: 1 },
+    pattern: [
+      'GGG',
+      'G.G',
+      '...',
+    ],
+    legend: { G: 'gold_ore' },
+  },
+  {
+    id: 'chestplate_gold',
+    output: { itemId: 'chestplate_gold', count: 1 },
+    pattern: [
+      'G.G',
+      'GGG',
+      'GGG',
+    ],
+    legend: { G: 'gold_ore' },
+  },
+  {
+    id: 'leggings_gold',
+    output: { itemId: 'leggings_gold', count: 1 },
+    pattern: [
+      'GGG',
+      'G.G',
+      'G.G',
+    ],
+    legend: { G: 'gold_ore' },
+  },
+  {
+    id: 'boots_gold',
+    output: { itemId: 'boots_gold', count: 1 },
+    pattern: [
+      'G.G',
+      'G.G',
+      '...',
+    ],
+    legend: { G: 'gold_ore' },
+  },
+  {
+    id: 'helmet_titanium',
+    output: { itemId: 'helmet_titanium', count: 1 },
+    pattern: [
+      'TTT',
+      'T.T',
+      '...',
+    ],
+    legend: { T: 'titanium_ore' },
+  },
+  {
+    id: 'chestplate_titanium',
+    output: { itemId: 'chestplate_titanium', count: 1 },
+    pattern: [
+      'T.T',
+      'TTT',
+      'TTT',
+    ],
+    legend: { T: 'titanium_ore' },
+  },
+  {
+    id: 'leggings_titanium',
+    output: { itemId: 'leggings_titanium', count: 1 },
+    pattern: [
+      'TTT',
+      'T.T',
+      'T.T',
+    ],
+    legend: { T: 'titanium_ore' },
+  },
+  {
+    id: 'boots_titanium',
+    output: { itemId: 'boots_titanium', count: 1 },
+    pattern: [
+      'T.T',
+      'T.T',
+      '...',
+    ],
+    legend: { T: 'titanium_ore' },
+  },
 ];

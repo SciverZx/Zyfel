@@ -41,6 +41,14 @@ export function runArmorEquipmentTests() {
     'chestplate_iron',
     'leggings_iron',
     'boots_iron',
+    'helmet_gold',
+    'chestplate_gold',
+    'leggings_gold',
+    'boots_gold',
+    'helmet_titanium',
+    'chestplate_titanium',
+    'leggings_titanium',
+    'boots_titanium',
   ];
   for (const id of armorIds) {
     assert.ok(ITEMS[id], `missing item ${id}`);
