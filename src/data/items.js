@@ -65,4 +65,7 @@ export const ITEMS = {
   diamond: { id: 'diamond', name: 'Berlian', iconFrame: 63, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   pickaxe_diamond: { id: 'pickaxe_diamond', name: 'Pickaxe Berlian', iconFrame: 64, maxStack: 1, heldStyle: 'tool', swingTime: 0.19, damage: 9, reachPx: 42, hitHeightPx: 44, knockback: 165, grip: { x: 0.12, y: 0.88 } },
   titanium_ore: { id: 'titanium_ore', name: 'Bijih Titanium', iconFrame: 65, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  damage_pendant: { id: 'damage_pendant', name: 'Liontin Damage', iconFrame: 66, maxStack: 1, equipSlot: 'accessory', meleeDamageBonusRatio: 0.25, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  red_lantern: { id: 'red_lantern', name: 'Lentera Merah', iconFrame: 67, maxStack: 99, placesTile: 26, heldStyle: 'block', grip: { x: 0.5, y: 0.5 } },
+  drill_diamond: { id: 'drill_diamond', name: 'Bor Berlian', iconFrame: 68, maxStack: 1, heldStyle: 'tool', swingTime: 0.14, damage: 1, reachPx: 42, hitHeightPx: 44, knockback: 40, maxCharge: 100, chargePerCoal: 25, grip: { x: 0.12, y: 0.88 } },
 };

@@ -3,6 +3,7 @@ export const BASE_REGEN_PER_SEC = 2;
 export const REGEN_CHARM_DELAY_MS = 3500;
 export const REGEN_CHARM_PER_SEC = 3;
 export const MERCHANT_RING_SELL_BONUS = 0.15;
+export const DAMAGE_PENDANT_BONUS = 0.25;
 
 export function hasEquippedAccessory(equipped, itemId) {
   if (!equipped || !itemId) return false;
@@ -10,6 +11,12 @@ export function hasEquippedAccessory(equipped, itemId) {
   if (Array.isArray(equipped)) return equipped.includes(itemId);
   if (typeof equipped === 'object') return Object.values(equipped).includes(itemId);
   return false;
+}
+
+export function getMeleeDamageMultiplier(equipped = []) {
+  return hasEquippedAccessory(equipped, 'damage_pendant')
+    ? 1 + DAMAGE_PENDANT_BONUS
+    : 1;
 }
 
 export function getRegenConfig(equipped = []) {

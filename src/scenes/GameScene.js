@@ -2699,19 +2699,25 @@ export default class GameScene extends Phaser.Scene {
   }
 
   isNearTorch(col, row) {
-    const radius = TILES.torch?.safeRadiusTiles ?? 0;
-    if (radius <= 0 || !this.worldData) return false;
-    const torchId = TILES.torch.id;
-    const rSq = radius * radius;
-    const minY = Math.max(0, row - radius);
-    const maxY = Math.min(WORLD_TILES_H - 1, row + radius);
-    const minX = Math.max(0, col - radius);
-    const maxX = Math.min(WORLD_TILES_W - 1, col + radius);
+    if (!this.worldData) return false;
+    const sources = [
+      { id: TILES.torch?.id, radius: TILES.torch?.safeRadiusTiles ?? 0 },
+      { id: TILES.red_lantern?.id, radius: TILES.red_lantern?.safeRadiusTiles ?? 0 },
+    ].filter((s) => s.id !== undefined && s.radius > 0);
+    if (sources.length === 0) return false;
+    const maxRadius = Math.max(...sources.map((s) => s.radius));
+    const minY = Math.max(0, row - maxRadius);
+    const maxY = Math.min(WORLD_TILES_H - 1, row + maxRadius);
+    const minX = Math.max(0, col - maxRadius);
+    const maxX = Math.min(WORLD_TILES_W - 1, col + maxRadius);
     for (let y = minY; y <= maxY; y += 1) {
       for (let x = minX; x <= maxX; x += 1) {
+        const tileId = this.worldData[y]?.[x];
+        const src = sources.find((s) => s.id === tileId);
+        if (!src) continue;
         const dx = x - col;
         const dy = y - row;
-        if (dx * dx + dy * dy <= rSq && this.worldData[y]?.[x] === torchId) {
+        if (dx * dx + dy * dy <= src.radius * src.radius) {
           return true;
         }
       }

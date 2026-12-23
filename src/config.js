@@ -375,6 +375,7 @@ export const MAP_COLORS = {
   rubyOre: '#d84838',
   diamondOre: '#58a8e8',
   titaniumOre: '#f4f0e0',
+  redLantern: '#d84838',
   player: '#f4f0e0',
   merchant: '#f8d040',
   border: '#a8a8b8',

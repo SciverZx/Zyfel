@@ -90,6 +90,9 @@ export const MARKET_PRICES = {
   diamond: { sell: 70, buy: null },
   pickaxe_diamond: { sell: 290, buy: null },
   titanium_ore: { sell: 75, buy: null },
+  damage_pendant: { sell: 220, buy: null },
+  red_lantern: { sell: 95, buy: null },
+  drill_diamond: { sell: 340, buy: null },
   [ZYFEL_CORE_ITEM_ID]: { sell: null, buy: ZYFEL_CORE_PRICE },
   coin: { sell: null, buy: null },
 };

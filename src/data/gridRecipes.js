@@ -363,4 +363,44 @@ export const GRID_RECIPES = [
     ],
     legend: { D: 'diamond', S: 'stick' },
   },
+  {
+    id: 'damage_pendant',
+    output: { itemId: 'damage_pendant', count: 1 },
+    pattern: [
+      '.G.',
+      'RGR',
+      '.R.',
+    ],
+    legend: { R: 'ruby', G: 'gold_ore' },
+  },
+  {
+    id: 'red_lantern',
+    output: { itemId: 'red_lantern', count: 1 },
+    pattern: [
+      '.I.',
+      'IRI',
+      '.C.',
+    ],
+    legend: { I: 'iron_ore', R: 'ruby', C: 'coal' },
+  },
+  {
+    id: 'drill_diamond',
+    output: { itemId: 'drill_diamond', count: 1 },
+    pattern: [
+      '.D.',
+      'DQD',
+      'ICI',
+    ],
+    legend: { D: 'diamond', Q: 'quartz', I: 'iron_ore', C: 'coal' },
+  },
+  {
+    id: 'grappling_hook',
+    output: { itemId: 'grappling_hook', count: 1 },
+    pattern: [
+      'TT.',
+      '.IT',
+      'I..',
+    ],
+    legend: { T: 'titanium_ore', I: 'iron_ore' },
+  },
 ];
