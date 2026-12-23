@@ -39,4 +39,11 @@ export const ITEMS = {
   grappling_hook: { id: 'grappling_hook', name: 'Grappling Hook', iconFrame: 37, maxStack: 1, maxRangeTiles: 8, cooldownSec: 0.6, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   tin_ore: { id: 'tin_ore', name: 'Bijih Timah', iconFrame: 38, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   iron_ore: { id: 'iron_ore', name: 'Bijih Besi', iconFrame: 39, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  bronze_ingot: { id: 'bronze_ingot', name: 'Batangan Perunggu', iconFrame: 40, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  iron_ingot: { id: 'iron_ingot', name: 'Batangan Besi', iconFrame: 41, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  pickaxe_bronze: { id: 'pickaxe_bronze', name: 'Pickaxe Perunggu', iconFrame: 42, maxStack: 1, heldStyle: 'tool', swingTime: 0.27, damage: 5, reachPx: 36, hitHeightPx: 44, knockback: 130, grip: { x: 0.12, y: 0.88 } },
+  sword_bronze: { id: 'sword_bronze', name: 'Pedang Perunggu', iconFrame: 43, maxStack: 1, heldStyle: 'weapon', swingTime: 0.24, damage: 14, reachPx: 48, hitHeightPx: 56, knockback: 210, grip: { x: 0.12, y: 0.88 } },
+  pickaxe_iron: { id: 'pickaxe_iron', name: 'Pickaxe Besi', iconFrame: 44, maxStack: 1, heldStyle: 'tool', swingTime: 0.24, damage: 6, reachPx: 38, hitHeightPx: 44, knockback: 140, grip: { x: 0.12, y: 0.88 } },
+  sword_iron: { id: 'sword_iron', name: 'Pedang Besi', iconFrame: 45, maxStack: 1, heldStyle: 'weapon', swingTime: 0.22, damage: 18, reachPx: 50, hitHeightPx: 56, knockback: 220, grip: { x: 0.12, y: 0.88 } },
+  iron_bucket: { id: 'iron_bucket', name: 'Ember Besi', iconFrame: 46, maxStack: 1, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
 };

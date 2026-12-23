@@ -28,4 +28,11 @@ export const FURNACE_RECIPES = [
     outputCount: 1,
     cookTimeSec: 6,
   },
+  {
+    id: 'iron_ingot',
+    inputItemId: 'iron_ore',
+    outputItemId: 'iron_ingot',
+    outputCount: 1,
+    cookTimeSec: 7,
+  },
 ];

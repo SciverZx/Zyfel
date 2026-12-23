@@ -14,8 +14,8 @@ import {
 
 const byId = (id) => GRID_RECIPES.find((r) => r.id === id);
 
-test('guideBook: pagination 2 spread resep + 1 spread shortcut (total 3 spread)', () => {
-  expect(getSpreadCount(GRID_RECIPES)).toBe(3);
+test('guideBook: pagination 4 spread resep + 1 spread shortcut (total 5 spread)', () => {
+  expect(getSpreadCount(GRID_RECIPES)).toBe(5);
   const s0 = getSpreadRecipes(GRID_RECIPES, 0);
   expect(s0.left.length).toBe(3);
   expect(s0.right.length).toBe(3);
@@ -24,8 +24,8 @@ test('guideBook: pagination 2 spread resep + 1 spread shortcut (total 3 spread)'
   expect(s1.left.length).toBe(3);
   expect(s1.right.length).toBe(3);
   expect(s1.isShortcutsSpread).toBe(false);
-  const s2 = getSpreadRecipes(GRID_RECIPES, 2);
-  expect(s2.isShortcutsSpread).toBe(true);
+  const s4 = getSpreadRecipes(GRID_RECIPES, 4);
+  expect(s4.isShortcutsSpread).toBe(true);
 });
 
 test('guideBook: status butuh workbench untuk resep 3x3 saat grid 2x2 terbuka', () => {

@@ -2,6 +2,8 @@ export const TOOLS = {
   hand: { id: 'hand', key: 'hand', kind: 'hand', tier: 0, power: 0.5 },
   pickaxe_wood: { id: 'pickaxe_wood', key: 'pickaxe_wood', kind: 'pickaxe', tier: 1, power: 1 },
   pickaxe_copper: { id: 'pickaxe_copper', key: 'pickaxe_copper', kind: 'pickaxe', tier: 2, power: 2 },
+  pickaxe_bronze: { id: 'pickaxe_bronze', key: 'pickaxe_bronze', kind: 'pickaxe', tier: 2, power: 2.4 },
+  pickaxe_iron: { id: 'pickaxe_iron', key: 'pickaxe_iron', kind: 'pickaxe', tier: 3, power: 3.0 },
   axe: { id: 'axe', key: 'axe', kind: 'axe', tier: 1, power: 2.0 },
   hoe: { id: 'hoe', key: 'hoe', kind: 'hoe', tier: 0, power: 0.5 },
 };

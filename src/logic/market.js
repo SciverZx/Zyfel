@@ -64,6 +64,13 @@ export const MARKET_PRICES = {
   grappling_hook: { sell: 320, buy: null },
   tin_ore: { sell: 9, buy: null },
   iron_ore: { sell: 16, buy: null },
+  bronze_ingot: { sell: 14, buy: null },
+  iron_ingot: { sell: 22, buy: null },
+  pickaxe_bronze: { sell: 62, buy: null },
+  sword_bronze: { sell: 58, buy: null },
+  pickaxe_iron: { sell: 90, buy: null },
+  sword_iron: { sell: 82, buy: null },
+  iron_bucket: { sell: 48, buy: null },
   [ZYFEL_CORE_ITEM_ID]: { sell: null, buy: ZYFEL_CORE_PRICE },
   coin: { sell: null, buy: null },
 };

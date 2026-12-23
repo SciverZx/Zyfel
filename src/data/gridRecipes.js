@@ -111,4 +111,75 @@ export const GRID_RECIPES = [
     ],
     legend: { C: 'coal' },
   },
+  {
+    id: 'bronze_ingot',
+    output: { itemId: 'bronze_ingot', count: 2 },
+    pattern: ['CT'],
+    legend: { C: 'copper_ore', T: 'tin_ore' },
+  },
+  {
+    id: 'canned_food',
+    output: { itemId: 'canned_food', count: 2 },
+    pattern: ['TF'],
+    legend: { T: 'tin_ore', F: 'carrot' },
+  },
+  {
+    id: 'iron_fence',
+    output: { itemId: 'iron_fence', count: 4 },
+    pattern: [
+      'II',
+      'SS',
+    ],
+    legend: { I: 'iron_ore', S: 'stick' },
+  },
+  {
+    id: 'iron_bucket',
+    output: { itemId: 'iron_bucket', count: 1 },
+    pattern: [
+      'I.I',
+      '.I.',
+      '...',
+    ],
+    legend: { I: 'iron_ore' },
+  },
+  {
+    id: 'pickaxe_bronze',
+    output: { itemId: 'pickaxe_bronze', count: 1 },
+    pattern: [
+      'BBB',
+      '.S.',
+      '.S.',
+    ],
+    legend: { B: 'bronze_ingot', S: 'stick' },
+  },
+  {
+    id: 'sword_bronze',
+    output: { itemId: 'sword_bronze', count: 1 },
+    pattern: [
+      'B',
+      'B',
+      'S',
+    ],
+    legend: { B: 'bronze_ingot', S: 'stick' },
+  },
+  {
+    id: 'pickaxe_iron',
+    output: { itemId: 'pickaxe_iron', count: 1 },
+    pattern: [
+      'III',
+      '.S.',
+      '.S.',
+    ],
+    legend: { I: 'iron_ore', S: 'stick' },
+  },
+  {
+    id: 'sword_iron',
+    output: { itemId: 'sword_iron', count: 1 },
+    pattern: [
+      'I',
+      'I',
+      'S',
+    ],
+    legend: { I: 'iron_ore', S: 'stick' },
+  },
 ];
