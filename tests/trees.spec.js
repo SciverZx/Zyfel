@@ -234,6 +234,21 @@ test('trees: buildTreeTrunkLayout memakai frame varian base tanpa flipX', () => 
   }
 });
 
+test('trees: buildTreeTrunkLayout tidak membalik horizontal segmen mana pun agar shading kiri-atas konsisten', () => {
+  for (let col = 0; col < 30; col += 1) {
+    const layout = buildTreeTrunkLayout({
+      trunkCol: col,
+      baseRow: 42,
+      topRow: 35,
+      seed: 1337,
+      baseVariant: ['both', 'left', 'right', 'none'][col % 4],
+    });
+    for (const seg of layout) {
+      expect(seg.flipX).toBe(false);
+    }
+  }
+});
+
 test('trees: mata kayu dan tunggul cabang muncul jarang dan tidak berulang rapat', () => {
   let totalMids = 0;
   let totalFeatures = 0;

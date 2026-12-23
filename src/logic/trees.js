@@ -126,7 +126,6 @@ export function buildTreeTrunkLayout({
   let prevMidFrame = -1;
   let midCooldown = 0;
   for (let row = baseRow; row >= topRow; row -= 1) {
-    const flipX = rng() < 0.5;
     if (row === baseRow) {
       const normalizedVariant = Object.prototype.hasOwnProperty.call(TRUNK_BASE_FRAMES, baseVariant)
         ? baseVariant
@@ -155,7 +154,7 @@ export function buildTreeTrunkLayout({
         y: (row + 1) * tileSize,
         originX: 0.5,
         originY: 1,
-        flipX,
+        flipX: false,
       });
     } else {
       const roll = rng();
@@ -180,7 +179,7 @@ export function buildTreeTrunkLayout({
         y: row * tileSize,
         originX: 0.5,
         originY: 0,
-        flipX,
+        flipX: false,
       });
     }
   }
