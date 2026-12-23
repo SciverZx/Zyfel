@@ -2,6 +2,7 @@ export const BASE_REGEN_DELAY_MS = 6000;
 export const BASE_REGEN_PER_SEC = 2;
 export const REGEN_CHARM_DELAY_MS = 3500;
 export const REGEN_CHARM_PER_SEC = 3;
+export const MERCHANT_RING_SELL_BONUS = 0.15;
 
 export function hasEquippedAccessory(equipped, itemId) {
   if (!equipped || !itemId) return false;
@@ -22,4 +23,16 @@ export function getRegenConfig(equipped = []) {
     delayMs: BASE_REGEN_DELAY_MS,
     perSec: BASE_REGEN_PER_SEC,
   };
+}
+
+export function getMerchantSellPrice(baseSellPrice, buyPrice = null, equipped = []) {
+  if (!Number.isFinite(baseSellPrice) || baseSellPrice <= 0) return null;
+  const hasRing = hasEquippedAccessory(equipped, 'merchant_ring');
+  const raw = hasRing
+    ? Math.max(1, Math.round(baseSellPrice * (1 + MERCHANT_RING_SELL_BONUS)))
+    : Math.max(1, Math.round(baseSellPrice));
+  if (Number.isFinite(buyPrice) && buyPrice > 0) {
+    return Math.min(raw, Math.max(1, Math.floor(buyPrice) - 1));
+  }
+  return raw;
 }

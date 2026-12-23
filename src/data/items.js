@@ -35,4 +35,5 @@ export const ITEMS = {
   mining_bomb: { id: 'mining_bomb', name: 'Bom Tambang', iconFrame: 33, maxStack: 16, fuseSec: 1.2, blastRadius: 2, blastDamage: 25, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   fertilizer: { id: 'fertilizer', name: 'Pupuk Tanaman', iconFrame: 34, maxStack: 99, growTimeCutRatio: 0.4, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   regen_charm: { id: 'regen_charm', name: 'Jimat Regen', iconFrame: 35, maxStack: 1, equipSlot: 'accessory', regenDelayMs: 3500, regenPerSec: 3, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  merchant_ring: { id: 'merchant_ring', name: 'Cincin Pedagang', iconFrame: 36, maxStack: 1, equipSlot: 'accessory', sellBonusRatio: 0.15, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
 };
