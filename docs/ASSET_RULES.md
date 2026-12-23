@@ -22,6 +22,7 @@ Aturan ini harus dipatuhi semua aset, siapa pun (model, manusia, tool) yang memb
 - Gaya: kartun pixel cerah dan berwarna (dekat Terraria/Growtopia), bukan realistis.
 - Pivot sprite: kaki di baris terbawah, tengah horizontal. Posisi kaki sama di semua frame animasi.
 - Siluet harus terbaca jelas pada ukuran asli (layar 640x360, bukan zoom).
+- **Wajib cek referensi yang sudah ada:** Sebelum membuat aset item/tile baru, periksa style, siluet, bounding box, dan preview aset yang sudah ada (`tileset.png`, `items.png`, dan `public/assets/raw/`). Untuk varian item/blok (`golden_carrot`, `*_block`, `*_ore`), turunkan langsung dari sprite referensi (recolor/overlay di atas `carrot`, `stone`, `wood_block`, atau `copper_ore`) dan tampilkan berdampingan di preview.
 
 ## Animasi
 | Entitas | Animasi | Frame | FPS |

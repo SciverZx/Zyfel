@@ -22,6 +22,7 @@ Semua ukuran dan angka dasar ada di `src/config.js`.
 - Logika murni (inventory, crafting, harga pasar, damage, pertumbuhan tanaman) tulis TERPISAH dari Phaser di `src/logic/` supaya bisa dites tanpa browser.
 - Dunia adalah grid tile 256x128 dalam tilemap dinamis (layer foreground + layer wall latar). Render hanya area kamera; data dunia tetap di memori. Jangan membuat satu GameObject per tile (berat).
 - Aset belum ada? Pakai placeholder (kotak warna), jangan membuat gambar sendiri.
+- Sebelum membuat aset item atau tile baru, wajib memeriksa style, siluet, bounding box, dan preview aset yang sudah ada (`public/assets/tiles/tileset.png`, `public/assets/ui/items.png`, dan `public/assets/raw/`). Untuk varian dari item/blok yang sudah ada (mis. `golden_carrot`, `*_block`, `*_ore`), wajib menurunkan langsung dari sprite referensi yang sudah ada (recolor/overlay pada `carrot`, `stone`, `wood_block`, atau `copper_ore`) agar visualnya konsisten.
 - Bug ditemukan tapi bukan bagian task: catat di `docs/BUGS.md`, jangan diperbaiki diam-diam.
 - Sebelum memanggil metode atau properti pada objek dari file lain (mis. Enemy, Player, scene), buka file definisinya dan pastikan namanya ada; jangan menebak nama API. Setiap entitas baru harus ikut diuji di test siklus hidup di `tests/smoke.spec.js`.
 
