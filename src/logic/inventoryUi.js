@@ -166,10 +166,10 @@ export function shiftClickSlot(inv, equipment, index) {
 }
 
 export function getEquipmentLayout(invLayout, opts = {}) {
-  const size = opts.slotSize ?? INVENTORY_SLOT_SIZE;
+  const size = opts.slotSize ?? invLayout?.slotSize ?? INVENTORY_SLOT_SIZE;
   const gap = opts.gap ?? INVENTORY_SLOT_GAP;
-  const pad = opts.pad ?? INVENTORY_PANEL_PADDING;
-  const panelGap = opts.panelGap ?? 8;
+  const pad = opts.pad ?? 8;
+  const panelGap = opts.panelGap ?? 6;
   const titleH = invLayout?.title?.h ?? PANEL_TITLE_HEIGHT;
 
   const panelW = size + pad * 2;
@@ -177,11 +177,13 @@ export function getEquipmentLayout(invLayout, opts = {}) {
   const panelH = Math.max(invLayout?.panel?.h ?? 0, pad + titleH + slotsH + pad);
   const panelX = (invLayout?.panel?.x ?? 0) - panelGap - panelW;
   const panelY = invLayout?.panel?.y ?? 0;
+  const bodyH = panelH - pad * 2 - titleH;
+  const startY = panelY + pad + titleH + Math.round((bodyH - slotsH) / 2);
 
   const slots = EQUIPMENT_SLOTS.map((key, idx) => ({
     key,
     x: panelX + pad,
-    y: panelY + pad + titleH + idx * (size + gap),
+    y: startY + idx * (size + gap),
     w: size,
     h: size,
   }));
@@ -190,6 +192,7 @@ export function getEquipmentLayout(invLayout, opts = {}) {
     panel: { x: panelX, y: panelY, w: panelW, h: panelH },
     title: { x: panelX + pad, y: panelY + pad, w: size, h: titleH },
     slots,
+    slotSize: size,
   };
 }
 

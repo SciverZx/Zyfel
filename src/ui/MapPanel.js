@@ -193,6 +193,13 @@ export default class MapPanel {
     this.refreshMinimap();
   }
 
+  setMinimapVisible(visible) {
+    const show = Boolean(visible);
+    this.minimapFrame?.setVisible(show);
+    this.minimapImage?.setVisible(show);
+    this.minimapMarkers?.setVisible(show);
+  }
+
   fillFogBuffer() {
     const data = this.imageData.data;
     const { r, g, b } = this.fogRgb;

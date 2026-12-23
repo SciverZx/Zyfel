@@ -831,7 +831,7 @@ export default class UIScene extends Phaser.Scene {
 
       let bgSprite = null;
       if (this.hasSlotTexture) {
-        bgSprite = this.add.image(cx, cy, 'ui_slot', 0).setDepth(baseDepth);
+        bgSprite = this.add.image(cx, cy, 'ui_slot', 0).setDisplaySize(rect.w, rect.h).setDepth(baseDepth);
       }
 
       const iconKey = this.hasItemsTexture ? 'items' : 'tile';
@@ -954,6 +954,18 @@ export default class UIScene extends Phaser.Scene {
       this.hideTooltip();
       this.feedbackText.setVisible(false);
     }
+    this.syncHudVisibility();
+  }
+
+  syncHudVisibility() {
+    const anyOverlay = Boolean(
+      this.panelOpen ||
+      this.shopPanel?.isOpen ||
+      this.guideBookPanel?.isOpen ||
+      this.mapPanel?.isOpen
+    );
+    this.mapPanel?.setMinimapVisible(!anyOverlay);
+    this.gameScene?.hudText?.setVisible(!anyOverlay);
   }
 
   hideTooltip() {
@@ -1032,7 +1044,7 @@ export default class UIScene extends Phaser.Scene {
       v.rect = rect;
       const cx = Math.round(rect.x + rect.w / 2);
       const cy = Math.round(rect.y + rect.h / 2);
-      v.bgSprite?.setPosition(cx, cy);
+      v.bgSprite?.setPosition(cx, cy).setDisplaySize(rect.w, rect.h);
       v.icon?.setPosition(cx, cy);
       v.numText?.setPosition(rect.x + 3, rect.y + 2);
       v.countText?.setPosition(rect.x + rect.w - 3, rect.y + rect.h - 2);
@@ -1590,6 +1602,7 @@ export default class UIScene extends Phaser.Scene {
     }
 
     this.mapPanel?.update(dt);
+    this.syncHudVisibility();
 
     if (this.panelOpen && this.activeWorkbench && this.gameScene?.player?.body) {
       const px = this.gameScene.player.body.center.x;

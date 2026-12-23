@@ -2,7 +2,7 @@ import { ITEMS } from '../data/items.js';
 import { getBurnRatio, getCookRatio } from '../logic/furnace.js';
 import { INVENTORY_SLOT_SIZE } from '../config.js';
 
-const SLOT_SIZE = INVENTORY_SLOT_SIZE;
+const SLOT_SIZE = Math.min(INVENTORY_SLOT_SIZE, 36);
 
 function makeSlotView(scene, x, y, depth) {
   const icon = scene.add.sprite(
@@ -36,11 +36,11 @@ export default class FurnacePanel {
     this.visible = false;
 
     const cx = Math.round(panel.x + panel.w / 2);
-    const topY = panel.y + 34;
+    const topY = panel.y + 42;
 
-    this.inputSlot = makeSlotView(scene, cx - 56, topY, baseDepth);
-    this.fuelSlot = makeSlotView(scene, cx - 56, topY + 62, baseDepth);
-    this.outputSlot = makeSlotView(scene, cx + 16, topY + 30, baseDepth);
+    this.inputSlot = makeSlotView(scene, cx - 48, topY, baseDepth);
+    this.fuelSlot = makeSlotView(scene, cx - 48, topY + 60, baseDepth);
+    this.outputSlot = makeSlotView(scene, cx + 12, topY + 30, baseDepth);
 
     this.graphics = scene.add.graphics().setScrollFactor(0).setDepth(baseDepth).setVisible(false);
 

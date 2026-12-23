@@ -143,41 +143,81 @@ export function hitTestCraftingGrid(gridLayout, x, y) {
 }
 
 export function getCombinedGridLayout(viewW, viewH, gridSize = INVENTORY_CRAFT_GRID_SIZE) {
-  const baseInv = getPanelLayout(viewW, viewH);
-  const pad = INVENTORY_PANEL_PADDING;
-  const titleH = baseInv.title.h;
+  const slotSize = Math.min(INVENTORY_SLOT_SIZE, 36);
+  const gap = INVENTORY_SLOT_GAP;
+  const pad = Math.min(INVENTORY_PANEL_PADDING, 10);
+  const eqPad = 8;
+  const panelGap = Math.min(CRAFT_PANEL_GAP, 6);
+  const arrowGap = Math.min(CRAFT_ARROW_GAP, 20);
+  const titleH = 22;
+  const hotbarExtraGap = 6;
 
-  const probeGrid = getCraftingGridLayout(0, 0, gridSize);
+  const cols = 9;
+  const rows = 4;
+  const invGridW = cols * slotSize + (cols - 1) * gap;
+  const invGridH = rows * slotSize + (rows - 1) * gap + hotbarExtraGap;
+  const invPanelW = invGridW + pad * 2;
+
+  const eqPanelW = slotSize + eqPad * 2;
+  const eqSlotsH = 5 * slotSize + 4 * gap;
+
+  const probeGrid = getCraftingGridLayout(0, 0, gridSize, { slotSize, gap, arrowGap });
   const craftInnerW = probeGrid.bounds.w;
   const craftInnerH = probeGrid.bounds.h;
   const craftPanelW = craftInnerW + pad * 2;
-  const craftPanelH = Math.max(baseInv.panel.h, pad + titleH + craftInnerH + pad);
 
-  const totalW = baseInv.panel.w + CRAFT_PANEL_GAP + craftPanelW;
-  const groupX = Math.round((viewW - totalW) / 2);
-  const groupY = baseInv.panel.y;
-  const dx = groupX - baseInv.panel.x;
+  const panelH = pad + titleH + Math.max(invGridH, eqSlotsH, craftInnerH) + pad;
+  const totalW = eqPanelW + panelGap + invPanelW + panelGap + craftPanelW;
+  const startX = Math.round((viewW - totalW) / 2);
+  // Jaga jarak dari bar HP/koin di atas dan hotbar di bawah
+  const maxBottom = viewH - 54;
+  const preferredY = Math.round((viewH - panelH) / 2) - 4;
+  const groupY = Math.max(12, Math.min(preferredY, maxBottom - panelH));
+
+  const eqX = startX;
+  const invX = eqX + eqPanelW + panelGap;
+  const craftX = invX + invPanelW + panelGap;
+
+  const invBodyH = panelH - pad * 2 - titleH;
+  const gridStartX = invX + pad;
+  const gridStartY = groupY + pad + titleH + Math.round((invBodyH - invGridH) / 2);
+
+  const invSlots = [];
+  for (let i = 0; i < cols * rows; i += 1) {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const extraY = row >= 1 ? hotbarExtraGap : 0;
+    invSlots.push({
+      x: gridStartX + col * (slotSize + gap),
+      y: gridStartY + row * (slotSize + gap) + extraY,
+      w: slotSize,
+      h: slotSize,
+    });
+  }
 
   const inventory = {
-    panel: { ...baseInv.panel, x: baseInv.panel.x + dx },
-    title: { ...baseInv.title, x: baseInv.title.x + dx },
-    slots: baseInv.slots.map((s) => ({ ...s, x: s.x + dx })),
-    dividerY: baseInv.dividerY,
+    panel: { x: invX, y: groupY, w: invPanelW, h: panelH },
+    title: { x: invX + pad, y: groupY + pad, w: invGridW, h: titleH },
+    slots: invSlots,
+    slotSize,
+    dividerY: gridStartY + slotSize + Math.round((gap + hotbarExtraGap) / 2),
   };
 
-  const craftX = groupX + baseInv.panel.w + CRAFT_PANEL_GAP;
-  const craftY = groupY;
-  const bodyH = craftPanelH - pad * 2 - titleH;
-  const gridY = craftY + pad + titleH + Math.round((bodyH - craftInnerH) / 2);
-  const grid = getCraftingGridLayout(craftX + pad, gridY, gridSize);
+  const craftGridY = groupY + pad + titleH + Math.round((invBodyH - craftInnerH) / 2);
+  const grid = getCraftingGridLayout(craftX + pad, craftGridY, gridSize, { slotSize, gap, arrowGap });
 
   const crafting = {
-    panel: { x: craftX, y: craftY, w: craftPanelW, h: craftPanelH },
-    title: { x: craftX + pad, y: craftY + pad, w: craftInnerW, h: titleH },
+    panel: { x: craftX, y: groupY, w: craftPanelW, h: panelH },
+    title: { x: craftX + pad, y: groupY + pad, w: craftInnerW, h: titleH },
     grid,
   };
 
-  const equipment = getEquipmentLayout(inventory);
+  const equipment = getEquipmentLayout(inventory, {
+    slotSize,
+    gap,
+    pad: eqPad,
+    panelGap,
+  });
 
   return {
     equipment,
@@ -187,7 +227,7 @@ export function getCombinedGridLayout(viewW, viewH, gridSize = INVENTORY_CRAFT_G
       x: equipment.panel.x,
       y: groupY,
       w: (craftX + craftPanelW) - equipment.panel.x,
-      h: Math.max(craftPanelH, equipment.panel.h),
+      h: panelH,
     },
   };
 }
