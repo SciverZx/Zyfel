@@ -1,5 +1,12 @@
 import { test, expect } from '@playwright/test';
-import { getFellResult, buildTreeTrunkLayout, getFellDirection } from '../src/logic/trees.js';
+import {
+  getFellResult,
+  buildTreeTrunkLayout,
+  getFellDirection,
+  TRUNK_BASE_FRAMES,
+  getTrunkBaseVariant,
+  getTrunkBaseFrame,
+} from '../src/logic/trees.js';
 import { TILES } from '../src/data/tiles.js';
 import { TILE_AIR } from '../src/logic/worldgen.js';
 
@@ -150,4 +157,100 @@ test('trees: getFellDirection menjatuhkan pohon menjauh dari posisi pemain', () 
   expect(getFellDirection(250, 200)).toBe(-1);
   expect(getFellDirection(200, 200)).toBe(1);
   expect(getFellDirection(NaN, 200)).toBe(1);
+});
+
+test('trees: getTrunkBaseVariant menangani tanah rata, tepi tebing, tanah naik, dan pijakan 1 tile', () => {
+  const DIRT = TILES.dirt.id;
+  const GRASS = TILES.grass.id;
+  const isSolid = (id) => Boolean(id === DIRT || id === GRASS);
+
+  // 1. Rata (ground on left, center, right)
+  const flat = createEmptyWorld(5, 5);
+  flat[3][1] = GRASS;
+  flat[3][2] = GRASS;
+  flat[3][3] = GRASS;
+  expect(getTrunkBaseVariant(flat, 2, 2, isSolid)).toBe('both');
+  expect(getTrunkBaseFrame('both')).toBe(TRUNK_BASE_FRAMES.both);
+
+  // 2. Tepi tebing kanan (cliff on right -> root left only)
+  const cliffRight = createEmptyWorld(5, 5);
+  cliffRight[3][1] = GRASS;
+  cliffRight[3][2] = GRASS;
+  expect(getTrunkBaseVariant(cliffRight, 2, 2, isSolid)).toBe('left');
+  expect(getTrunkBaseFrame('left')).toBe(TRUNK_BASE_FRAMES.left);
+
+  // 3. Tepi tebing kiri (cliff on left -> root right only)
+  const cliffLeft = createEmptyWorld(5, 5);
+  cliffLeft[3][2] = GRASS;
+  cliffLeft[3][3] = GRASS;
+  expect(getTrunkBaseVariant(cliffLeft, 2, 2, isSolid)).toBe('right');
+  expect(getTrunkBaseFrame('right')).toBe(TRUNK_BASE_FRAMES.right);
+
+  // 4. Tanah naik di kanan (higher block on right -> root left only)
+  const stepRight = createEmptyWorld(5, 5);
+  stepRight[3][1] = GRASS;
+  stepRight[3][2] = GRASS;
+  stepRight[3][3] = DIRT;
+  stepRight[2][3] = GRASS;
+  expect(getTrunkBaseVariant(stepRight, 2, 2, isSolid)).toBe('left');
+
+  // 5. Tanah naik di kiri (higher block on left -> root right only)
+  const stepLeft = createEmptyWorld(5, 5);
+  stepLeft[3][1] = DIRT;
+  stepLeft[2][1] = GRASS;
+  stepLeft[3][2] = GRASS;
+  stepLeft[3][3] = GRASS;
+  expect(getTrunkBaseVariant(stepLeft, 2, 2, isSolid)).toBe('right');
+
+  // 6. Tanah naik di kedua sisi (both sides blocked -> no roots)
+  const valley = createEmptyWorld(5, 5);
+  valley[3][1] = DIRT;
+  valley[2][1] = GRASS;
+  valley[3][2] = GRASS;
+  valley[3][3] = DIRT;
+  valley[2][3] = GRASS;
+  expect(getTrunkBaseVariant(valley, 2, 2, isSolid)).toBe('none');
+  expect(getTrunkBaseFrame('none')).toBe(TRUNK_BASE_FRAMES.none);
+
+  // 7. Pijakan 1 tile (no ground on left or right -> no roots)
+  const pillar = createEmptyWorld(5, 5);
+  pillar[3][2] = GRASS;
+  expect(getTrunkBaseVariant(pillar, 2, 2, isSolid)).toBe('none');
+});
+
+test('trees: buildTreeTrunkLayout memakai frame varian base tanpa flipX', () => {
+  for (const variant of ['both', 'left', 'right', 'none']) {
+    const layout = buildTreeTrunkLayout({
+      trunkCol: 10,
+      baseRow: 20,
+      topRow: 15,
+      seed: 1337,
+      baseVariant: variant,
+    });
+    expect(layout[0].part).toBe('base');
+    expect(layout[0].variant).toBe(variant);
+    expect(layout[0].frame).toBe(TRUNK_BASE_FRAMES[variant]);
+    expect(layout[0].flipX).toBe(false);
+  }
+});
+
+test('trees: mata kayu dan tunggul cabang muncul jarang dan tidak berulang rapat', () => {
+  let totalMids = 0;
+  let totalFeatures = 0;
+  for (let col = 0; col < 50; col += 1) {
+    const layout = buildTreeTrunkLayout({ trunkCol: col, baseRow: 42, topRow: 35, seed: 1337 });
+    const mids = layout.slice(1, -1);
+    for (let i = 0; i < mids.length; i += 1) {
+      totalMids += 1;
+      if (mids[i].frame !== 0) {
+        totalFeatures += 1;
+        if (i > 0) {
+          expect(mids[i - 1].frame).toBe(0);
+        }
+      }
+    }
+  }
+  const featureRatio = totalFeatures / totalMids;
+  expect(featureRatio).toBeLessThan(0.3);
+  expect(featureRatio).toBeGreaterThan(0);
 });

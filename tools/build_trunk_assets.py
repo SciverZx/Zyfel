@@ -248,44 +248,56 @@ def make_mid_variants():
     return [grid_to_img(g0), grid_to_img(g1), grid_to_img(g2)]
 
 
-def make_base_sprite():
+def make_base_variant(has_left=True, has_right=True):
     # Nominal 32x32 tile occupies x = 12..44, y = 0..32
     # Bottom 4 rows (y = 32..35) let roots sit organically on top of the grass tile.
     grid = new_grid(BASE_W, BASE_H)
     ox = BASE_MARGIN_X
 
-    # First draw silhouette mask in WOOD_MID so roots & trunk merge cleanly
     mask = new_grid(BASE_W, BASE_H)
-    # Upper trunk flaring gently downward
+    # Upper trunk flaring gently downward only on sides with a root
     for y in range(0, 32):
         flare_l = 0
         flare_r = 0
         if y >= 12:
             t = (y - 12) / 20.0
-            flare_l = int(t * t * 6)
-            flare_r = int(t * t * 6)
+            if has_left:
+                flare_l = int(t * t * 6)
+            if has_right:
+                flare_r = int(t * t * 6)
         x0 = ox + SEAM_LEFT - flare_l
         x1 = ox + SEAM_RIGHT + flare_r
         fill_rect(mask, x0, y, x1, y, 1)
 
-    # Thick left flaring root curving outwards & gripping down
-    fill_capsule(mask, ox + 10, 18, 9, 31, 5.2, 3.6, 1)
-    fill_capsule(mask, 9, 31, 4, 32, 3.2, 2.2, 1)
-    # Secondary small left root toe
-    fill_capsule(mask, ox + 11, 25, 16, 33, 4.0, 2.5, 1)
+    if has_left:
+        # Thick left flaring root curving outwards & gripping down
+        fill_capsule(mask, ox + 10, 18, 9, 31, 5.2, 3.6, 1)
+        fill_capsule(mask, 9, 31, 4, 32, 3.2, 2.2, 1)
+        # Secondary small left root toe
+        fill_capsule(mask, ox + 11, 25, 16, 33, 4.0, 2.5, 1)
 
-    # Thick right flaring root curving outwards & gripping down
-    fill_capsule(mask, ox + 21, 18, BASE_W - 10, 31, 5.2, 3.6, 1)
-    fill_capsule(mask, BASE_W - 10, 31, BASE_W - 5, 32, 3.2, 2.2, 1)
-    # Secondary small right root toe
-    fill_capsule(mask, ox + 20, 25, ox + 20, 33, 4.2, 2.8, 1)
+    if has_right:
+        # Thick right flaring root curving outwards & gripping down
+        fill_capsule(mask, ox + 21, 18, BASE_W - 10, 31, 5.2, 3.6, 1)
+        fill_capsule(mask, BASE_W - 10, 31, BASE_W - 5, 32, 3.2, 2.2, 1)
+        # Secondary small right root toe
+        fill_capsule(mask, ox + 20, 25, ox + 20, 33, 4.2, 2.8, 1)
 
-    # Rounded center base buttress reaching y=33
+    # Rounded center base buttress reaching y=33 (stays strictly within nominal trunk width)
     fill_capsule(mask, ox + 15, 22, ox + 15, 32, 5.5, 4.2, 1)
+
+    # Keep no-root sides strictly inside the nominal 32x32 tile (no overhang into neighbors)
+    if not has_left:
+        for y in range(BASE_H):
+            for x in range(0, ox + SEAM_LEFT):
+                mask[y][x] = None
+    if not has_right:
+        for y in range(BASE_H):
+            for x in range(ox + SEAM_RIGHT + 1, BASE_W):
+                mask[y][x] = None
 
     # Paint chunky cel-shaded wood inside mask (light from top-left)
     for y in range(BASE_H):
-        # Find row extents for consistent base cylinder shading
         row_xs = [x for x in range(BASE_W) if mask[y][x] == 1]
         if not row_xs:
             continue
@@ -302,7 +314,7 @@ def make_base_sprite():
             if mask[y][x] != 1:
                 continue
             # Left root upper sunlit face
-            if x <= ox + 10 and y >= 16:
+            if has_left and x <= ox + 10 and y >= 16:
                 if mask[y - 1][x] is None or (y > 1 and mask[y - 2][x] is None):
                     grid[y][x] = WOOD_HI
                 elif x <= ox + 8 and y <= 31:
@@ -311,7 +323,7 @@ def make_base_sprite():
             if ox + 6 <= x <= ox + 11 and y <= 29:
                 grid[y][x] = WOOD_LIGHT
             # Right root upper shoulder gets a tiny mid/light rim (catching top-left light)
-            if x >= ox + 24 and y <= 29 and (mask[y - 1][x] is None or (y > 1 and mask[y - 2][x] is None)):
+            if has_right and x >= ox + 24 and y <= 29 and (mask[y - 1][x] is None or (y > 1 and mask[y - 2][x] is None)):
                 grid[y][x] = WOOD_MID
             # Deep shadows on bottom-right side & root undersides
             if x >= ox + 20 and y >= 14:
@@ -322,25 +334,43 @@ def make_base_sprite():
             if y + 1 < BASE_H and mask[y + 1][x] is None and y >= 29:
                 grid[y][x] = WOOD_DARK
 
-    # Dark crease splits separating the 3 root toes so silhouette reads unmistakably
-    draw_broken_bark(grid, [
-        (ox + 11, 21, 5, WOOD_DARK),
-        (ox + 12, 26, 6, OUTLINE),
-        (ox + 18, 22, 4, WOOD_DARK),
-        (ox + 19, 27, 5, OUTLINE),
+    # Dark crease splits separating root toes where present
+    bark_strokes = [
         (ox + 14, 15, 4, WOOD_DARK),
         (ox + 15, 5, 4, WOOD_DARK),
         (ox + 10, 8, 3, WOOD_HI),
-        (10, 27, 3, WOOD_LIGHT),
-        (7, 29, 2, WOOD_HI),
-        (BASE_W - 14, 24, 3, WOOD_MID),
-    ])
+    ]
+    if has_left:
+        bark_strokes.extend([
+            (ox + 11, 21, 5, WOOD_DARK),
+            (ox + 12, 26, 6, OUTLINE),
+            (10, 27, 3, WOOD_LIGHT),
+            (7, 29, 2, WOOD_HI),
+        ])
+    if has_right:
+        bark_strokes.extend([
+            (ox + 18, 22, 4, WOOD_DARK),
+            (ox + 19, 27, 5, OUTLINE),
+            (BASE_W - 14, 24, 3, WOOD_MID),
+        ])
+    draw_broken_bark(grid, bark_strokes)
 
-    # Clear outermost left/right border so 1px outline always fits cleanly
+    # Outline around silhouette (keeping top seam clean and straight sides crisp)
     out = apply_outline(grid, protect_rows={0})
     # Re-lock exact seam row at y=0
     shade_trunk_row(out, 0, ox + SEAM_LEFT, ox + SEAM_RIGHT)
     return grid_to_img(out)
+
+
+def make_base_variants():
+    # Order matches TRUNK_BASE_FRAMES in src/logic/trees.js:
+    # 0: both, 1: left, 2: right, 3: none
+    return [
+        make_base_variant(has_left=True, has_right=True),
+        make_base_variant(has_left=True, has_right=False),
+        make_base_variant(has_left=False, has_right=True),
+        make_base_variant(has_left=False, has_right=False),
+    ]
 
 
 def make_top_sprite():
@@ -571,17 +601,16 @@ def build_preview(mid_frames, base_img, top_img):
 
 def main():
     mids = make_mid_variants()
-    base = make_base_sprite()
+    bases = make_base_variants()
     top = make_top_sprite()
 
     save_sheet(mids, MID_W, MID_H, OUT_MID)
-    OUT_BASE.parent.mkdir(parents=True, exist_ok=True)
-    base.save(OUT_BASE)
+    save_sheet(bases, BASE_W, BASE_H, OUT_BASE)
     top.save(OUT_TOP)
-    build_preview(mids, base, top)
+    build_preview(mids, bases[0], top)
 
     print(f"Saved {OUT_MID} ({MID_W * len(mids)}x{MID_H})")
-    print(f"Saved {OUT_BASE} ({BASE_W}x{BASE_H})")
+    print(f"Saved {OUT_BASE} ({BASE_W * len(bases)}x{BASE_H})")
     print(f"Saved {OUT_TOP} ({TOP_W}x{TOP_H})")
     print(f"Saved {OUT_PREVIEW}")
 

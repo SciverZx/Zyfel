@@ -57,12 +57,55 @@ export function getFellResult(world, col, row, isTrunk, isLeaf, supportRadius = 
   return { trunks, leaves };
 }
 
+export const TRUNK_BASE_FRAMES = {
+  both: 0,
+  left: 1,
+  right: 2,
+  none: 3,
+};
+
+export function getTrunkBaseFrame(variant) {
+  return TRUNK_BASE_FRAMES[variant] ?? TRUNK_BASE_FRAMES.both;
+}
+
+export function getTrunkBaseVariant(world, col, row, isSolid) {
+  if (!Array.isArray(world) || world.length === 0 || typeof isSolid !== 'function') {
+    return 'none';
+  }
+  const height = world.length;
+  const width = world[0]?.length ?? 0;
+  if (!Number.isInteger(col) || !Number.isInteger(row)) return 'none';
+  if (row < 0 || row >= height || col < 0 || col >= width) return 'none';
+
+  const belowRow = row + 1;
+  const leftCol = col - 1;
+  const rightCol = col + 1;
+
+  const hasLeft =
+    leftCol >= 0 &&
+    belowRow < height &&
+    Boolean(isSolid(world[belowRow][leftCol])) &&
+    !isSolid(world[row][leftCol]);
+
+  const hasRight =
+    rightCol < width &&
+    belowRow < height &&
+    Boolean(isSolid(world[belowRow][rightCol])) &&
+    !isSolid(world[row][rightCol]);
+
+  if (hasLeft && hasRight) return 'both';
+  if (hasLeft) return 'left';
+  if (hasRight) return 'right';
+  return 'none';
+}
+
 export function buildTreeTrunkLayout({
   trunkCol,
   baseRow,
   topRow,
   seed = 1337,
   tileSize = 32,
+  baseVariant = 'both',
 } = {}) {
   if (!Number.isInteger(trunkCol) || !Number.isInteger(baseRow) || !Number.isInteger(topRow)) {
     return [];
@@ -81,20 +124,25 @@ export function buildTreeTrunkLayout({
   const segments = [];
 
   let prevMidFrame = -1;
+  let midCooldown = 0;
   for (let row = baseRow; row >= topRow; row -= 1) {
     const flipX = rng() < 0.5;
     if (row === baseRow) {
+      const normalizedVariant = Object.prototype.hasOwnProperty.call(TRUNK_BASE_FRAMES, baseVariant)
+        ? baseVariant
+        : 'both';
       segments.push({
         id: `${trunkCol},${row}:base`,
         part: 'base',
-        frame: 0,
+        variant: normalizedVariant,
+        frame: getTrunkBaseFrame(normalizedVariant),
         col: trunkCol,
         row,
         x: cx,
         y: row * tileSize,
         originX: 0.5,
         originY: 0,
-        flipX,
+        flipX: false,
       });
     } else if (row === topRow) {
       segments.push({
@@ -112,12 +160,14 @@ export function buildTreeTrunkLayout({
     } else {
       const roll = rng();
       let frame = 0;
-      if (roll >= 0.75 && prevMidFrame !== 2) {
-        frame = 2; // branch stub (avoid two stubs back-to-back)
-      } else if (roll >= 0.5 && prevMidFrame !== 1) {
-        frame = 1; // knot (avoid two identical knots back-to-back)
-      } else if (roll >= 0.75 && prevMidFrame === 2) {
-        frame = 1;
+      if (midCooldown > 0) {
+        midCooldown -= 1;
+      } else if (roll >= 0.88 && prevMidFrame !== 2) {
+        frame = 2; // rare branch stub
+        midCooldown = 1;
+      } else if (roll >= 0.72 && prevMidFrame !== 1) {
+        frame = 1; // rare knot
+        midCooldown = 1;
       }
       prevMidFrame = frame;
       segments.push({

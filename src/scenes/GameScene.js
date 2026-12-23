@@ -195,7 +195,13 @@ import {
 } from '../logic/mining.js';
 import { canPlace, rectsOverlap } from '../logic/building.js';
 import { canStand, nextStance, getMoveSpeed, canJump } from '../logic/crouch.js';
-import { getFellResult, getFellDirection, buildTreeTrunkLayout } from '../logic/trees.js';
+import {
+  getFellResult,
+  getFellDirection,
+  buildTreeTrunkLayout,
+  getTrunkBaseVariant,
+  getTrunkBaseFrame,
+} from '../logic/trees.js';
 import {
   isBodyInLeaves,
   getLeafMovementFactors,
@@ -2434,6 +2440,7 @@ export default class GameScene extends Phaser.Scene {
       }
     }
     this.checkUnsupportedCropsAt(col, row);
+    this.updateTreeRootsAround(col, row);
     this.events.emit('tile-changed', { col, row, tileId });
   }
 
@@ -3086,21 +3093,26 @@ export default class GameScene extends Phaser.Scene {
           const tile = this.groundLayer.getTileAt(col, r);
           if (tile) tile.setAlpha(0);
         }
+        const isSolid = (id) => Boolean(TILE_BY_ID[id]?.solid);
+        const baseVariant = getTrunkBaseVariant(this.worldData, col, baseRow, isSolid);
         const layout = buildTreeTrunkLayout({
           trunkCol: col,
           baseRow,
           topRow,
           seed: WORLD_SEED,
           tileSize: TILE_SIZE,
+          baseVariant,
         });
         for (const seg of layout) {
           const texKey = seg.part === 'base' ? 'trunk_base' : seg.part === 'top' ? 'trunk_top' : 'trunk_mid';
-          const sprite = this.add.image(seg.x, seg.y, texKey, seg.part === 'mid' ? seg.frame : undefined).setOrigin(seg.originX, seg.originY).setFlipX(seg.flipX).setDepth(this.player.depth - 1);
+          const frame = seg.part === 'top' ? undefined : seg.frame;
+          const sprite = this.add.image(seg.x, seg.y, texKey, frame).setOrigin(seg.originX, seg.originY).setFlipX(seg.flipX).setDepth(this.player.depth - 1);
           const entry = {
             sprite,
             col: seg.col,
             row: seg.row,
             part: seg.part,
+            variant: seg.variant,
             frame: seg.frame,
             originX: seg.originX,
             originY: seg.originY,
@@ -3109,6 +3121,28 @@ export default class GameScene extends Phaser.Scene {
           this.trunkSprites.push(entry);
           this.trunkSpriteMap.set(`${seg.col},${seg.row}`, entry);
         }
+      }
+    }
+  }
+
+  updateTreeRootsAround(col, row) {
+    if (!this.trunkSpriteMap || !this.worldData) return;
+    const isSolid = (id) => Boolean(TILE_BY_ID[id]?.solid);
+    const candidates = [
+      [col + 1, row],
+      [col - 1, row],
+      [col + 1, row - 1],
+      [col - 1, row - 1],
+    ];
+    for (const [bc, br] of candidates) {
+      const entry = this.trunkSpriteMap.get(`${bc},${br}`);
+      if (!entry || entry.part !== 'base') continue;
+      const variant = getTrunkBaseVariant(this.worldData, bc, br, isSolid);
+      const frame = getTrunkBaseFrame(variant);
+      if (entry.frame !== frame) {
+        entry.frame = frame;
+        entry.variant = variant;
+        entry.sprite?.setFrame(frame);
       }
     }
   }
