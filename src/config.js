@@ -21,6 +21,11 @@ export const WORLD_TILES_H = 128;
 
 export const GRAVITY_Y = 900;
 export const PLAYER_SPEED = 140;
+export const PLAYER_GROUND_ACCEL = 1400;
+export const PLAYER_GROUND_DECEL = 1800;
+export const PLAYER_AIR_ACCEL = 900;
+export const PLAYER_AIR_DECEL = 600;
+export const PLAYER_CORNER_NUDGE_PX = 6;
 export const CRAWL_SPEED_FACTOR = 0.45;
 export const PLAYER_JUMP = 380;
 export const JUMP_ANIM_MIN_TIME = 0.18;

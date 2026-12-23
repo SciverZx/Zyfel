@@ -6,7 +6,13 @@ import {
   WORLD_SEED,
   WALL_LAYER_TINT,
   TREE_LEAF_SUPPORT_RADIUS,
-  PLAYER_SPEED, CRAWL_SPEED_FACTOR, PLAYER_JUMP, PLAYER_W, PLAYER_H,
+  PLAYER_SPEED,
+  PLAYER_GROUND_ACCEL,
+  PLAYER_GROUND_DECEL,
+  PLAYER_AIR_ACCEL,
+  PLAYER_AIR_DECEL,
+  PLAYER_CORNER_NUDGE_PX,
+  CRAWL_SPEED_FACTOR, PLAYER_JUMP, PLAYER_W, PLAYER_H,
   PLAYER_BODY_W, PLAYER_BODY_H, PLAYER_BODY_OFFSET_X, PLAYER_BODY_OFFSET_Y,
   CROUCH_BODY_W, CROUCH_BODY_H, CROUCH_BODY_OFFSET_X, CROUCH_BODY_OFFSET_Y,
   DEBUG_PHYSICS,
@@ -122,6 +128,7 @@ import {
   findSurfaceRow,
   TILE_AIR,
 } from '../logic/worldgen.js';
+import { stepHorizontalVelocity, computeCeilingCornerNudge } from '../logic/movement.js';
 import { TILES, SOLID_TILE_IDS, TILE_BY_ID } from '../data/tiles.js';
 import { TOOLS, getToolByItemId } from '../data/tools.js';
 import { ITEMS } from '../data/items.js';
@@ -1437,7 +1444,34 @@ export default class GameScene extends Phaser.Scene {
       : (c.right.isDown || k.D.isDown ? 1 : 0) - (c.left.isDown || k.A.isDown ? 1 : 0);
     const moveSpeed = getMoveSpeed(this.stance, PLAYER_SPEED, CRAWL_SPEED_FACTOR);
     if (!controlLocked) {
-      player.setVelocityX(dir * moveSpeed);
+      const nextVx = stepHorizontalVelocity({
+        currentVx: player.body.velocity.x,
+        targetVx: dir * moveSpeed,
+        dtSec: dt,
+        onGround,
+        groundAccel: PLAYER_GROUND_ACCEL,
+        groundDecel: PLAYER_GROUND_DECEL,
+        airAccel: PLAYER_AIR_ACCEL,
+        airDecel: PLAYER_AIR_DECEL,
+      });
+      player.setVelocityX(nextVx);
+    }
+
+    if (player.body.velocity.y < 0 && player.body.blocked.up) {
+      const nudge = computeCeilingCornerNudge({
+        bodyX: player.body.x,
+        bodyY: player.body.y,
+        bodyW: player.body.width,
+        tileSize: TILE_SIZE,
+        maxNudgePx: PLAYER_CORNER_NUDGE_PX,
+        isSolidAt: (col, row) => {
+          if (col < 0 || col >= WORLD_TILES_W || row < 0 || row >= WORLD_TILES_H) return true;
+          return isTileSolid(this.worldData[row][col]);
+        },
+      });
+      if (nudge !== 0) {
+        player.x += nudge;
+      }
     }
 
     const pointer = this.input.activePointer;
