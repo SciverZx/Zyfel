@@ -20,6 +20,9 @@ Status: `belum ada` -> `placeholder` -> `final`
 | tree_canopy | sprites/tree_canopy.png | 64x64 | 1 | kanopi lama (digantikan leaf_clump_large/small) | placeholder |
 | leaf_clump_large | sprites/leaf_clump_large.png | 72x72 (area 64x64 + margin 4px tiap sisi) | 3 | gumpalan daun besar 2x2 tile (3 variasi, latar transparan) | final |
 | leaf_clump_small | sprites/leaf_clump_small.png | 40x40 (area 32x32 + margin 4px tiap sisi) | 3 | gumpalan daun kecil 1x1 tile untuk detail/pinggiran (3 variasi, latar transparan) | final |
+| trunk_mid | sprites/trunk_mid.png | 32x32 | 3 | segmen batang tengah seamless (0 bersih, 1 mata kayu, 2 tunggul cabang) | placeholder |
+| trunk_base | sprites/trunk_base.png | 56x36 (area 32x32 + margin 12px kiri/kanan, 4px bawah) | 1 | pangkal batang dengan akar melebar kiri/kanan | placeholder |
+| trunk_top | sprites/trunk_top.png | 64x48 (area 32x32 + margin 16px kiri/kanan/atas) | 1 | ujung atas batang bercabang masuk ke daun | placeholder |
 
 ## Indeks tile (tiles/tileset.png, urut kiri ke kanan)
 | Indeks | Tile | Catatan |
