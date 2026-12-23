@@ -297,6 +297,22 @@ export default class GuideBookPanel {
     });
   }
 
+  handleKeyDown(event) {
+    if (!this.isOpen || event?.repeat) return false;
+    const code = event?.code;
+    if (code === 'KeyA' || code === 'ArrowLeft') {
+      if (event?.preventDefault) event.preventDefault();
+      this.flipTo(this.spreadIndex - 1);
+      return true;
+    }
+    if (code === 'KeyD' || code === 'ArrowRight') {
+      if (event?.preventDefault) event.preventDefault();
+      this.flipTo(this.spreadIndex + 1);
+      return true;
+    }
+    return false;
+  }
+
   handlePointerDown(pointer) {
     if (!this.isOpen) return;
     const x = pointer.x;

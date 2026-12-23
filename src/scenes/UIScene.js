@@ -306,6 +306,12 @@ export default class UIScene extends Phaser.Scene {
     };
     this.input.keyboard.on('keydown', this.onEscKeyDown);
 
+    this.onGuideBookKeyDown = (event) => {
+      if (!this.scene.isActive('UI') || !this.guideBookPanel?.isOpen) return;
+      this.guideBookPanel.handleKeyDown(event);
+    };
+    this.input.keyboard.on('keydown', this.onGuideBookKeyDown);
+
     this.input.on('pointerdown', (pointer) => {
       if (this.guideBookPanel?.isOpen) {
         this.guideBookPanel.handlePointerDown(pointer);
@@ -474,6 +480,10 @@ export default class UIScene extends Phaser.Scene {
         if (this.onEscKeyDown) {
           this.input.keyboard.off('keydown', this.onEscKeyDown);
           this.onEscKeyDown = null;
+        }
+        if (this.onGuideBookKeyDown) {
+          this.input.keyboard.off('keydown', this.onGuideBookKeyDown);
+          this.onGuideBookKeyDown = null;
         }
         this.input.keyboard.removeCapture([Phaser.Input.Keyboard.KeyCodes.TAB]);
       }
