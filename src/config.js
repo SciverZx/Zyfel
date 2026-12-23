@@ -365,6 +365,8 @@ export const MAP_COLORS = {
   furnace: '#d84838',
   torch: '#f8d040',
   coalOre: '#1a1410',
+  tinOre: '#d8b070',
+  ironOre: '#a8a8b8',
   player: '#f4f0e0',
   merchant: '#f8d040',
   border: '#a8a8b8',
@@ -377,3 +379,17 @@ export const COAL_VEIN_SIZE_MAX = 10;
 export const COAL_MIN_DEPTH = 10;
 export const COAL_MAX_DEPTH = 30;
 export const COAL_EXPOSED_RATIO = 0.4;
+
+export const TIN_VEIN_COUNT = 70;
+export const TIN_VEIN_SIZE_MIN = 4;
+export const TIN_VEIN_SIZE_MAX = 8;
+export const TIN_MIN_DEPTH = 14;
+export const TIN_MAX_DEPTH = 34;
+export const TIN_EXPOSED_RATIO = 0.3;
+
+export const IRON_VEIN_COUNT = 60;
+export const IRON_VEIN_SIZE_MIN = 4;
+export const IRON_VEIN_SIZE_MAX = 8;
+export const IRON_MIN_DEPTH = 26;
+export const IRON_MAX_DEPTH = 50;
+export const IRON_EXPOSED_RATIO = 0.25;

@@ -62,6 +62,8 @@ export const MARKET_PRICES = {
   regen_charm: { sell: 95, buy: null },
   merchant_ring: { sell: 150, buy: null },
   grappling_hook: { sell: 320, buy: null },
+  tin_ore: { sell: 9, buy: null },
+  iron_ore: { sell: 16, buy: null },
   [ZYFEL_CORE_ITEM_ID]: { sell: null, buy: ZYFEL_CORE_PRICE },
   coin: { sell: null, buy: null },
 };
