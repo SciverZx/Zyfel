@@ -47,7 +47,7 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [DONE] C6d. Animasi item mengambang saat diam
 - [DONE] C6c. SFX sintetis (Web Audio)
 - [DONE] C6e. Ayunan dan item terlihat saat jongkok dan crawl
-- [TODO] C7. Animasi player (idle, jalan, lompat/jatuh, serang, terluka) dari frame spritesheet
+- [DONE] C7. Animasi player (idle, jalan, lompat/jatuh, serang, terluka) dari frame spritesheet
 
 ## Fase D - Farming
 - [DONE] D1. Cangkul: tanah -> lahan olahan

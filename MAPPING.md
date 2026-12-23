@@ -236,7 +236,7 @@ Zyfel/
 |---|---|---|---|
 | **A — Fondasi** | 4/4 | A1–A4 | — |
 | **B — Dunia & Gerak** | 15/15 | B1, B1b–B1f, B2 (144.1 FPS / p95 7.0 ms), B3a–B3c, B4, B5, B6, B7, B8, B9, B10 | — |
-| **C — Inventory & Crafting** | 11/12 | C1–C6e, D5 | C7 (animasi serang/terluka lengkap dari spritesheet) |
+| **C — Inventory & Crafting** | 12/12 | C1–C6e, C7, D5 | — |
 | **D — Farming** | 4/4 | D1–D4 | — |
 | **E — Combat** | 10/10 | E1–E7 (termasuk E2b, E3b, E3c) | — |
 | **F — Ekonomi** | 6/6 | F1 (Sistem koin), F2 (NPC Pedagang + tombol `F`), F3 (`src/logic/market.js` + `tests/market.spec.js`), F4 (`src/logic/shop.js`, `src/ui/ShopPanel.js`, `tests/shop.spec.js`), F5 (`src/scenes/WinScene.js`), F6 (Zyfel Core 1.000 koin -> Win + smoke test) | — |
