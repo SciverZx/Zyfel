@@ -80,6 +80,7 @@ export function getTileMapColor(tileId, row, surfaceRow, colors = MAP_COLORS) {
     case 7: return colors.leaves;
     case 8: return colors.workbench;
     case 9: return colors.furnace;
+    case 10: return colors.torch;
     default: return colors.stone;
   }
 }

@@ -11,6 +11,7 @@ export const TILES = {
   leaves: { id: 7, key: 'leaves', solid: false, minable: false, material: null, hardness: 0, minTier: 0, drop: null },
   workbench: { id: 8, key: 'workbench', solid: false, minable: true, kind: 'axe', material: 'wood', hardness: 0.8, minTier: 0, drop: 'workbench' },
   furnace: { id: 9, key: 'furnace', solid: false, minable: true, kind: 'pickaxe', material: 'stone', hardness: 1.8, minTier: 1, drop: 'furnace' },
+  torch: { id: 10, key: 'torch', solid: false, minable: true, kind: 'any', material: 'wood', hardness: 0.2, minTier: 0, drop: 'torch', safeRadiusTiles: 4 },
 };
 
 export const TILE_BY_ID = Object.fromEntries(

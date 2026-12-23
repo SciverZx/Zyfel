@@ -26,4 +26,5 @@ export const ITEMS = {
   coal: { id: 'coal', name: 'Batu Bara', iconFrame: 24, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   canned_food: { id: 'canned_food', name: 'Makanan Kaleng', iconFrame: 25, maxStack: 16, healAmount: 40, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   golden_carrot: { id: 'golden_carrot', name: 'Wortel Emas', iconFrame: 26, maxStack: 16, healAmount: 100, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  torch: { id: 'torch', name: 'Obor', iconFrame: 27, maxStack: 99, placesTile: 10, heldStyle: 'block', grip: { x: 0.5, y: 0.5 } },
 };
