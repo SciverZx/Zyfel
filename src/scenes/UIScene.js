@@ -46,6 +46,7 @@ import {
   addPopupDelta,
   flushDuePopups,
 } from '../logic/coins.js';
+import ShopPanel from '../ui/ShopPanel.js';
 
 export default class UIScene extends Phaser.Scene {
   constructor() { super('UI'); }
@@ -252,8 +253,14 @@ export default class UIScene extends Phaser.Scene {
     this.tabKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.TAB);
     this.iKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.I);
     this.escKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
+    this.fKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.F);
+    this.shopPanel = new ShopPanel(this, this.gameScene);
 
     this.input.on('pointerdown', (pointer) => {
+      if (this.shopPanel?.isOpen) {
+        this.shopPanel.handlePointerDown(pointer);
+        return;
+      }
       if (!this.panelOpen || !this.gameScene || !this.gameScene.inventory) return;
       const hit = hitTestCombined(this.combinedLayout, pointer.x, pointer.y);
       const inv = this.gameScene.inventory;
@@ -273,6 +280,10 @@ export default class UIScene extends Phaser.Scene {
     });
 
     this.input.on('wheel', (pointer, _gameObjects, _dx, dy) => {
+      if (this.shopPanel?.isOpen) {
+        this.shopPanel.handleWheel(pointer, dy);
+        return;
+      }
       if (!this.panelOpen || dy === 0) return;
       const hit = hitTestCombined(this.combinedLayout, pointer.x, pointer.y);
       if (hit.area !== 'crafting') return;
@@ -300,15 +311,25 @@ export default class UIScene extends Phaser.Scene {
     this.refreshUI();
 
     this.onCoinsChanged = (payload) => this.handleCoinsChanged(payload);
+    this.onShopOpen = (payload) => this.shopPanel?.open(payload);
     if (this.gameScene?.events) {
       this.gameScene.events.on('coins-changed', this.onCoinsChanged);
+      this.gameScene.events.on('shop-open', this.onShopOpen);
     }
 
     this.events.once('shutdown', () => {
       if (this.gameScene?.events && this.onCoinsChanged) {
         this.gameScene.events.off('coins-changed', this.onCoinsChanged);
       }
+      if (this.gameScene?.events && this.onShopOpen) {
+        this.gameScene.events.off('shop-open', this.onShopOpen);
+      }
       this.onCoinsChanged = null;
+      this.onShopOpen = null;
+      if (this.shopPanel) {
+        this.shopPanel.destroy();
+        this.shopPanel = null;
+      }
       if (this.coinPopTween) {
         this.coinPopTween.stop();
         this.coinPopTween = null;
@@ -587,6 +608,9 @@ export default class UIScene extends Phaser.Scene {
       for (const item of res.flush) {
         this.spawnCoinPopup(item.delta);
       }
+    }
+    if (this.shopPanel?.isOpen) {
+      this.shopPanel.refresh();
     }
   }
 
@@ -879,7 +903,19 @@ export default class UIScene extends Phaser.Scene {
       }
     }
 
-    if (Phaser.Input.Keyboard.JustDown(this.tabKey) || Phaser.Input.Keyboard.JustDown(this.iKey)) {
+    this.shopPanel?.update(dt);
+
+    if (this.shopPanel?.isOpen) {
+      if (Phaser.Input.Keyboard.JustDown(this.escKey) || Phaser.Input.Keyboard.JustDown(this.fKey)) {
+        if (this.gameScene) {
+          this.gameScene.shopCloseCooldownUntilMs = (this.gameScene.gameClockMs ?? 0) + 200;
+        }
+        this.shopPanel.close();
+      } else if (Phaser.Input.Keyboard.JustDown(this.tabKey) || Phaser.Input.Keyboard.JustDown(this.iKey)) {
+        this.shopPanel.close();
+        this.togglePanel();
+      }
+    } else if (Phaser.Input.Keyboard.JustDown(this.tabKey) || Phaser.Input.Keyboard.JustDown(this.iKey)) {
       this.togglePanel();
     } else if (this.panelOpen && Phaser.Input.Keyboard.JustDown(this.escKey)) {
       this.closePanel();

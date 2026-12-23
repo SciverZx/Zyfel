@@ -241,6 +241,7 @@ import {
   canInteractWithMerchant,
   getMerchantAvoidRects,
 } from '../logic/merchant.js';
+import { createMarketState } from '../logic/market.js';
 
 export default class GameScene extends Phaser.Scene {
   constructor() { super('Game'); }
@@ -312,6 +313,8 @@ export default class GameScene extends Phaser.Scene {
       y: merchantPos.y,
     });
     this.merchantNear = false;
+    this.marketState = createMarketState(this.gameClockMs);
+    this.shopCloseCooldownUntilMs = 0;
 
     this.dropsGroup = this.physics.add.group();
     this.physics.add.collider(this.dropsGroup, this.groundLayer);
@@ -860,6 +863,9 @@ export default class GameScene extends Phaser.Scene {
       return true;
     }
     const uiScene = this.scene.get('UI');
+    if (uiScene?.shopPanel?.isOpen) {
+      return true;
+    }
     if (uiScene && uiScene.panelOpen && uiScene.combinedLayout) {
       return hitTestCombined(uiScene.combinedLayout, pointer.x, pointer.y).insidePanel;
     }
@@ -1408,7 +1414,11 @@ export default class GameScene extends Phaser.Scene {
       const canInteractMerchant = canInteractWithMerchant({
         near: this.merchantNear,
         isDead: isDead(this.playerHealth),
-        panelOpen: Boolean(uiSceneForMerchant?.panelOpen),
+        panelOpen: Boolean(
+          uiSceneForMerchant?.panelOpen ||
+          uiSceneForMerchant?.shopPanel?.isOpen ||
+          this.gameClockMs < this.shopCloseCooldownUntilMs
+        ),
         isDeadFlow: this.isDeadFlow,
       });
       this.merchant.update({
@@ -1463,7 +1473,7 @@ export default class GameScene extends Phaser.Scene {
     }
 
     const uiScene = this.scene.get('UI');
-    const panelOpen = Boolean(uiScene && uiScene.panelOpen);
+    const panelOpen = Boolean(uiScene && (uiScene.panelOpen || uiScene.shopPanel?.isOpen));
     const equippedSlot = this.inventory.slots[this.selectedSlot];
     const equippedItemId = equippedSlot?.itemId ?? null;
     const equippedItemDef = equippedItemId ? ITEMS[equippedItemId] : null;
