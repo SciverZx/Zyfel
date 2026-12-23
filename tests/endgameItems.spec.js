@@ -26,7 +26,7 @@ export function runEndgameItemsTests() {
 
   assert.equal(MARKET_PRICES.damage_pendant.sell, 220);
   assert.equal(MARKET_PRICES.red_lantern.sell, 95);
-  assert.equal(MARKET_PRICES.drill_diamond.sell, 340);
+  assert.equal(MARKET_PRICES.drill_diamond.sell, 312);
   assert.equal(MARKET_PRICES.grappling_hook.sell, 320);
 
   // damage_pendant

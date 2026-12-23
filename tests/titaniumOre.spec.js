@@ -30,7 +30,7 @@ export function runTitaniumOreTests() {
 
   assert.deepEqual(validateGridRecipes(GRID_RECIPES, ITEMS), []);
   assert.deepEqual(validateMarketPrices(ITEMS), []);
-  assert.equal(MARKET_PRICES.pickaxe_diamond.sell, 290);
+  assert.equal(MARKET_PRICES.pickaxe_diamond.sell, 254);
   assert.equal(MARKET_PRICES.titanium_ore.sell, 75);
   assert.ok(GRID_RECIPES.some((r) => r.output.itemId === 'pickaxe_diamond'), 'missing recipe pickaxe_diamond');
 

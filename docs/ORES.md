@@ -46,7 +46,7 @@ Setiap ore selalu bisa digali dengan pickaxe dari tier sebelumnya yang sudah bis
 
 ## 3. Referensi Harga Pasar Dasar (Acuan Keseimbangan)
 
-Patokan dari `src/logic/market.js` saat ini: `dirt=1`, `stone=2`, `wood=3`, `gel=4`, `copper_ore=8`, `bat_wing=10`, `carrot=12`, `pumpkin=35`, `pickaxe_copper=34`, `zyfel_core=3000` (beli).
+Patokan dari `src/logic/market.js` saat ini: `dirt=1`, `stone=2`, `wood=3`, `gel=4`, `copper_ore=8`, `bat_wing=10`, `carrot=12`, `pumpkin=35`, `pickaxe_copper=31`, `zyfel_core=3000` (beli).
 
 - Semua harga **jual** di bawah adalah harga dasar sebelum pengali pasar `0.6–1.4`.
 - Harga **beli** (jika dijual Pedagang) selalu mengikuti aturan anti-arbitrase: `buy > round(sell * 1.4)`.
