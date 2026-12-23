@@ -31,6 +31,13 @@ export const PLAYER_JUMP = 380;
 export const JUMP_ANIM_MIN_TIME = 0.18;
 export const FALL_SAFE_TILES = 6;
 export const FALL_DAMAGE_PER_TILE = 8;
+export const WALL_SLIDE_FALL_FACTOR = 0.2;
+export const WALL_SLIDE_ANIM_FPS = 4;
+export const WALL_SLIDE_CONTACT_X = 25;
+export const WALL_SLIDE_DUST_FOOT_Y = 50;
+export const WALL_SLIDE_DUST_INTERVAL_SEC = 0.12;
+export const WALL_SLIDE_DUST_COUNT = 2;
+export const WALL_SLIDE_SFX_INTERVAL_SEC = 0.18;
 export const REACH_TILES = 3;
 export const CAMERA_LERP = 0.1;
 export const SMOOTH_CAMERA_LERP = 1;
@@ -128,6 +135,7 @@ export const SFX_THROTTLE_MS = {
   step_dirt: 90,
   step_stone: 90,
   step_wood: 90,
+  wall_slide: 140,
   pickup: 30,
   swing: 120,
   slime_hop: 80,

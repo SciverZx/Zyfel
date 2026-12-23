@@ -40,6 +40,13 @@ import {
   JUMP_ANIM_MIN_TIME,
   FALL_SAFE_TILES,
   FALL_DAMAGE_PER_TILE,
+  WALL_SLIDE_FALL_FACTOR,
+  WALL_SLIDE_ANIM_FPS,
+  WALL_SLIDE_CONTACT_X,
+  WALL_SLIDE_DUST_FOOT_Y,
+  WALL_SLIDE_DUST_INTERVAL_SEC,
+  WALL_SLIDE_DUST_COUNT,
+  WALL_SLIDE_SFX_INTERVAL_SEC,
   GRAVITY_Y, SMOOTH_CAMERA_LERP,
   REACH_TILES,
   PLACE_COOLDOWN,
@@ -197,7 +204,14 @@ import {
 } from '../logic/mining.js';
 import { canPlace, rectsOverlap } from '../logic/building.js';
 import { canStand, nextStance, getMoveSpeed, canJump } from '../logic/crouch.js';
-import { createFallState, resetFallState, stepFallTracker } from '../logic/fallDamage.js';
+import { createFallState, resetFallState } from '../logic/fallDamage.js';
+import {
+  createWallSlideState,
+  resetWallSlideState,
+  stepWallSlide,
+  getWallSlideSpriteCenterX,
+  getWallSlideDustPoint,
+} from '../logic/wallSlide.js';
 import {
   getFellResult,
   getFellDirection,
@@ -374,6 +388,9 @@ export default class GameScene extends Phaser.Scene {
     this.gameOverAtMs = null;
     this.lastDamageSource = null;
     this.fallState = createFallState();
+    this.wallSlideState = createWallSlideState();
+    this.wallSlideDustTimer = 0;
+    this.wallSlideSfxTimer = 0;
 
     this.player = this.physics.add.sprite(spawnX, spawnY, 'player');
     this.player.setDepth(2);
@@ -381,6 +398,10 @@ export default class GameScene extends Phaser.Scene {
     this.player.body.setOffset(PLAYER_BODY_OFFSET_X, PLAYER_BODY_OFFSET_Y);
     this.player.setCollideWorldBounds(true);
     this.physics.add.collider(this.player, this.groundLayer);
+
+    this.wallSlideSprite = this.add.sprite(spawnX, spawnY, 'player_wall_slide', 0)
+      .setDepth(this.player.depth)
+      .setVisible(false);
 
     const merchantPos = findMerchantSpawnPos({
       world: this.worldData,
@@ -831,6 +852,7 @@ export default class GameScene extends Phaser.Scene {
     this.lastDamageSource = { kind: typeof opts.sourceKind === 'string' ? opts.sourceKind : null };
     this.playerHealth = result.health;
     if (!opts.noKnockback) {
+      this.stopWallSlideVisual();
       const fallbackDir = this.player?.flipX ? 1 : -1;
       const kb = getKnockback({
         sourceX: Number.isFinite(sourceX) ? sourceX : this.player.body.center.x,
@@ -847,6 +869,7 @@ export default class GameScene extends Phaser.Scene {
     this.player.setTint(0xd84838);
 
     if (result.killed) {
+      this.stopWallSlideVisual();
       if (!this.isDeadFlow) {
         this.isDeadFlow = true;
         this.gameOverAtMs = this.gameClockMs + GAMEOVER_DELAY_MS;
@@ -940,6 +963,7 @@ export default class GameScene extends Phaser.Scene {
     this.prevVelY = 0;
     this.stepAcc = 0;
     resetFallState(this.fallState);
+    this.stopWallSlideVisual();
     resetMiningState(this.miningState);
     this.resetCropRemoveState();
     this.targetOverlay?.clear();
@@ -1283,6 +1307,14 @@ export default class GameScene extends Phaser.Scene {
         frames: this.anims.generateFrameNumbers('player', { start: 10, end: 13 }),
         frameRate: 10,
         repeat: 0,
+      });
+    }
+    if (!this.anims.exists('player-wall-slide')) {
+      this.anims.create({
+        key: 'player-wall-slide',
+        frames: this.anims.generateFrameNumbers('player_wall_slide', { start: 0, end: 1 }),
+        frameRate: WALL_SLIDE_ANIM_FPS,
+        repeat: -1,
       });
     }
   }
@@ -1701,19 +1733,93 @@ export default class GameScene extends Phaser.Scene {
       }
     }
 
-    const fallRes = stepFallTracker(this.fallState, {
-      feetY: player.body.bottom,
+    const crouchHeldForWall = k.S.isDown || c.down.isDown;
+    const wallSlideRes = stepWallSlide({
+      wallState: this.wallSlideState,
+      fallState: this.fallState,
       onGround,
+      velY: player.body.velocity.y,
+      crouchHeld: crouchHeldForWall,
+      moveDir: controlLocked ? 0 : dir,
+      touchingLeft: Boolean(player.body.blocked.left),
+      touchingRight: Boolean(player.body.blocked.right),
       inLeaves: inLeavesNow,
+      feetY: player.body.bottom,
       tileSize: TILE_SIZE,
       safeTiles: FALL_SAFE_TILES,
       damagePerTile: FALL_DAMAGE_PER_TILE,
+      baseMaxFallSpeed: LEAF_BASE_MAX_FALL_SPEED,
+      slideSpeedFactor: WALL_SLIDE_FALL_FACTOR,
     });
-    if (fallRes.damage > 0) {
-      this.damagePlayer(fallRes.damage, player.body.center.x, {
+    if (wallSlideRes.grabDamage > 0) {
+      this.damagePlayer(wallSlideRes.grabDamage, player.body.center.x, {
         sourceKind: 'fall',
         noKnockback: true,
       });
+    } else if (wallSlideRes.landDamage > 0) {
+      this.damagePlayer(wallSlideRes.landDamage, player.body.center.x, {
+        sourceKind: 'fall',
+        noKnockback: true,
+      });
+    }
+
+    const wallSlideActive = wallSlideRes.active && !this.isDeadFlow && this.gameClockMs >= this.hurtAnimUntilMs;
+    if (wallSlideActive) {
+      if (player.body.velocity.y > wallSlideRes.clampedVelY) {
+        player.setVelocityY(wallSlideRes.clampedVelY);
+      }
+      this.setPlayerFacing(wallSlideRes.wallDir < 0);
+      this.jumpAnimTimer = 0;
+
+      if (this.wallSlideSprite) {
+        const wsCenterX = getWallSlideSpriteCenterX({
+          bodyLeft: player.body.left,
+          bodyRight: player.body.right,
+          wallDir: wallSlideRes.wallDir,
+          frameW: PLAYER_W,
+          contactX: WALL_SLIDE_CONTACT_X,
+        });
+        this.wallSlideSprite.setPosition(wsCenterX, player.y);
+        this.wallSlideSprite.setFlipX(wallSlideRes.wallDir < 0);
+        this.wallSlideSprite.setAlpha(player.alpha);
+        if (this.gameClockMs < this.hurtTintUntilMs) {
+          this.wallSlideSprite.setTint(0xd84838);
+        } else {
+          this.wallSlideSprite.clearTint();
+        }
+        this.wallSlideSprite.setVisible(true);
+        this.wallSlideSprite.anims.play('player-wall-slide', true);
+        player.setVisible(false);
+      }
+
+      const dustPoint = getWallSlideDustPoint({
+        bodyLeft: player.body.left,
+        bodyRight: player.body.right,
+        spriteTopY: player.y - PLAYER_H / 2,
+        wallDir: wallSlideRes.wallDir,
+        footY: WALL_SLIDE_DUST_FOOT_Y,
+      });
+      this.wallSlideDustTimer -= dt;
+      if (this.wallSlideDustTimer <= 0) {
+        const wallTileId = this.getWallContactTileId(wallSlideRes.wallDir, dustPoint.y);
+        this.spawnWallSlideDust(dustPoint.x, dustPoint.y, wallTileId, wallSlideRes.wallDir);
+        this.wallSlideDustTimer = WALL_SLIDE_DUST_INTERVAL_SEC;
+      }
+
+      this.wallSlideSfxTimer -= dt;
+      if (this.wallSlideSfxTimer <= 0 && this.sfx) {
+        this.sfx.play('wall_slide', { volume: 0.75, pitch: pickPitch(Math.random, 1, 0.08) });
+        this.wallSlideSfxTimer = WALL_SLIDE_SFX_INTERVAL_SEC;
+      }
+    } else {
+      if (this.wallSlideSprite?.visible) {
+        this.wallSlideSprite.setVisible(false);
+      }
+      if (!player.visible) {
+        player.setVisible(true);
+      }
+      this.wallSlideDustTimer = 0;
+      this.wallSlideSfxTimer = 0;
     }
 
     if (!this.prevOnGround && onGround && this.sfx) {
@@ -2177,7 +2283,7 @@ export default class GameScene extends Phaser.Scene {
 
   updateHeldItem(itemDef, swinging, isCrouch, swingProgress = 0) {
     if (!this.heldItemImage) return;
-    if (!itemDef) {
+    if (!itemDef || this.wallSlideState?.active) {
       this.heldItemImage.setVisible(false);
       return;
     }
@@ -2838,6 +2944,60 @@ export default class GameScene extends Phaser.Scene {
       entry.lifetime = DUST_LIFETIME_SEC * (0.7 + Math.random() * 0.5);
       entry.rect.setFillStyle(color, 1);
       entry.rect.setPosition(Math.round(x + offsetX), Math.round(y + offsetY));
+      entry.rect.setAlpha(1);
+      entry.rect.setVisible(true);
+    }
+  }
+
+  stopWallSlideVisual() {
+    resetWallSlideState(this.wallSlideState);
+    this.wallSlideDustTimer = 0;
+    this.wallSlideSfxTimer = 0;
+    if (this.wallSlideSprite) {
+      this.wallSlideSprite.setVisible(false);
+      this.wallSlideSprite.clearTint();
+    }
+    if (this.player) {
+      this.player.setVisible(true);
+    }
+  }
+
+  getWallContactTileId(wallDir, contactY) {
+    if (!this.player?.body || !this.worldData) return -1;
+    const probeX = wallDir < 0 ? this.player.body.left - 2 : this.player.body.right + 2;
+    const col = Math.floor(probeX / TILE_SIZE);
+    const row = Math.floor(contactY / TILE_SIZE);
+    if (col < 0 || col >= WORLD_TILES_W || row < 0 || row >= WORLD_TILES_H) return -1;
+    return this.worldData[row][col];
+  }
+
+  spawnWallSlideDust(x, y, tileId, wallDir) {
+    if (!this.dustPool || this.dustPool.length === 0) return;
+    const mat = getTileMaterial(tileId);
+    const palette = DUST_COLORS[mat] ?? DUST_COLORS.stone;
+    const awayDir = wallDir < 0 ? 1 : -1;
+    for (let i = 0; i < WALL_SLIDE_DUST_COUNT; i += 1) {
+      let entry = null;
+      for (let j = 0; j < this.dustPool.length; j += 1) {
+        const idx = (this.dustPoolCursor + j) % this.dustPool.length;
+        if (!this.dustPool[idx].active) {
+          entry = this.dustPool[idx];
+          this.dustPoolCursor = (idx + 1) % this.dustPool.length;
+          break;
+        }
+      }
+      if (!entry) {
+        entry = this.dustPool[this.dustPoolCursor];
+        this.dustPoolCursor = (this.dustPoolCursor + 1) % this.dustPool.length;
+      }
+      const color = palette[Math.floor(Math.random() * palette.length)];
+      entry.active = true;
+      entry.vx = awayDir * (18 + Math.random() * 28);
+      entry.vy = -(20 + Math.random() * 35);
+      entry.age = 0;
+      entry.lifetime = DUST_LIFETIME_SEC * (0.45 + Math.random() * 0.35);
+      entry.rect.setFillStyle(color, 1);
+      entry.rect.setPosition(Math.round(x + awayDir * Math.random() * 2), Math.round(y + (Math.random() - 0.5) * 4));
       entry.rect.setAlpha(1);
       entry.rect.setVisible(true);
     }

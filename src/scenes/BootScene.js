@@ -7,6 +7,7 @@ export default class BootScene extends Phaser.Scene {
   preload() {
     this.load.spritesheet('player', 'assets/sprites/player.png', { frameWidth: 32, frameHeight: 64 });
     this.load.spritesheet('player_crouch', 'assets/sprites/player_crouch.png', { frameWidth: 32, frameHeight: 64 });
+    this.load.spritesheet('player_wall_slide', 'assets/sprites/player_wall_slide.png', { frameWidth: 32, frameHeight: 64 });
     this.load.spritesheet('tileset', 'assets/tiles/tileset.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('items', 'assets/ui/items.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('crops', 'assets/sprites/crops.png', { frameWidth: 32, frameHeight: 32 });

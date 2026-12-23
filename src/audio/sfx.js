@@ -37,6 +37,7 @@ const SFX_NAMES = [
   'step_dirt',
   'step_stone',
   'step_wood',
+  'wall_slide',
   'ui_tick',
   'ui_open',
   'ui_close',
@@ -45,7 +46,7 @@ const SFX_NAMES = [
   'win',
 ];
 
-const LOW_PRIORITY = new Set(['swing', 'step_dirt', 'step_stone', 'step_wood', 'bat_flap']);
+const LOW_PRIORITY = new Set(['swing', 'step_dirt', 'step_stone', 'step_wood', 'wall_slide', 'bat_flap']);
 
 function loadSettings(defaultVolume) {
   try {
@@ -295,6 +296,9 @@ export function createSfx(game, config = {}) {
     },
     step_wood: (v, p) => {
       playNoise({ filterType: 'bandpass', freqStart: 750, q: 2, duration: 0.04, gainVal: 0.09 * v, pitch: p });
+    },
+    wall_slide: (v, p) => {
+      playNoise({ filterType: 'bandpass', freqStart: 950, freqEnd: 620, q: 1.6, duration: 0.11, gainVal: 0.055 * v, pitch: p });
     },
     ui_tick: (v, p) => {
       playTone({ type: 'triangle', freqStart: 1100, freqEnd: 900, duration: 0.03, gainVal: 0.12 * v, pitch: p });
