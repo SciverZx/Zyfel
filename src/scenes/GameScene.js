@@ -1615,10 +1615,7 @@ export default class GameScene extends Phaser.Scene {
     this.prevVelY = player.body.velocity.y;
     this.prevPlayerX = player.body.center.x;
 
-    const wantJump =
-      Phaser.Input.Keyboard.JustDown(c.up) ||
-      Phaser.Input.Keyboard.JustDown(k.W) ||
-      Phaser.Input.Keyboard.JustDown(k.SPACE);
+    const wantJump = c.up.isDown || k.W.isDown || k.SPACE.isDown;
     if (!controlLocked && wantJump && canJump(this.stance, onGround)) {
       player.setVelocityY(-PLAYER_JUMP);
       this.jumpAnimTimer = JUMP_ANIM_MIN_TIME;
