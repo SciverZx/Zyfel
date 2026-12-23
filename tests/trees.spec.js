@@ -3,6 +3,7 @@ import {
   getFellResult,
   buildTreeTrunkLayout,
   getFellDirection,
+  getOrphanedTrunkEntries,
   TRUNK_BASE_FRAMES,
   getTrunkBaseVariant,
   getTrunkBaseFrame,
@@ -268,4 +269,49 @@ test('trees: mata kayu dan tunggul cabang muncul jarang dan tidak berulang rapat
   const featureRatio = totalFeatures / totalMids;
   expect(featureRatio).toBeLessThan(0.3);
   expect(featureRatio).toBeGreaterThan(0);
+});
+
+test('trees: tebang di pangkal, tengah, dan puncak tidak menyisakan sprite batang di tile kosong', () => {
+  const simulateFellAndSync = (fellRow) => {
+    const world = createEmptyWorld(12, 12);
+    const col = 5;
+    const baseRow = 9;
+    const topRow = 5;
+    for (let r = topRow; r <= baseRow; r += 1) world[r][col] = TRUNK;
+    world[topRow - 1][col] = LEAVES;
+    world[topRow][col - 1] = LEAVES;
+    world[topRow][col + 1] = LEAVES;
+
+    const layout = buildTreeTrunkLayout({ trunkCol: col, baseRow, topRow, seed: 1337 });
+    const fell = getFellResult(world, col, fellRow, isTrunk, isLeaf, 2);
+
+    for (const t of fell.trunks) world[t.row][t.col] = TILE_AIR;
+    for (const l of fell.leaves) world[l.row][l.col] = TILE_AIR;
+
+    const orphaned = getOrphanedTrunkEntries(layout, world, isTrunk);
+    const orphanedKeys = new Set(orphaned.map((e) => `${e.col},${e.row}`));
+    const remaining = layout.filter((e) => !orphanedKeys.has(`${e.col},${e.row}`));
+
+    expect(getOrphanedTrunkEntries(remaining, world, isTrunk)).toEqual([]);
+    return { fell, remaining, world };
+  };
+
+  // 1. Tebang di pangkal: semua batang (termasuk base/akar & top/cabang) dan daun hilang
+  const atBase = simulateFellAndSync(9);
+  expect(atBase.fell.trunks.length).toBe(5);
+  expect(atBase.remaining).toEqual([]);
+  expect(atBase.fell.leaves.length).toBe(3);
+
+  // 2. Tebang di tengah: bagian atas + cabang + daun hilang; tunggul bawah + akar tetap ada
+  const atMid = simulateFellAndSync(7);
+  expect(atMid.fell.trunks.length).toBe(3);
+  expect(atMid.remaining.map((e) => e.part)).toEqual(['base', 'mid']);
+  expect(atMid.remaining.some((e) => e.part === 'top')).toBe(false);
+  expect(atMid.fell.leaves.length).toBe(3);
+
+  // 3. Tebang di puncak: hanya top/cabang atas dan daun tak tertopang hilang; batang & akar tetap utuh
+  const atTop = simulateFellAndSync(5);
+  expect(atTop.fell.trunks.length).toBe(1);
+  expect(atTop.remaining.map((e) => e.part)).toEqual(['base', 'mid', 'mid', 'mid']);
+  expect(atTop.remaining.some((e) => e.part === 'top')).toBe(false);
 });

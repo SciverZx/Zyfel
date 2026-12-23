@@ -2073,6 +2073,7 @@ export default class GameScene extends Phaser.Scene {
           }
           if (fell.trunks.length > 0) {
             this.spawnTreeFellEffect(fell, fallDir);
+            this.syncTreeTrunks();
             this.events.emit('tile-broken', { tileId: TILES.trunk.id, col, row });
           }
         } else {
@@ -2958,7 +2959,7 @@ export default class GameScene extends Phaser.Scene {
         const localY = entry.originY === 1
           ? (t.row - maxRow) * TILE_SIZE
           : (t.row - maxRow - 1) * TILE_SIZE;
-        const seg = this.add.image(localX, localY, texKey, entry.part === 'mid' ? entry.frame : undefined).setOrigin(entry.originX, entry.originY).setFlipX(entry.flipX);
+        const seg = this.add.image(localX, localY, texKey, entry.part === 'top' ? undefined : entry.frame).setOrigin(entry.originX, entry.originY).setFlipX(entry.flipX);
         fallContainer.add(seg);
       } else {
         const localY = (t.row - maxRow - 1) * TILE_SIZE + TILE_SIZE / 2;

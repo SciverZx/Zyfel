@@ -187,6 +187,13 @@ export function buildTreeTrunkLayout({
   return segments;
 }
 
+export function getOrphanedTrunkEntries(entries, world, isTrunk) {
+  if (!Array.isArray(entries) || !Array.isArray(world) || typeof isTrunk !== 'function') {
+    return [];
+  }
+  return entries.filter((entry) => !isTrunk(world[entry.row]?.[entry.col]));
+}
+
 export function getFellDirection(chopperX, treeX) {
   if (!Number.isFinite(chopperX) || !Number.isFinite(treeX)) return 1;
   return chopperX <= treeX ? 1 : -1;
