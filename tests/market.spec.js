@@ -39,6 +39,13 @@ test.describe('market logic (F3)', () => {
     expect(MARKET_PRICES.pumpkin_seed.buy).toBe(10);
     expect(MARKET_PRICES.zyfel_core.buy).toBe(3000);
     expect(MARKET_PRICES.zyfel_core.sell).toBeNull();
+
+    // Balancing batch 2: stick, torch, coal, axe, hoe
+    expect(MARKET_PRICES.stick.sell).toBe(1);
+    expect(MARKET_PRICES.torch.sell).toBe(1);
+    expect(MARKET_PRICES.coal.sell).toBe(4);
+    expect(MARKET_PRICES.axe.sell).toBe(6);
+    expect(MARKET_PRICES.hoe.sell).toBe(7);
   });
 
   test('pengali selalu di-clamp antara 0.6 sampai 1.4', () => {

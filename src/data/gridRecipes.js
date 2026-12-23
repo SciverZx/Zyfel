@@ -7,7 +7,7 @@ export const GRID_RECIPES = [
   },
   {
     id: 'stick',
-    output: { itemId: 'stick', count: 4 },
+    output: { itemId: 'stick', count: 2 },
     pattern: [
       'P',
       'P',

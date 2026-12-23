@@ -73,7 +73,7 @@ Konvensi resep grid:
 | Item | Resep Grid | Efek / Kegunaan di Game | Harga Jual |
 |---|---|---|---:|
 | **Bara Api / Batu Bara** (`coal`) | *(drop tambang)* | Bahan bakar furnace (jika furnace diaktifkan), bahan obor, blok bara, dan pengisian daya bor | `4` |
-| **Obor** (`torch`) ×4 | `2×2`: `C` / `S` (`C=coal`, `S=stick`) | Blok dekorasi non-solid yang bisa dipasang di gua; penanda rute terang di minimap dan memperkecil peluang spawn musuh dalam radius 4 tile | `2` |
+| **Obor** (`torch`) ×4 | `2×2`: `C` / `S` (`C=coal`, `S=stick`) | Blok dekorasi non-solid yang bisa dipasang di gua; penanda rute terang di minimap dan memperkecil peluang spawn musuh dalam radius 4 tile | `1` |
 | **Blok Bara** (`coal_block`) ×1 | `2×2`: `CC` / `CC` (`C=coal`) | Blok bangunan gelap solid; menyimpan 4 batu bara secara ringkas; bisa dipakai sebagai bahan bakar tahan lama (4× nilai `coal`) | `18` |
 | **Furnace** (`furnace`) ×1 | `3×3`: `BBB` / `B.B` / `BBB` (`B=stone`) *(diaktifkan batu bara)* | Station peleburan *(opsional, lihat Bagian 5)*: melebur 1 ore + `coal` → 1 ingot/bonus ×2 efisiensi jual | `20` |
 

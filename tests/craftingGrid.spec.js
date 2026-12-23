@@ -104,8 +104,8 @@ test.describe('craftingGrid', () => {
 
     const res = craftFromGrid(grid, 2, GRID_RECIPES, inv);
     expect(res.ok).toBe(true);
-    expect(res.output).toEqual({ itemId: 'stick', count: 4 });
-    expect(countItem(inv, 'stick')).toBe(4);
+    expect(res.output).toEqual({ itemId: 'stick', count: 2 });
+    expect(countItem(inv, 'stick')).toBe(2);
     expect(grid[0]).toEqual({ itemId: 'wood_block', count: 2 });
     expect(grid[2]).toBeNull();
   });
