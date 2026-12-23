@@ -177,8 +177,8 @@ import Slime from '../entities/Slime.js';
 import CaveBat from '../entities/CaveBat.js';
 import Merchant from '../entities/Merchant.js';
 import handAnchorsDefault from '../data/handAnchors.json';
-import { RECIPES } from '../data/recipes.js';
-import { validateRecipes } from '../logic/crafting.js';
+import { GRID_RECIPES } from '../data/gridRecipes.js';
+import { validateGridRecipes } from '../logic/craftingGrid.js';
 import {
   getTileAtPoint,
   isInReach,
@@ -291,7 +291,7 @@ import {
   getHotbarLayout,
   hitTestHotbar,
 } from '../logic/hotbar.js';
-import { hitTestCombined } from '../logic/craftingUi.js';
+import { hitTestInventoryAndCrafting } from '../logic/craftingGridUi.js';
 import {
   findMerchantSpawnPos,
   isPlayerNearMerchant,
@@ -420,7 +420,7 @@ export default class GameScene extends Phaser.Scene {
     this.attackDebugRect = null;
     this.attackDebugUntilMs = 0;
 
-    for (const err of validateRecipes(RECIPES, ITEMS)) {
+    for (const err of validateGridRecipes(GRID_RECIPES, ITEMS)) {
       console.error(`[Recipes] ${err}`);
     }
     for (const [kind, def] of Object.entries(ENEMIES)) {
@@ -1041,7 +1041,7 @@ export default class GameScene extends Phaser.Scene {
       return true;
     }
     if (uiScene && uiScene.panelOpen && uiScene.combinedLayout) {
-      return hitTestCombined(uiScene.combinedLayout, pointer.x, pointer.y).insidePanel;
+      return hitTestInventoryAndCrafting(uiScene.combinedLayout, pointer.x, pointer.y).insidePanel;
     }
     return false;
   }

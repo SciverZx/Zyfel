@@ -14,7 +14,7 @@ export const CROUCH_BODY_H = 28;
 export const CROUCH_BODY_OFFSET_X = 2;
 export const CROUCH_BODY_OFFSET_Y = (PLAYER_BODY_OFFSET_Y + PLAYER_BODY_H) - CROUCH_BODY_H;
 
-export const DEBUG_PHYSICS = true;
+export const DEBUG_PHYSICS = false;
 
 export const WORLD_TILES_W = 256;
 export const WORLD_TILES_H = 128;
@@ -88,11 +88,10 @@ export const INVENTORY_SLOT_SIZE = 40;
 export const INVENTORY_SLOT_GAP = 2;
 export const INVENTORY_PANEL_PADDING = 12;
 
-export const CRAFT_GRID_COLS = 2;
-export const CRAFT_GRID_ROWS = 4;
+export const INVENTORY_CRAFT_GRID_SIZE = 2;
 export const CRAFT_PANEL_GAP = 8;
+export const CRAFT_ARROW_GAP = 24;
 export const CRAFT_FEEDBACK_TIME = 1.2;
-export const CRAFT_DIM_ALPHA = 0.35;
 
 export const HAND_FALLBACK_ANCHOR = { x: 22, y: 38, angle: -10 };
 export const SWING_IMPACT_FRAME = 12;

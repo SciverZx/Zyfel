@@ -5,10 +5,8 @@ import {
   HOTBAR_SIZE,
   INVENTORY_SIZE,
   TILE_SIZE,
-  CRAFT_GRID_COLS,
-  CRAFT_GRID_ROWS,
+  INVENTORY_CRAFT_GRID_SIZE,
   CRAFT_FEEDBACK_TIME,
-  CRAFT_DIM_ALPHA,
   HP_BAR_COLORS,
   COIN_ITEM_ID,
   COIN_HUD_X,
@@ -23,21 +21,17 @@ import {
   COIN_COMPACT_THRESHOLD,
 } from '../config.js';
 import { ITEMS } from '../data/items.js';
-import { RECIPES } from '../data/recipes.js';
+import { GRID_RECIPES } from '../data/gridRecipes.js';
 import { getHotbarLayout } from '../logic/hotbar.js';
 import {
   leftClickSlot,
   rightClickSlot,
   returnHeldToInventory,
 } from '../logic/inventoryUi.js';
-import { craft } from '../logic/crafting.js';
 import {
-  clampScrollRow,
-  getCombinedLayout,
-  hitTestCombined,
-  getRecipeStatus,
-  getIngredientLines,
-} from '../logic/craftingUi.js';
+  getCombinedGridLayout,
+  hitTestInventoryAndCrafting,
+} from '../logic/craftingGridUi.js';
 import { getHpRatio, getHpLevel } from '../logic/combat.js';
 import {
   getCoinCount,
@@ -46,6 +40,7 @@ import {
   addPopupDelta,
   flushDuePopups,
 } from '../logic/coins.js';
+import CraftingGridView from '../ui/CraftingGridView.js';
 import ShopPanel from '../ui/ShopPanel.js';
 import MapPanel from '../ui/MapPanel.js';
 
@@ -58,8 +53,7 @@ export default class UIScene extends Phaser.Scene {
 
   create() {
     this.layout = getHotbarLayout(GAME_WIDTH, GAME_HEIGHT);
-    this.craftScrollRow = 0;
-    this.combinedLayout = getCombinedLayout(GAME_WIDTH, GAME_HEIGHT, RECIPES.length, this.craftScrollRow);
+    this.combinedLayout = getCombinedGridLayout(GAME_WIDTH, GAME_HEIGHT, INVENTORY_CRAFT_GRID_SIZE);
     this.panelLayout = this.combinedLayout.inventory;
     this.craftingLayout = this.combinedLayout.crafting;
 
@@ -70,11 +64,11 @@ export default class UIScene extends Phaser.Scene {
     this.panelOpen = false;
     this.heldItem = null;
     this.hoverSlot = -1;
-    this.hoverRecipe = -1;
+    this.hoverCraftCell = -1;
+    this.hoverCraftOutput = false;
     this.feedbackTextStr = '';
     this.feedbackTimer = 0;
-    this.flashRecipe = -1;
-    this.flashTimer = 0;
+    this.flashOutputTimer = 0;
 
     this.hpBarRect = { x: 8, y: 8, w: 124, h: 12 };
     this.hpBarGraphics = this.add.graphics().setDepth(100);
@@ -196,7 +190,6 @@ export default class UIScene extends Phaser.Scene {
         .setVisible(false);
     }
 
-    this.craftSlotGraphics = this.add.graphics().setDepth(111).setVisible(false);
     this.craftTitleText = this.add.text(
       Math.round(this.craftingLayout.title.x + this.craftingLayout.title.w / 2),
       this.craftingLayout.title.y + 4,
@@ -210,7 +203,12 @@ export default class UIScene extends Phaser.Scene {
       }
     ).setOrigin(0.5, 0).setDepth(112).setVisible(false);
 
-    this.craftViews = this.createSlotViews(this.craftingLayout.cells, 111, { showNumbers: false });
+    this.craftingGridView = new CraftingGridView(this, {
+      size: INVENTORY_CRAFT_GRID_SIZE,
+      layout: this.craftingLayout.grid,
+      recipes: GRID_RECIPES,
+      baseDepth: 111,
+    });
 
     this.feedbackText = this.add.text(
       Math.round(cp.x + cp.w / 2),
@@ -298,7 +296,7 @@ export default class UIScene extends Phaser.Scene {
         return;
       }
       if (!this.panelOpen || !this.gameScene || !this.gameScene.inventory) return;
-      const hit = hitTestCombined(this.combinedLayout, pointer.x, pointer.y);
+      const hit = hitTestInventoryAndCrafting(this.combinedLayout, pointer.x, pointer.y);
       const inv = this.gameScene.inventory;
 
       if (hit.area === 'inventory' && hit.slot !== -1) {
@@ -310,8 +308,23 @@ export default class UIScene extends Phaser.Scene {
         return;
       }
 
-      if (hit.area === 'crafting' && hit.recipeIndex !== -1 && pointer.leftButtonDown()) {
-        this.onCraftCellClick(hit.recipeIndex);
+      if (
+        (hit.area === 'crafting_grid' || hit.area === 'crafting_output') &&
+        this.craftingGridView
+      ) {
+        const res = this.craftingGridView.handlePointerDown(pointer, this.heldItem);
+        if (!res.handled) return;
+        this.heldItem = res.heldItem;
+        if (res.crafted) {
+          this.flashOutputTimer = 0.18;
+          this.playSfx('craft_ok');
+        } else if (res.reason === 'no_space') {
+          this.showFeedback('Tangan penuh');
+          this.playSfx('craft_fail');
+        } else if (res.reason === 'held_mismatch') {
+          this.showFeedback('Item berbeda');
+          this.playSfx('craft_fail');
+        }
       }
     });
 
@@ -334,24 +347,6 @@ export default class UIScene extends Phaser.Scene {
       }
       if (this.shopPanel?.isOpen) {
         this.shopPanel.handleWheel(pointer, dy);
-        return;
-      }
-      if (!this.panelOpen || dy === 0) return;
-      const hit = hitTestCombined(this.combinedLayout, pointer.x, pointer.y);
-      if (hit.area !== 'crafting') return;
-
-      const delta = dy > 0 ? 1 : -1;
-      const nextRow = clampScrollRow(
-        this.craftScrollRow + delta,
-        RECIPES.length,
-        CRAFT_GRID_COLS,
-        CRAFT_GRID_ROWS
-      );
-      if (nextRow !== this.craftScrollRow) {
-        this.craftScrollRow = nextRow;
-        this.combinedLayout = getCombinedLayout(GAME_WIDTH, GAME_HEIGHT, RECIPES.length, this.craftScrollRow);
-        this.panelLayout = this.combinedLayout.inventory;
-        this.craftingLayout = this.combinedLayout.crafting;
       }
     });
 
@@ -384,6 +379,10 @@ export default class UIScene extends Phaser.Scene {
       }
       this.onCoinsChanged = null;
       this.onShopOpen = null;
+      if (this.craftingGridView) {
+        this.craftingGridView.destroy();
+        this.craftingGridView = null;
+      }
       if (this.mapPanel) {
         this.mapPanel.destroy();
         this.mapPanel = null;
@@ -417,9 +416,9 @@ export default class UIScene extends Phaser.Scene {
       this.panelOpen = false;
       this.heldItem = null;
       this.hoverSlot = -1;
-      this.hoverRecipe = -1;
-      this.flashRecipe = -1;
-      this.flashTimer = 0;
+      this.hoverCraftCell = -1;
+      this.hoverCraftOutput = false;
+      this.flashOutputTimer = 0;
       this.feedbackTimer = 0;
       this.feedbackTextStr = '';
       this.gameScene = null;
@@ -427,30 +426,6 @@ export default class UIScene extends Phaser.Scene {
         this.input.enabled = true;
       }
     });
-  }
-
-  onCraftCellClick(recipeIndex) {
-    const recipe = RECIPES[recipeIndex];
-    if (!recipe || !this.gameScene || !this.gameScene.inventory) return;
-
-    if (this.heldItem) {
-      this.showFeedback('Letakkan item dulu');
-      this.playSfx('craft_fail');
-      return;
-    }
-
-    const res = craft(this.gameScene.inventory, recipe);
-    if (res.ok) {
-      this.flashRecipe = recipeIndex;
-      this.flashTimer = 0.18;
-      this.playSfx('craft_ok');
-    } else if (res.reason === 'missing') {
-      this.showFeedback('Bahan kurang');
-      this.playSfx('craft_fail');
-    } else if (res.reason === 'no_space') {
-      this.showFeedback('Tas penuh');
-      this.playSfx('craft_fail');
-    }
   }
 
   playSfx(name, opts) {
@@ -567,20 +542,12 @@ export default class UIScene extends Phaser.Scene {
 
     if (this.craftBgImage) this.craftBgImage.setVisible(visible);
     this.craftBgGraphics.setVisible(visible && !this.hasPanelTexture);
-    this.craftSlotGraphics.setVisible(visible);
     this.craftTitleText.setVisible(visible);
+    this.craftingGridView?.setVisible(visible);
 
     for (const v of this.panelViews) {
       if (v.bgSprite) v.bgSprite.setVisible(visible);
       if (v.numText) v.numText.setVisible(visible);
-      if (!visible) {
-        v.icon.setVisible(false);
-        v.countText.setVisible(false);
-      }
-    }
-
-    for (const v of this.craftViews) {
-      if (v.bgSprite) v.bgSprite.setVisible(visible);
       if (!visible) {
         v.icon.setVisible(false);
         v.countText.setVisible(false);
@@ -651,20 +618,33 @@ export default class UIScene extends Phaser.Scene {
     this.panelOpen = false;
     this.playSfx('ui_close');
     this.hoverSlot = -1;
-    this.hoverRecipe = -1;
-    this.flashRecipe = -1;
-    this.flashTimer = 0;
+    this.hoverCraftCell = -1;
+    this.hoverCraftOutput = false;
+    this.flashOutputTimer = 0;
     this.clearFeedback();
 
-    if (this.heldItem && this.gameScene && this.gameScene.inventory) {
-      const leftover = returnHeldToInventory(this.gameScene.inventory, this.heldItem);
+    const inv = this.gameScene?.inventory;
+    const dropAtPlayer = (item) => {
+      if (!item || !this.gameScene?.player) return;
+      const px = this.gameScene.player.body.center.x;
+      const py = this.gameScene.player.body.center.y;
+      const col = Math.floor(px / TILE_SIZE);
+      const row = Math.floor(py / TILE_SIZE);
+      this.gameScene.spawnDrop(col, row, item);
+    };
+
+    if (this.heldItem && inv) {
+      const leftover = returnHeldToInventory(inv, this.heldItem);
       this.heldItem = null;
-      if (leftover && this.gameScene.player) {
-        const px = this.gameScene.player.body.center.x;
-        const py = this.gameScene.player.body.center.y;
-        const col = Math.floor(px / TILE_SIZE);
-        const row = Math.floor(py / TILE_SIZE);
-        this.gameScene.spawnDrop(col, row, leftover);
+      if (leftover) {
+        dropAtPlayer(leftover);
+      }
+    }
+
+    if (this.craftingGridView && inv) {
+      const drops = this.craftingGridView.returnAllToInventory(inv);
+      for (const drop of drops) {
+        dropAtPlayer(drop);
       }
     }
 
@@ -805,29 +785,21 @@ export default class UIScene extends Phaser.Scene {
     if (!this.gameScene || !this.gameScene.inventory) return '';
     const { inventory, selectedSlot } = this.gameScene;
     const heldPart = this.heldItem ? `${this.heldItem.itemId}:${this.heldItem.count}` : '';
+    const craftSig = this.panelOpen && this.craftingGridView ? this.craftingGridView.getSignature() : '';
     const parts = [
       String(this.panelOpen ? 1 : 0),
       String(selectedSlot),
       String(this.hoverSlot),
-      String(this.hoverRecipe),
-      String(this.craftScrollRow),
-      String(this.flashRecipe),
+      String(this.hoverCraftCell),
+      String(this.hoverCraftOutput ? 1 : 0),
+      String(this.flashOutputTimer > 0 ? 1 : 0),
       this.feedbackTextStr,
       heldPart,
+      craftSig,
     ];
     for (let i = 0; i < INVENTORY_SIZE; i++) {
       const slot = inventory.slots[i];
       parts.push(slot ? `${slot.itemId}:${slot.count}` : '');
-    }
-    if (this.panelOpen) {
-      for (const cell of this.craftingLayout.cells) {
-        if (cell.recipeIndex === null) {
-          parts.push('e');
-        } else {
-          const st = getRecipeStatus(inventory, RECIPES[cell.recipeIndex]);
-          parts.push(st.state);
-        }
-      }
     }
     return parts.join('|');
   }
@@ -866,22 +838,11 @@ export default class UIScene extends Phaser.Scene {
         );
       }
 
-      const cg = this.craftSlotGraphics;
-      cg.clear();
-      for (let i = 0; i < this.craftingLayout.cells.length; i++) {
-        const cell = this.craftingLayout.cells[i];
-        const view = this.craftViews[i];
-        if (cell.recipeIndex === null) {
-          this.renderSlotView(cg, view, null, false, false, 1);
-          continue;
-        }
-        const recipe = RECIPES[cell.recipeIndex];
-        const status = getRecipeStatus(inventory, recipe);
-        const alpha = status.state === 'ok' ? 1 : CRAFT_DIM_ALPHA;
-        const isFlashed = cell.recipeIndex === this.flashRecipe;
-        const isHovered = cell.recipeIndex === this.hoverRecipe;
-        this.renderSlotView(cg, view, recipe.output, isFlashed, isHovered, alpha);
-      }
+      this.craftingGridView?.render(
+        this.hoverCraftCell,
+        this.hoverCraftOutput,
+        this.flashOutputTimer > 0
+      );
 
       if (this.feedbackTextStr) {
         this.feedbackText.setText(this.feedbackTextStr).setVisible(true);
@@ -906,22 +867,18 @@ export default class UIScene extends Phaser.Scene {
       this.heldCountText.setVisible(false);
     }
 
-    if (this.panelOpen && this.hoverRecipe >= 0 && RECIPES[this.hoverRecipe]) {
-      const recipe = RECIPES[this.hoverRecipe];
-      const outDef = ITEMS[recipe.output.itemId];
-      const outLabel = (outDef?.name ?? recipe.output.itemId) + (recipe.output.count > 1 ? ` x${recipe.output.count}` : '');
-      const entries = [{ text: outLabel, color: '#fff4c8' }];
-      const lines = getIngredientLines(inventory, recipe, ITEMS);
-      for (const ing of lines) {
-        entries.push({
-          text: `${ing.name} ${ing.have}/${ing.need}`,
-          color: ing.enough ? '#ffffff' : '#ff7070',
-        });
-      }
-      if (getRecipeStatus(inventory, recipe).state === 'no_space') {
-        entries.push({ text: 'Tas penuh', color: '#ff7070' });
-      }
-      this.setTooltipEntries(entries);
+    const craftOut = this.panelOpen && this.hoverCraftOutput ? this.craftingGridView?.getOutput() : null;
+    const craftCellItem = this.panelOpen && !this.heldItem && this.hoverCraftCell >= 0
+      ? this.craftingGridView?.getCellItem(this.hoverCraftCell)
+      : null;
+
+    if (craftOut) {
+      const outDef = ITEMS[craftOut.itemId];
+      const outLabel = (outDef?.name ?? craftOut.itemId) + (craftOut.count > 1 ? ` x${craftOut.count}` : '');
+      this.setTooltipEntries([{ text: outLabel, color: '#fff4c8' }]);
+    } else if (craftCellItem) {
+      const label = ITEMS[craftCellItem.itemId]?.name ?? craftCellItem.itemId;
+      this.setTooltipEntries([{ text: label, color: '#ffffff' }]);
     } else if (
       this.panelOpen &&
       !this.heldItem &&
@@ -976,11 +933,8 @@ export default class UIScene extends Phaser.Scene {
         this.feedbackTextStr = '';
       }
     }
-    if (this.flashTimer > 0) {
-      this.flashTimer = Math.max(0, this.flashTimer - dt);
-      if (this.flashTimer === 0) {
-        this.flashRecipe = -1;
-      }
+    if (this.flashOutputTimer > 0) {
+      this.flashOutputTimer = Math.max(0, this.flashOutputTimer - dt);
     }
 
     this.shopPanel?.update(dt);
@@ -1015,12 +969,14 @@ export default class UIScene extends Phaser.Scene {
 
     if (this.panelOpen) {
       const pointer = this.input.activePointer;
-      const hit = hitTestCombined(this.combinedLayout, pointer.x, pointer.y);
+      const hit = hitTestInventoryAndCrafting(this.combinedLayout, pointer.x, pointer.y);
       this.hoverSlot = hit.area === 'inventory' ? hit.slot : -1;
-      this.hoverRecipe = hit.area === 'crafting' ? hit.recipeIndex : -1;
+      this.hoverCraftCell = hit.area === 'crafting_grid' ? hit.cellIndex : -1;
+      this.hoverCraftOutput = hit.area === 'crafting_output';
     } else {
       this.hoverSlot = -1;
-      this.hoverRecipe = -1;
+      this.hoverCraftCell = -1;
+      this.hoverCraftOutput = false;
     }
 
     const hpSig = this.getHpSignature();
