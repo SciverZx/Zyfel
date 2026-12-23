@@ -91,6 +91,15 @@ export default class GuideBookPanel {
     this.container.add([this.navGraphics, this.prevText, this.nextText, this.closeText]);
 
     this.cardHitboxes = [];
+    this.itemHitboxes = [];
+    this.tooltipBg = uiScene.add.graphics().setDepth(170).setVisible(false);
+    this.tooltipText = uiScene.add.text(0, 0, '', {
+      fontFamily: 'monospace',
+      fontSize: '9px',
+      color: '#fff4c8',
+      stroke: '#14100c',
+      strokeThickness: 2,
+    }).setDepth(171).setVisible(false);
     this.feedbackText = uiScene.add.text(0, BOOK_H / 2 - 22, '', {
       fontFamily: 'monospace',
       fontSize: '9px',
@@ -128,6 +137,7 @@ export default class GuideBookPanel {
     }
     this.dimBg.setVisible(false);
     this.container.setVisible(false).setScale(1, 1);
+    this.hideTooltip();
     this.uiScene.playSfx?.('ui_close');
   }
 
@@ -135,6 +145,7 @@ export default class GuideBookPanel {
     const spread = getSpreadRecipes(this.recipes, nextIndex);
     if (spread.spreadIndex === this.spreadIndex) return;
     this.spreadIndex = spread.spreadIndex;
+    this.hideTooltip();
     if (this.flipTween) this.flipTween.stop();
     this.flipTween = this.uiScene.tweens.add({
       targets: this.dynamicGroup,
@@ -160,6 +171,8 @@ export default class GuideBookPanel {
   renderSpread() {
     this.dynamicGroup.removeAll(true);
     this.cardHitboxes = [];
+    this.itemHitboxes = [];
+    this.hideTooltip();
 
     const inv = this.gameScene?.inventory ?? null;
     const gridView = this.uiScene?.craftingGridView ?? null;
@@ -214,11 +227,22 @@ export default class GuideBookPanel {
           g.fillStyle(itemId ? 0xf4f0e0 : 0xd8b070, 1).fillRect(cx, cy, MINI_CELL, MINI_CELL);
           g.lineStyle(1, isMissingItem ? 0xd84838 : (itemId ? 0x4a2e1c : 0xb07840), 1)
             .strokeRect(cx + 0.5, cy + 0.5, MINI_CELL - 1, MINI_CELL - 1);
-          if (itemId && hasItemsTex && ITEMS[itemId]) {
-            const img = this.uiScene.add
-              .image(cx + MINI_CELL / 2, cy + MINI_CELL / 2, 'items', ITEMS[itemId].iconFrame)
-              .setDisplaySize(12, 12);
-            icons.push(img);
+          if (itemId && ITEMS[itemId]) {
+            this.itemHitboxes.push({
+              x: this.centerX + cx,
+              y: this.centerY + cy,
+              w: MINI_CELL,
+              h: MINI_CELL,
+              itemId,
+              label: ITEMS[itemId].name ?? itemId,
+              isMissing: isMissingItem,
+            });
+            if (hasItemsTex) {
+              const img = this.uiScene.add
+                .image(cx + MINI_CELL / 2, cy + MINI_CELL / 2, 'items', ITEMS[itemId].iconFrame)
+                .setDisplaySize(12, 12);
+              icons.push(img);
+            }
           }
         }
       }
@@ -238,6 +262,15 @@ export default class GuideBookPanel {
       g.fillStyle(0xd8b070, 1).fillRect(ox, oy, 28, 28);
       g.lineStyle(1, 0x4a2e1c, 1).strokeRect(ox + 0.5, oy + 0.5, 27, 27);
       const outDef = ITEMS[recipe.output.itemId];
+      this.itemHitboxes.push({
+        x: this.centerX + ox,
+        y: this.centerY + oy,
+        w: 28,
+        h: 28,
+        itemId: recipe.output.itemId,
+        label: (outDef?.name ?? recipe.output.itemId) + (recipe.output.count > 1 ? ` x${recipe.output.count}` : ''),
+        isMissing: false,
+      });
       if (hasItemsTex && outDef) {
         icons.push(
           this.uiScene.add
@@ -408,6 +441,57 @@ export default class GuideBookPanel {
     this.feedbackTimer = 1.4;
   }
 
+  hideTooltip() {
+    this.tooltipBg?.setVisible(false);
+    this.tooltipText?.setVisible(false);
+  }
+
+  updateTooltip() {
+    if (!this.isOpen || !this.tooltipBg || !this.tooltipText) {
+      this.hideTooltip();
+      return;
+    }
+    const pointer = this.uiScene?.input?.activePointer;
+    if (!pointer) {
+      this.hideTooltip();
+      return;
+    }
+    const px = Math.round(pointer.x);
+    const py = Math.round(pointer.y);
+    let hit = null;
+    for (const box of this.itemHitboxes) {
+      if (px >= box.x && px < box.x + box.w && py >= box.y && py < box.y + box.h) {
+        hit = box;
+        break;
+      }
+    }
+    if (!hit) {
+      this.hideTooltip();
+      return;
+    }
+
+    const label = hit.isMissing ? `${hit.label} (kurang)` : hit.label;
+    this.tooltipText
+      .setText(label)
+      .setColor(hit.isMissing ? '#ff9c8a' : '#fff4c8')
+      .setVisible(true);
+
+    const padX = 4;
+    const padY = 2;
+    const boxW = Math.ceil(this.tooltipText.width) + padX * 2;
+    const boxH = Math.ceil(this.tooltipText.height) + padY * 2;
+    const tx = Math.max(4, Math.min(px + 10, GAME_WIDTH - boxW - 4));
+    const ty = Math.max(4, Math.min(py - boxH - 4, GAME_HEIGHT - boxH - 4));
+
+    this.tooltipBg.clear();
+    this.tooltipBg.fillStyle(0x14100c, 0.95);
+    this.tooltipBg.fillRect(tx, ty, boxW, boxH);
+    this.tooltipBg.lineStyle(1, hit.isMissing ? 0xd84838 : 0x8a8298, 1);
+    this.tooltipBg.strokeRect(tx + 0.5, ty + 0.5, boxW - 1, boxH - 1);
+    this.tooltipBg.setVisible(true);
+    this.tooltipText.setPosition(tx + padX, ty + padY);
+  }
+
   update(dt) {
     if (this.feedbackTimer > 0) {
       this.feedbackTimer = Math.max(0, this.feedbackTimer - dt);
@@ -415,6 +499,7 @@ export default class GuideBookPanel {
         this.feedbackText.setVisible(false);
       }
     }
+    this.updateTooltip();
   }
 
   destroy() {
@@ -422,6 +507,8 @@ export default class GuideBookPanel {
       this.flipTween.stop();
       this.flipTween = null;
     }
+    this.tooltipBg?.destroy();
+    this.tooltipText?.destroy();
     this.dimBg?.destroy();
     this.container?.destroy();
     this.uiScene = null;
