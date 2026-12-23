@@ -17,6 +17,12 @@ import {
   DUST_SPEED_Y_MIN,
   DUST_SPEED_Y_MAX,
   DUST_COLORS,
+  CANOPY_SCALE,
+  LEAF_MAX_FALL_SPEED,
+  LEAF_RUSTLE_ANGLE_DEG,
+  LEAF_RUSTLE_SHIFT_PX,
+  LEAF_RUSTLE_DECAY,
+  LEAF_RUSTLE_FREQ,
   PLAYER_SPEED,
   PLAYER_GROUND_ACCEL,
   PLAYER_GROUND_DECEL,
@@ -634,6 +640,12 @@ export default class GameScene extends Phaser.Scene {
         }
         this.dustPool = [];
       }
+      if (this.canopySprites) {
+        for (const entry of this.canopySprites) {
+          entry.sprite?.destroy();
+        }
+        this.canopySprites = [];
+      }
       if (this.attackDebugGraphics) {
         this.attackDebugGraphics.destroy();
         this.attackDebugGraphics = null;
@@ -688,6 +700,7 @@ export default class GameScene extends Phaser.Scene {
     this.miningState = createMiningState();
     this.targetOverlay = this.add.graphics().setDepth(10);
     this.initDustPool();
+    this.initTreeCanopies();
     this.prevLeftDown = false;
 
     this.cursors = this.input.keyboard.createCursorKeys();
@@ -1764,6 +1777,7 @@ export default class GameScene extends Phaser.Scene {
     }
     this.updateDamageTexts();
     this.updateDustParticles(dt);
+    this.updateTreeCanopies(dt);
     this.updateAttackDebugOverlay();
 
     let hasValidDigTarget = false;
@@ -2301,6 +2315,9 @@ export default class GameScene extends Phaser.Scene {
       const placedTile = this.groundLayer.putTileAt(tileId, col, row);
       if (placedTile) {
         placedTile.setCollision(Boolean(TILE_BY_ID[tileId]?.solid));
+        if (tileId === TILES.leaves.id) {
+          placedTile.setAlpha(0);
+        }
       }
     }
     this.checkUnsupportedCropsAt(col, row);
@@ -2309,6 +2326,9 @@ export default class GameScene extends Phaser.Scene {
   removeTile(col, row, emitBreak = true) {
     const tileId = this.worldData[row][col];
     this.setTile(col, row, TILE_AIR);
+    if (tileId === TILES.leaves.id || tileId === TILES.trunk.id) {
+      this.syncTreeCanopies();
+    }
     if (emitBreak && tileId !== TILE_AIR) {
       this.events.emit('tile-broken', { tileId, col, row });
     }
@@ -2737,5 +2757,122 @@ export default class GameScene extends Phaser.Scene {
     this.attackDebugGraphics.fillRect(r.x, r.y, r.w, r.h);
     this.attackDebugGraphics.lineStyle(1, 0xf8e840, 0.9);
     this.attackDebugGraphics.strokeRect(r.x, r.y, r.w, r.h);
+  }
+
+  initTreeCanopies() {
+    this.canopySprites = [];
+    if (!this.worldData || !this.groundLayer) return;
+    const hasTex = this.textures?.exists('tree_canopy');
+    const leafId = TILES.leaves.id;
+    const trunkId = TILES.trunk.id;
+
+    for (let row = 0; row < WORLD_TILES_H; row += 1) {
+      for (let col = 0; col < WORLD_TILES_W; col += 1) {
+        const id = this.worldData[row][col];
+        if (id === leafId && hasTex) {
+          const tile = this.groundLayer.getTileAt(col, row);
+          if (tile) tile.setAlpha(0);
+        }
+        if (hasTex && id === trunkId && (row === 0 || this.worldData[row - 1][col] !== trunkId)) {
+          const baseX = col * TILE_SIZE + TILE_SIZE / 2;
+          const baseY = row * TILE_SIZE + TILE_SIZE / 2;
+          const sprite = this.add.image(baseX, baseY, 'tree_canopy')
+            .setScale(CANOPY_SCALE)
+            .setDepth(this.player.depth + 2);
+          const halfW = (64 * CANOPY_SCALE) / 2;
+          const halfH = (64 * CANOPY_SCALE) / 2;
+          this.canopySprites.push({
+            sprite,
+            col,
+            row,
+            baseX,
+            baseY,
+            halfW,
+            halfH,
+            rustle: 0,
+            phase: (col * 1.7 + row * 0.9) % (Math.PI * 2),
+          });
+        }
+      }
+    }
+  }
+
+  syncTreeCanopies() {
+    if (!this.canopySprites || !this.worldData) return;
+    const trunkId = TILES.trunk.id;
+    const leafId = TILES.leaves.id;
+    for (let i = this.canopySprites.length - 1; i >= 0; i -= 1) {
+      const entry = this.canopySprites[i];
+      const hasTrunk = this.worldData[entry.row]?.[entry.col] === trunkId;
+      let hasLeaf = false;
+      if (hasTrunk) {
+        for (let dy = -1; dy <= 1 && !hasLeaf; dy += 1) {
+          for (let dx = -2; dx <= 2; dx += 1) {
+            const rr = entry.row + dy;
+            const cc = entry.col + dx;
+            if (this.worldData[rr]?.[cc] === leafId) {
+              hasLeaf = true;
+              break;
+            }
+          }
+        }
+      }
+      if (!hasTrunk && !hasLeaf) {
+        entry.sprite?.destroy();
+        this.canopySprites.splice(i, 1);
+      }
+    }
+  }
+
+  isPlayerInLeaves() {
+    const body = this.player?.body;
+    if (!body || !this.worldData) return false;
+    const leafId = TILES.leaves.id;
+    const c0 = Math.max(0, Math.floor(body.x / TILE_SIZE));
+    const c1 = Math.min(WORLD_TILES_W - 1, Math.floor((body.x + body.width) / TILE_SIZE));
+    const r0 = Math.max(0, Math.floor(body.y / TILE_SIZE));
+    const r1 = Math.min(WORLD_TILES_H - 1, Math.floor((body.y + body.height) / TILE_SIZE));
+    for (let r = r0; r <= r1; r += 1) {
+      for (let c = c0; c <= c1; c += 1) {
+        if (this.worldData[r][c] === leafId) return true;
+      }
+    }
+    return false;
+  }
+
+  updateTreeCanopies(dtSec = 0) {
+    const body = this.player?.body;
+    const safeDt = Number.isFinite(dtSec) && dtSec > 0 ? Math.min(dtSec, 0.1) : 0;
+    const inLeaves = this.isPlayerInLeaves();
+    if (inLeaves && body && body.velocity.y > LEAF_MAX_FALL_SPEED) {
+      this.player.setVelocityY(LEAF_MAX_FALL_SPEED);
+    }
+    if (!this.canopySprites || this.canopySprites.length === 0) return;
+    const moving = Boolean(body && (Math.abs(body.velocity.x) > 5 || Math.abs(body.velocity.y) > 5));
+    const pcx = body ? body.center.x : 0;
+    const pcy = body ? body.center.y : 0;
+    const prx = body ? body.width / 2 : 0;
+    const pry = body ? body.height / 2 : 0;
+    const timeSec = this.gameClockMs / 1000;
+
+    for (const entry of this.canopySprites) {
+      if (moving && body) {
+        const overlap =
+          Math.abs(pcx - entry.baseX) < entry.halfW + prx &&
+          Math.abs(pcy - entry.baseY) < entry.halfH + pry;
+        if (overlap) {
+          entry.rustle = 1;
+        }
+      }
+      if (entry.rustle > 0.001) {
+        entry.rustle = Math.max(0, entry.rustle - LEAF_RUSTLE_DECAY * safeDt);
+        const wave = Math.sin(timeSec * LEAF_RUSTLE_FREQ + entry.phase);
+        entry.sprite.x = entry.baseX + wave * LEAF_RUSTLE_SHIFT_PX * entry.rustle;
+        entry.sprite.angle = wave * LEAF_RUSTLE_ANGLE_DEG * entry.rustle;
+      } else if (entry.sprite.x !== entry.baseX || entry.sprite.angle !== 0) {
+        entry.sprite.x = entry.baseX;
+        entry.sprite.angle = 0;
+      }
+    }
   }
 }

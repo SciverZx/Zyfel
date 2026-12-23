@@ -17,6 +17,7 @@ Status: `belum ada` -> `placeholder` -> `final`
 | ui_slot | ui/slot.png | 40x40 | 2 | 0 normal, 1 aktif | belum ada |
 | hud_icons | ui/hud_icons.png | 16x16 | 2 | 0 hati, 1 koin | belum ada |
 | logo | ui/logo.png | maks 256x96 | 1 | logo title | belum ada |
+| tree_canopy | sprites/tree_canopy.png | 64x64 | 1 | kanopi daun pohon di depan player (goyang saat dimasuki) | final |
 
 ## Indeks tile (tiles/tileset.png, urut kiri ke kanan)
 | Indeks | Tile | Catatan |

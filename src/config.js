@@ -298,3 +298,10 @@ export const DUST_COLORS = {
   ore: [0xf08838, 0x6a6a80, 0xf8d040],
   wood: [0x7a4a2a, 0xb07840, 0x2e5c2a],
 };
+
+export const CANOPY_SCALE = 2;
+export const LEAF_MAX_FALL_SPEED = 180;
+export const LEAF_RUSTLE_ANGLE_DEG = 5;
+export const LEAF_RUSTLE_SHIFT_PX = 2;
+export const LEAF_RUSTLE_DECAY = 5;
+export const LEAF_RUSTLE_FREQ = 24;
