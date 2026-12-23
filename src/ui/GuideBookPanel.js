@@ -9,6 +9,7 @@ import {
   autoFillRecipeIntoGrid,
 } from '../logic/guideBook.js';
 import { autoFillRecipeMaxIntoGrid } from '../logic/inventoryShortcuts.js';
+import { getItemTooltipEntries } from '../logic/itemTooltip.js';
 
 const BOOK_W = 504;
 const BOOK_H = 276;
@@ -470,9 +471,17 @@ export default class GuideBookPanel {
       return;
     }
 
-    const label = hit.isMissing ? `${hit.label} (kurang)` : hit.label;
+    const entries = getItemTooltipEntries(hit.itemId, 1, {
+      titleColor: hit.isMissing ? '#ff9c8a' : '#fff4c8',
+    });
+    if (hit.isMissing) {
+      entries[0] = { text: `${hit.label} (kurang)`, color: '#ff9c8a' };
+    } else if (hit.label && hit.label !== entries[0].text) {
+      entries[0] = { text: hit.label, color: '#fff4c8' };
+    }
+    const textBody = entries.map((e) => e.text).join('\n');
     this.tooltipText
-      .setText(label)
+      .setText(textBody)
       .setColor(hit.isMissing ? '#ff9c8a' : '#fff4c8')
       .setVisible(true);
 

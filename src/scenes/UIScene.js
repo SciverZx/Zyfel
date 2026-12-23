@@ -43,6 +43,7 @@ import {
   getCombinedGridLayout,
   hitTestInventoryAndCrafting,
 } from '../logic/craftingGridUi.js';
+import { getItemTooltipEntries } from '../logic/itemTooltip.js';
 import { shouldCloseWorkbench } from '../logic/workbench.js';
 import { shouldCloseFurnace } from '../logic/furnace.js';
 import {
@@ -1507,13 +1508,22 @@ export default class UIScene extends Phaser.Scene {
       ? this.craftingGridView?.getCellItem(this.hoverCraftCell)
       : null;
 
+    const equipHoverItem = this.panelOpen && !this.heldItem && this.hoverEquipSlot
+      ? this.gameScene?.equipment?.[this.hoverEquipSlot]
+      : null;
+
     if (craftOut) {
-      const outDef = ITEMS[craftOut.itemId];
-      const outLabel = (outDef?.name ?? craftOut.itemId) + (craftOut.count > 1 ? ` x${craftOut.count}` : '');
-      this.setTooltipEntries([{ text: outLabel, color: '#fff4c8' }]);
+      this.setTooltipEntries(
+        getItemTooltipEntries(craftOut.itemId, craftOut.count, { titleColor: '#fff4c8' })
+      );
     } else if (craftCellItem) {
-      const label = ITEMS[craftCellItem.itemId]?.name ?? craftCellItem.itemId;
-      this.setTooltipEntries([{ text: label, color: '#ffffff' }]);
+      this.setTooltipEntries(
+        getItemTooltipEntries(craftCellItem.itemId, 1, { titleColor: '#ffffff' })
+      );
+    } else if (equipHoverItem) {
+      this.setTooltipEntries(
+        getItemTooltipEntries(equipHoverItem.itemId, 1, { titleColor: '#fff4c8' })
+      );
     } else if (
       this.panelOpen &&
       !this.heldItem &&
@@ -1521,8 +1531,9 @@ export default class UIScene extends Phaser.Scene {
       inventory.slots[this.hoverSlot]
     ) {
       const itemId = inventory.slots[this.hoverSlot].itemId;
-      const label = ITEMS[itemId]?.name ?? itemId;
-      this.setTooltipEntries([{ text: label, color: '#ffffff' }]);
+      this.setTooltipEntries(
+        getItemTooltipEntries(itemId, 1, { titleColor: '#ffffff' })
+      );
     } else {
       this.hideTooltip();
     }
