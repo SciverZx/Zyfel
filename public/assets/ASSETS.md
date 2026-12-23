@@ -5,14 +5,14 @@ Status: `belum ada` -> `placeholder` -> `final`
 ## Daftar file
 | Key (Phaser) | File | Ukuran frame | Jumlah frame | Keterangan | Status |
 |---|---|---|---|---|---|
-| tileset | tiles/tileset.png | 32x32 | 16 (slot 16 horizontal) | tile dunia, indeks di bawah | final |
+| tileset | tiles/tileset.png | 32x32 | 18 (slot 18 horizontal) | tile dunia, indeks di bawah | final |
 | player | sprites/player.png | 32x64 | 15 | indeks frame di bawah | final |
 | player_crouch | sprites/player_crouch.png | 32x64 | 8 | 0-1 jongkok diam, 2-7 crawl | final |
 | slime | sprites/slime.png | 32x32 | 4 | 0-1 idle, 2 lompat, 3 mendarat | final |
 | cave_bat | sprites/cave_bat.png | 32x32 | 4 | 0-3 siklus kepak (0 naik tinggi, 1 setengah naik, 2 turun lebar, 3 setengah turun), badan diam di tengah sel | final |
 | merchant | sprites/merchant.png | 32x64 | 2 | idle | final |
 | crops | sprites/crops.png | 32x32 | 8 | frame 0-3 wortel, 4-7 labu, dasar tanaman di baris paling bawah sel | final |
-| items | ui/items.png | 32x32 | 38 (slot 40) | ikon item, indeks di bawah | final |
+| items | ui/items.png | 32x32 | 47 (slot 48) | ikon item, indeks di bawah | final |
 | guide_book_icon | ui/guide_book_icon.png | 20x20 | 1 | ikon tombol buku panduan resep | final |
 | guide_book_spread | ui/guide_book_spread.png | 504x276 | 1 | latar buku panduan resep 2 halaman terbuka | final |
 | ui_panel | ui/panel.png | 48x48 (9-slice 12px) | 1 | panel menu | belum ada |
@@ -45,6 +45,8 @@ Status: `belum ada` -> `placeholder` -> `final`
 | 13 | gold_block (blok emas) | solid, penyimpan nilai |
 | 14 | iron_fence (pagar besi) | non-solid, pembatas |
 | 15 | coal_ore (bijih batu bara) | dy 10-30, drop coal |
+| 16 | tin_ore (bijih timah) | recolor dari copper_ore (3), drop tin_ore |
+| 17 | iron_ore (bijih besi) | recolor dari copper_ore (3), drop iron_ore |
 
 Indeks "kosong/udara" = -1 di tilemap (tidak punya gambar).
 
@@ -89,4 +91,13 @@ Indeks "kosong/udara" = -1 di tilemap (tidak punya gambar).
 | | | 35 | regen_charm |
 | | | 36 | merchant_ring |
 | | | 37 | grappling_hook |
-| | | 38-39 | cadangan |
+| | | 38 | tin_ore |
+| | | 39 | iron_ore |
+| | | 40 | bronze_ingot |
+| | | 41 | iron_ingot |
+| | | 42 | pickaxe_bronze |
+| | | 43 | sword_bronze |
+| | | 44 | pickaxe_iron |
+| | | 45 | sword_iron |
+| | | 46 | iron_bucket |
+| | | 47 | cadangan |
