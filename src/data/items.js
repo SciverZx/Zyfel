@@ -52,4 +52,6 @@ export const ITEMS = {
   helmet_iron: { id: 'helmet_iron', name: 'Helm Besi', iconFrame: 50, maxStack: 1, equipSlot: 'head', armorSet: 'iron', defense: 1, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   chestplate_iron: { id: 'chestplate_iron', name: 'Baju Zirah Besi', iconFrame: 51, maxStack: 1, equipSlot: 'body', armorSet: 'iron', defense: 2, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   leggings_iron: { id: 'leggings_iron', name: 'Celana Besi', iconFrame: 52, maxStack: 1, equipSlot: 'legs', armorSet: 'iron', defense: 1, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  boots_bronze: { id: 'boots_bronze', name: 'Sepatu Perunggu', iconFrame: 53, maxStack: 1, equipSlot: 'feet', armorSet: 'bronze', defense: 1, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  boots_iron: { id: 'boots_iron', name: 'Sepatu Besi', iconFrame: 54, maxStack: 1, equipSlot: 'feet', armorSet: 'iron', defense: 1, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
 };

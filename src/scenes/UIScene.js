@@ -216,7 +216,7 @@ export default class UIScene extends Phaser.Scene {
       maxNumberCount: HOTBAR_SIZE,
     });
 
-    const equipLabels = { head: 'K', body: 'B', legs: 'L', accessory: 'A' };
+    const equipLabels = { head: 'K', body: 'B', legs: 'L', feet: 'S', accessory: 'A' };
     this.equipBgGraphics = this.add.graphics().setDepth(110).setVisible(false);
     this.equipSlotGraphics = this.add.graphics().setDepth(111).setVisible(false);
     this.equipTitleText = this.add.text(

@@ -242,4 +242,24 @@ export const GRID_RECIPES = [
     ],
     legend: { I: 'iron_ingot' },
   },
+  {
+    id: 'boots_bronze',
+    output: { itemId: 'boots_bronze', count: 1 },
+    pattern: [
+      'B.B',
+      'B.B',
+      '...',
+    ],
+    legend: { B: 'bronze_ingot' },
+  },
+  {
+    id: 'boots_iron',
+    output: { itemId: 'boots_iron', count: 1 },
+    pattern: [
+      'I.I',
+      'I.I',
+      '...',
+    ],
+    legend: { I: 'iron_ingot' },
+  },
 ];

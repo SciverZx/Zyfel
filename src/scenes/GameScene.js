@@ -421,6 +421,7 @@ export default class GameScene extends Phaser.Scene {
       head: this.add.sprite(spawnX, spawnY, 'armor_bronze_head_player', 0).setDepth(this.player.depth + 0.1).setVisible(false),
       body: this.add.sprite(spawnX, spawnY, 'armor_bronze_body_player', 0).setDepth(this.player.depth + 0.08).setVisible(false),
       legs: this.add.sprite(spawnX, spawnY, 'armor_bronze_legs_player', 0).setDepth(this.player.depth + 0.06).setVisible(false),
+      feet: this.add.sprite(spawnX, spawnY, 'armor_bronze_feet_player', 0).setDepth(this.player.depth + 0.07).setVisible(false),
     };
 
     const merchantPos = findMerchantSpawnPos({
@@ -899,7 +900,7 @@ export default class GameScene extends Phaser.Scene {
     const frameIndex = Number(active.frame?.name ?? 0);
     const isHurtTint = this.gameClockMs < this.hurtTintUntilMs;
 
-    for (const slot of ['head', 'body', 'legs']) {
+    for (const slot of ['head', 'body', 'legs', 'feet']) {
       const ov = this.armorOverlays[slot];
       if (!ov) continue;
       const armorSet = getArmorSetForSlot(this.equipment, slot, ITEMS);

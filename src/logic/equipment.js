@@ -1,13 +1,14 @@
 import { ITEMS } from '../data/items.js';
 import { addItem } from './inventory.js';
 
-export const EQUIPMENT_SLOTS = ['head', 'body', 'legs', 'accessory'];
+export const EQUIPMENT_SLOTS = ['head', 'body', 'legs', 'feet', 'accessory'];
 
 export function createEquipment() {
   return {
     head: null,
     body: null,
     legs: null,
+    feet: null,
     accessory: null,
   };
 }
@@ -37,7 +38,7 @@ export function getEquippedItemIds(equipment) {
 export function getTotalDefense(equipment, items = ITEMS) {
   if (!equipment || typeof equipment !== 'object') return 0;
   let total = 0;
-  for (const slot of ['head', 'body', 'legs']) {
+  for (const slot of ['head', 'body', 'legs', 'feet']) {
     const entry = equipment[slot];
     if (!entry || !entry.itemId) continue;
     const def = items ? items[entry.itemId] : null;

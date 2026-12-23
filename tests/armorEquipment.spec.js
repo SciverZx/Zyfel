@@ -36,9 +36,11 @@ export function runArmorEquipmentTests() {
     'helmet_bronze',
     'chestplate_bronze',
     'leggings_bronze',
+    'boots_bronze',
     'helmet_iron',
     'chestplate_iron',
     'leggings_iron',
+    'boots_iron',
   ];
   for (const id of armorIds) {
     assert.ok(ITEMS[id], `missing item ${id}`);
@@ -50,42 +52,47 @@ export function runArmorEquipmentTests() {
   // 2. Equip / Shift+click / swap / unequip
   const inv = createInventory(16);
   const eq = createEquipment();
-  assert.deepEqual(EQUIPMENT_SLOTS, ['head', 'body', 'legs', 'accessory']);
+  assert.deepEqual(EQUIPMENT_SLOTS, ['head', 'body', 'legs', 'feet', 'accessory']);
   assert.equal(getTotalDefense(eq, ITEMS), 0);
 
   addItem(inv, 'helmet_bronze', 1);
   addItem(inv, 'chestplate_bronze', 1);
   addItem(inv, 'leggings_bronze', 1);
+  addItem(inv, 'boots_bronze', 1);
   addItem(inv, 'regen_charm', 1);
   addItem(inv, 'chestplate_iron', 1);
 
   assert.equal(getEquipSlotForItem('helmet_bronze', ITEMS), 'head');
+  assert.equal(getEquipSlotForItem('boots_bronze', ITEMS), 'feet');
   assert.equal(getEquipSlotForItem('regen_charm', ITEMS), 'accessory');
   assert.equal(getEquipSlotForItem('dirt', ITEMS), null);
 
-  // Shift+click equips bronze full set + regen_charm
+  // Shift+click equips bronze full set (incl. boots) + regen_charm
   assert.equal(shiftClickSlot(inv, eq, 0).ok, true);
   assert.equal(shiftClickSlot(inv, eq, 1).ok, true);
   assert.equal(shiftClickSlot(inv, eq, 2).ok, true);
   assert.equal(shiftClickSlot(inv, eq, 3).ok, true);
-  assert.equal(getTotalDefense(eq, ITEMS), 3); // 1 + 1 + 1
+  assert.equal(shiftClickSlot(inv, eq, 4).ok, true);
+  assert.equal(getTotalDefense(eq, ITEMS), 4); // 1 + 1 + 1 + 1
   assert.equal(getArmorSetForSlot(eq, 'head', ITEMS), 'bronze');
+  assert.equal(getArmorSetForSlot(eq, 'feet', ITEMS), 'bronze');
   assert.deepEqual(getEquippedItemIds(eq), [
     'helmet_bronze',
     'chestplate_bronze',
     'leggings_bronze',
+    'boots_bronze',
     'regen_charm',
   ]);
 
   // Swap iron chestplate via Shift+click -> bronze chestplate goes back to inv
-  assert.equal(shiftClickSlot(inv, eq, 4).ok, true);
+  assert.equal(shiftClickSlot(inv, eq, 5).ok, true);
   assert.equal(eq.body.itemId, 'chestplate_iron');
   assert.equal(countItem(inv, 'chestplate_bronze'), 1);
-  assert.equal(getTotalDefense(eq, ITEMS), 4); // 1 (bronze head) + 2 (iron body) + 1 (bronze legs)
+  assert.equal(getTotalDefense(eq, ITEMS), 5); // 1 (head) + 2 (iron body) + 1 (legs) + 1 (boots)
 
   // Combat damage reduction vs fall damage (ignoreDefense)
-  assert.equal(calculateDamage(8, getTotalDefense(eq, ITEMS)), 4); // Slime 8 - 4 = 4
-  assert.equal(calculateDamage(6, getTotalDefense(eq, ITEMS)), 2); // Bat 6 - 4 = 2
+  assert.equal(calculateDamage(8, getTotalDefense(eq, ITEMS)), 3); // Slime 8 - 5 = 3
+  assert.equal(calculateDamage(6, getTotalDefense(eq, ITEMS)), 1); // Bat 6 - 5 = 1
   assert.equal(calculateDamage(12, 0), 12); // Fall damage ignores defense
 
   // Click slot validation (cannot put helmet in legs slot)
@@ -105,6 +112,7 @@ export function runArmorEquipmentTests() {
   assert.equal(penalty.lost, 20);
   assert.equal(eq.body.itemId, 'chestplate_iron');
   assert.equal(eq.legs.itemId, 'leggings_bronze');
+  assert.equal(eq.feet.itemId, 'boots_bronze');
   assert.equal(eq.accessory.itemId, 'regen_charm');
 
   // 4. Save/load serialization round-trip
@@ -119,9 +127,11 @@ export function runArmorEquipmentTests() {
   // 5. Layout & hit test
   const invLayout = getPanelLayout(640, 360);
   const eqLayout = getEquipmentLayout(invLayout);
-  assert.equal(eqLayout.slots.length, 4);
+  assert.equal(eqLayout.slots.length, 5);
   const headRect = eqLayout.slots[0];
   assert.equal(hitTestEquipment(eqLayout, headRect.x + 2, headRect.y + 2).slot, 'head');
+  const feetRect = eqLayout.slots[3];
+  assert.equal(hitTestEquipment(eqLayout, feetRect.x + 2, feetRect.y + 2).slot, 'feet');
 
   const combined = getCombinedGridLayout(640, 360, 2);
   assert.ok(combined.equipment);
