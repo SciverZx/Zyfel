@@ -1037,7 +1037,7 @@ export default class GameScene extends Phaser.Scene {
       return true;
     }
     const uiScene = this.scene.get('UI');
-    if (uiScene?.shopPanel?.isOpen || uiScene?.mapPanel?.isOpen) {
+    if (uiScene?.shopPanel?.isOpen || uiScene?.mapPanel?.isOpen || uiScene?.guideBookPanel?.isOpen) {
       return true;
     }
     if (uiScene && uiScene.panelOpen && uiScene.combinedLayout) {

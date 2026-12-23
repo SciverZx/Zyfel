@@ -43,6 +43,7 @@ import {
   flushDuePopups,
 } from '../logic/coins.js';
 import CraftingGridView from '../ui/CraftingGridView.js';
+import GuideBookPanel from '../ui/GuideBookPanel.js';
 import ShopPanel from '../ui/ShopPanel.js';
 import MapPanel from '../ui/MapPanel.js';
 
@@ -207,6 +208,18 @@ export default class UIScene extends Phaser.Scene {
       }
     ).setOrigin(0.5, 0).setDepth(112).setVisible(false);
 
+    this.guideBookBtnRect = { x: cp.x + cp.w - 30, y: cp.y + 10, w: 20, h: 20 };
+    if (this.textures.exists('guide_book_icon')) {
+      this.guideBookBtn = this.add
+        .image(this.guideBookBtnRect.x + 10, this.guideBookBtnRect.y + 10, 'guide_book_icon')
+        .setDepth(113)
+        .setVisible(false);
+    } else {
+      const g = this.add.graphics().setDepth(113).setVisible(false);
+      g.fillStyle(0x7a4a2a, 1).fillRect(0, 0, 20, 20);
+      this.guideBookBtn = g;
+    }
+
     this.craftingGridView = new CraftingGridView(this, {
       size: INVENTORY_CRAFT_GRID_SIZE,
       layout: this.craftingLayout.grid,
@@ -259,6 +272,7 @@ export default class UIScene extends Phaser.Scene {
     this.fKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.F);
     this.shopPanel = new ShopPanel(this, this.gameScene);
     this.mapPanel = new MapPanel(this, this.gameScene);
+    this.guideBookPanel = new GuideBookPanel(this, this.gameScene);
 
     this.onTabKeyDown = (event) => {
       if (event?.code !== 'Tab') return;
@@ -274,7 +288,9 @@ export default class UIScene extends Phaser.Scene {
       if (event?.repeat) return;
       if (!this.scene.isActive('UI')) return;
 
-      if (this.mapPanel?.isOpen) {
+      if (this.guideBookPanel?.isOpen) {
+        this.guideBookPanel.close();
+      } else if (this.mapPanel?.isOpen) {
         this.mapPanel.close();
       } else if (this.shopPanel?.isOpen) {
         if (this.shopOpenedThisFrame) return;
@@ -291,6 +307,10 @@ export default class UIScene extends Phaser.Scene {
     this.input.keyboard.on('keydown', this.onEscKeyDown);
 
     this.input.on('pointerdown', (pointer) => {
+      if (this.guideBookPanel?.isOpen) {
+        this.guideBookPanel.handlePointerDown(pointer);
+        return;
+      }
       if (this.mapPanel?.isOpen) {
         this.mapPanel.handlePointerDown(pointer);
         return;
@@ -300,6 +320,18 @@ export default class UIScene extends Phaser.Scene {
         return;
       }
       if (!this.panelOpen || !this.gameScene || !this.gameScene.inventory) return;
+      const br = this.guideBookBtnRect;
+      if (
+        br &&
+        pointer.leftButtonDown() &&
+        pointer.x >= br.x &&
+        pointer.x < br.x + br.w &&
+        pointer.y >= br.y &&
+        pointer.y < br.y + br.h
+      ) {
+        this.guideBookPanel?.open();
+        return;
+      }
       const hit = hitTestInventoryAndCrafting(this.combinedLayout, pointer.x, pointer.y);
       const inv = this.gameScene.inventory;
 
@@ -407,6 +439,10 @@ export default class UIScene extends Phaser.Scene {
       this.onWorkbenchOpen = null;
       this.onTileBroken = null;
       this.activeWorkbench = null;
+      if (this.guideBookPanel) {
+        this.guideBookPanel.destroy();
+        this.guideBookPanel = null;
+      }
       if (this.craftingGridView) {
         this.craftingGridView.destroy();
         this.craftingGridView = null;
@@ -571,6 +607,7 @@ export default class UIScene extends Phaser.Scene {
     if (this.craftBgImage) this.craftBgImage.setVisible(visible);
     this.craftBgGraphics.setVisible(visible && !this.hasPanelTexture);
     this.craftTitleText.setVisible(visible);
+    this.guideBookBtn?.setVisible(visible);
     this.craftingGridView?.setVisible(visible);
 
     for (const v of this.panelViews) {
@@ -662,6 +699,12 @@ export default class UIScene extends Phaser.Scene {
       Math.round(this.craftingLayout.title.x + this.craftingLayout.title.w / 2),
       this.craftingLayout.title.y + 4
     );
+    this.guideBookBtnRect = { x: cp.x + cp.w - 30, y: cp.y + 10, w: 20, h: 20 };
+    if (this.guideBookBtn) {
+      if (typeof this.guideBookBtn.setPosition === 'function') {
+        this.guideBookBtn.setPosition(this.guideBookBtnRect.x + 10, this.guideBookBtnRect.y + 10);
+      }
+    }
     this.feedbackText.setPosition(Math.round(cp.x + cp.w / 2), cp.y + cp.h + 4);
     this.drawPanelBackgrounds();
   }
@@ -734,6 +777,9 @@ export default class UIScene extends Phaser.Scene {
 
   closePanel() {
     if (!this.panelOpen) return;
+    if (this.guideBookPanel?.isOpen) {
+      this.guideBookPanel.close();
+    }
     this.panelOpen = false;
     this.activeWorkbench = null;
     this.playSfx('ui_close');
@@ -1052,6 +1098,7 @@ export default class UIScene extends Phaser.Scene {
     }
 
     this.shopPanel?.update(dt);
+    this.guideBookPanel?.update(dt);
 
     if (Phaser.Input.Keyboard.JustDown(this.mKey)) {
       if (this.mapPanel?.isOpen) {

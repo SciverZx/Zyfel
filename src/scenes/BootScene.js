@@ -15,6 +15,8 @@ export default class BootScene extends Phaser.Scene {
     this.load.spritesheet('merchant', 'assets/sprites/merchant.png', { frameWidth: 32, frameHeight: 64 });
     this.load.spritesheet('leaf_clump_large', 'assets/sprites/leaf_clump_large.png', { frameWidth: 72, frameHeight: 72 });
     this.load.spritesheet('leaf_clump_small', 'assets/sprites/leaf_clump_small.png', { frameWidth: 40, frameHeight: 40 });
+    this.load.image('guide_book_icon', 'assets/ui/guide_book_icon.png');
+    this.load.image('guide_book_spread', 'assets/ui/guide_book_spread.png');
   }
 
   create() {
