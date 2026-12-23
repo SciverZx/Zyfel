@@ -1,4 +1,4 @@
-import { GAME_WIDTH, GAME_HEIGHT, COIN_COMPACT_THRESHOLD } from '../config.js';
+import { GAME_WIDTH, GAME_HEIGHT, COIN_COMPACT_THRESHOLD, ZYFEL_CORE_ITEM_ID } from '../config.js';
 import { ITEMS } from '../data/items.js';
 import { formatCoins, getCoinCount } from '../logic/coins.js';
 import { recoverMarket } from '../logic/market.js';
@@ -432,6 +432,10 @@ export default class ShopPanel {
       if (res.ok) {
         this.gameScene.marketState = res.marketState;
         this.gameScene.checkCoinChange();
+        if (itemId === ZYFEL_CORE_ITEM_ID && typeof this.gameScene.openWinScreen === 'function') {
+          this.gameScene.openWinScreen();
+          return;
+        }
         const name = ITEMS[itemId]?.name ?? itemId;
         this.showFeedback(`Beli ${name} (-${res.total})`, '#ffe066');
       } else if (res.reason === 'insufficient_coins') {

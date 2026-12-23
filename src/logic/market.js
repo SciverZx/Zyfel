@@ -5,6 +5,8 @@ import {
   MARKET_SELL_IMPACT,
   MARKET_RECOVERY_PER_MIN,
   MARKET_SPREAD,
+  ZYFEL_CORE_ITEM_ID,
+  ZYFEL_CORE_PRICE,
 } from '../config.js';
 import { ITEMS } from '../data/items.js';
 
@@ -15,6 +17,8 @@ export {
   MARKET_SELL_IMPACT,
   MARKET_RECOVERY_PER_MIN,
   MARKET_SPREAD,
+  ZYFEL_CORE_ITEM_ID,
+  ZYFEL_CORE_PRICE,
 };
 
 const TREND_EPSILON = 0.005;
@@ -39,7 +43,7 @@ export const MARKET_PRICES = {
   hoe: { sell: 14, buy: null },
   sword_wood: { sell: 14, buy: null },
   sword_copper: { sell: 52, buy: null },
-  zyfel_core: { sell: null, buy: 1000 },
+  [ZYFEL_CORE_ITEM_ID]: { sell: null, buy: ZYFEL_CORE_PRICE },
   coin: { sell: null, buy: null },
 };
 

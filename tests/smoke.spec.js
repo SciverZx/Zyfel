@@ -956,3 +956,78 @@ test('NPC Pedagang, interaksi F, dan siklus hidup (F2)', async ({ page }) => {
 
   expect(errors).toEqual([]);
 });
+
+test('beli Zyfel Core di toko -> WinScene -> kembali ke Title -> mulai bersih (F5/F6)', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+
+  await page.goto('/');
+  await page.waitForFunction(() => window.__game && window.__game.scene.isActive('Title'), null, { timeout: 10000 });
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(
+    () => window.__game && window.__game.scene.isActive('Game') && window.__game.scene.isActive('UI'),
+    null,
+    { timeout: 10000 }
+  );
+  await page.waitForTimeout(300);
+
+  // Beri 1.000 koin lalu buka toko dan beli Zyfel Core
+  await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game');
+    const ui = window.__game.scene.getScene('UI');
+    g.earnCoins(1000);
+    g.checkCoinChange();
+    g.events.emit('shop-open', { merchantId: 'merchant_1', name: 'Pedagang', x: 0, y: 0 });
+    ui.shopPanel.executeAction('zyfel_core');
+  });
+
+  await page.waitForFunction(() => window.__game && window.__game.scene.isActive('Win'), null, { timeout: 5000 });
+  const winState = await page.evaluate(() => ({
+    winActive: window.__game.scene.isActive('Win'),
+    gamePaused: window.__game.scene.isPaused('Game'),
+    uiPaused: window.__game.scene.isPaused('UI'),
+  }));
+  expect(winState).toEqual({ winActive: true, gamePaused: true, uiPaused: true });
+
+  // Tunggu delay input WinScene lalu kembali ke Title
+  await page.waitForTimeout(700);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.__game && window.__game.scene.isActive('Title'), null, { timeout: 5000 });
+
+  // Mulai game baru dan pastikan state bersih
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(
+    () => window.__game && window.__game.scene.isActive('Game') && window.__game.scene.isActive('UI'),
+    null,
+    { timeout: 10000 }
+  );
+  await page.waitForTimeout(300);
+
+  const freshState = await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game');
+    const ui = window.__game.scene.getScene('UI');
+    const coreCount = g.inventory.slots
+      .filter((s) => s && s.itemId === 'zyfel_core')
+      .reduce((acc, s) => acc + s.count, 0);
+    const coinCount = g.inventory.slots
+      .filter((s) => s && s.itemId === 'coin')
+      .reduce((acc, s) => acc + s.count, 0);
+    return {
+      winActive: window.__game.scene.isActive('Win'),
+      shopOpen: Boolean(ui.shopPanel?.isOpen),
+      panelOpen: Boolean(ui.panelOpen),
+      coreCount,
+      coinCount,
+    };
+  });
+  expect(freshState).toEqual({
+    winActive: false,
+    shopOpen: false,
+    panelOpen: false,
+    coreCount: 0,
+    coinCount: 0,
+  });
+
+  expect(errors).toEqual([]);
+});
