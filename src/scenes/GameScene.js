@@ -1425,7 +1425,8 @@ export default class GameScene extends Phaser.Scene {
         canShowPrompt: canInteractMerchant,
         playerCenterX: player.body.center.x,
       });
-      if (canInteractMerchant && Phaser.Input.Keyboard.JustDown(k.F)) {
+      const fJustDown = Phaser.Input.Keyboard.JustDown(k.F);
+      if (canInteractMerchant && fJustDown) {
         this.sfx?.play('ui_open');
         this.merchant.interact();
       }

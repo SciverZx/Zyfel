@@ -310,8 +310,14 @@ export default class UIScene extends Phaser.Scene {
     this.lastHpSignature = this.getHpSignature();
     this.refreshUI();
 
+    this.shopOpenedThisFrame = false;
     this.onCoinsChanged = (payload) => this.handleCoinsChanged(payload);
-    this.onShopOpen = (payload) => this.shopPanel?.open(payload);
+    this.onShopOpen = (payload) => {
+      this.shopPanel?.open(payload);
+      this.shopOpenedThisFrame = true;
+      this.fKey?.reset();
+      this.escKey?.reset();
+    };
     if (this.gameScene?.events) {
       this.gameScene.events.on('coins-changed', this.onCoinsChanged);
       this.gameScene.events.on('shop-open', this.onShopOpen);
@@ -906,7 +912,9 @@ export default class UIScene extends Phaser.Scene {
     this.shopPanel?.update(dt);
 
     if (this.shopPanel?.isOpen) {
-      if (Phaser.Input.Keyboard.JustDown(this.escKey) || Phaser.Input.Keyboard.JustDown(this.fKey)) {
+      if (this.shopOpenedThisFrame) {
+        this.shopOpenedThisFrame = false;
+      } else if (Phaser.Input.Keyboard.JustDown(this.escKey) || Phaser.Input.Keyboard.JustDown(this.fKey)) {
         if (this.gameScene) {
           this.gameScene.shopCloseCooldownUntilMs = (this.gameScene.gameClockMs ?? 0) + 200;
         }
