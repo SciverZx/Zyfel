@@ -76,7 +76,7 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [DONE] F6. Zyfel Core di toko (1.000 koin) -> scene Win
 
 ## Fase G - UI & alur
-- [TODO] G1. Menu Title lengkap (Mulai, Keluar)
+- [DONE] G1. Menu Title lengkap (Mulai, Keluar)
 - [TODO] G2. Menu Pause (Esc)
 - [TODO] G3. Ganti placeholder UI dengan aset final
 
