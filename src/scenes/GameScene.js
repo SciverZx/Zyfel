@@ -237,6 +237,8 @@ import {
   getAttackProfile,
 } from '../logic/meleeCombat.js';
 import {
+  DEFAULT_SWING_TIME,
+  getEffectiveSwingTime,
   shouldSwing,
   getAnchor,
   getHeldTransform,
@@ -1709,7 +1711,7 @@ export default class GameScene extends Phaser.Scene {
     const wantSwing = this.swingState.active ? canChain : rawWantSwing;
 
     const lockedItemDef = this.swingState.active && this.swingItemId ? ITEMS[this.swingItemId] : equippedItemDef;
-    const activeSwingTime = lockedItemDef?.swingTime ?? 0.35;
+    const activeSwingTime = getEffectiveSwingTime(lockedItemDef, DEFAULT_SWING_TIME);
     const stepRes = stepSwingState(this.swingState, {
       wantSwing,
       dtSec: dt,
@@ -1721,13 +1723,8 @@ export default class GameScene extends Phaser.Scene {
     const swingVisualActive = this.swingState.active || stepRes.completed;
     let activeItemDef = lockedItemDef;
     if (stepRes.started) {
-      if (!stepRes.completed) {
-        this.swingItemId = equippedItemId;
-        activeItemDef = equippedItemDef;
-      } else if (equippedItemDef?.heldStyle === 'tool' || equippedItemDef?.heldStyle === 'weapon') {
-        this.swingItemId = equippedItemId;
-        activeItemDef = equippedItemDef;
-      }
+      this.swingItemId = equippedItemId;
+      activeItemDef = equippedItemDef;
       if (bufferValid) {
         this.swingBufferUntilMs = 0;
       }
@@ -1765,7 +1762,7 @@ export default class GameScene extends Phaser.Scene {
       player.anims.stop();
       player.setTexture('player', 14);
     } else if (this.swingState.active && !isCrouch) {
-      const animSwingTime = activeItemDef?.swingTime ?? 0.35;
+      const animSwingTime = getEffectiveSwingTime(activeItemDef, DEFAULT_SWING_TIME);
       const attackAnim = this.anims.get('attack');
       if (attackAnim) {
         attackAnim.frameRate = 4 / animSwingTime;
@@ -2034,47 +2031,46 @@ export default class GameScene extends Phaser.Scene {
     if (!stepRes) return;
     const { started, completed, progress, prevProgress } = stepRes;
     const wrapped = started && completed;
+    const prevId = prevItemDef?.id ?? null;
+    const prevStyle = prevItemDef?.heldStyle ?? 'hand';
+    const nextId = nextItemDef?.id ?? null;
+    const nextStyle = nextItemDef?.heldStyle ?? 'hand';
 
     if (wrapped) {
-      if (prevItemDef && !this.swingImpactEmitted && didCrossImpact(prevProgress, progress, SWING_IMPACT_AT, { wrapped: true })) {
+      if (!this.swingImpactEmitted && didCrossImpact(prevProgress, progress, SWING_IMPACT_AT, { wrapped: true })) {
         this.swingImpactEmitted = true;
         this.events.emit('swing-impact', {
-          itemId: prevItemDef.id,
-          style: prevItemDef.heldStyle,
+          itemId: prevId,
+          style: prevStyle,
           hasTarget,
           tileId,
         });
       }
       this.swingImpactEmitted = false;
-      if (nextItemDef) {
-        this.events.emit('swing-start', {
-          itemId: nextItemDef.id,
-          style: nextItemDef.heldStyle,
-        });
-      }
+      this.events.emit('swing-start', {
+        itemId: nextId,
+        style: nextStyle,
+      });
       return;
     }
 
     if (started) {
       this.swingImpactEmitted = false;
-      if (nextItemDef) {
-        this.events.emit('swing-start', {
-          itemId: nextItemDef.id,
-          style: nextItemDef.heldStyle,
-        });
-      }
+      this.events.emit('swing-start', {
+        itemId: nextId,
+        style: nextStyle,
+      });
     }
 
     if (
-      prevItemDef &&
       !this.swingImpactEmitted &&
       (this.swingState.active || completed) &&
       didCrossImpact(prevProgress, progress, SWING_IMPACT_AT, { wrapped: false })
     ) {
       this.swingImpactEmitted = true;
       this.events.emit('swing-impact', {
-        itemId: prevItemDef.id,
-        style: prevItemDef.heldStyle,
+        itemId: prevId,
+        style: prevStyle,
         hasTarget,
         tileId,
       });

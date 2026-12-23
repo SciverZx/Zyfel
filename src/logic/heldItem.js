@@ -5,14 +5,16 @@ export function getSwingProgress(elapsed, swingTime) {
   return (elapsed % swingTime) / swingTime;
 }
 
-export function shouldSwing({ style, leftDown, overUI, panelOpen, holdingItem }) {
-  return (
-    (style === 'tool' || style === 'weapon') &&
-    Boolean(leftDown) &&
-    !overUI &&
-    !panelOpen &&
-    !holdingItem
-  );
+export const DEFAULT_SWING_TIME = 0.35;
+
+export function getEffectiveSwingTime(itemDef, fallback = DEFAULT_SWING_TIME) {
+  return Number.isFinite(itemDef?.swingTime) && itemDef.swingTime > 0
+    ? itemDef.swingTime
+    : fallback;
+}
+
+export function shouldSwing({ leftDown, overUI, panelOpen, holdingItem }) {
+  return Boolean(leftDown) && !overUI && !panelOpen && !holdingItem;
 }
 
 export function getAnchor(data, sheetKey, frameIndex, fallback = HAND_FALLBACK_ANCHOR) {

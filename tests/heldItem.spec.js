@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import {
+  DEFAULT_SWING_TIME,
+  getEffectiveSwingTime,
   getSwingProgress,
   shouldSwing,
   getAnchor,
@@ -17,6 +19,9 @@ import {
   didCrossImpact,
 } from '../src/logic/heldItem.js';
 import { ITEMS } from '../src/data/items.js';
+import { TOOLS, getToolByItemId } from '../src/data/tools.js';
+import { canMine, getMineTime } from '../src/logic/mining.js';
+import { getAttackProfile } from '../src/logic/meleeCombat.js';
 
 const handAnchors = JSON.parse(
   fs.readFileSync(new URL('../src/data/handAnchors.json', import.meta.url), 'utf8')
@@ -93,16 +98,17 @@ test('heldItem: validateAnchors lolos untuk handAnchors.json asli dan menangkap 
   expect(errs.length).toBeGreaterThanOrEqual(4);
 });
 
-test('heldItem: shouldSwing hanya true untuk tool/weapon saat aksi dunia valid', () => {
-  expect(shouldSwing({ style: 'tool', leftDown: true, overUI: false, panelOpen: false, holdingItem: false })).toBe(true);
-  expect(shouldSwing({ style: 'weapon', leftDown: true, overUI: false, panelOpen: false, holdingItem: false })).toBe(true);
+test('heldItem: shouldSwing true untuk semua item dan tangan kosong saat aksi dunia valid', () => {
+  for (const style of ['tool', 'weapon', 'block', 'item', 'hand', null, undefined]) {
+    expect(shouldSwing({ style, leftDown: true, overUI: false, panelOpen: false, holdingItem: false })).toBe(true);
+  }
 
-  expect(shouldSwing({ style: 'block', leftDown: true, overUI: false, panelOpen: false, holdingItem: false })).toBe(false);
-  expect(shouldSwing({ style: 'item', leftDown: true, overUI: false, panelOpen: false, holdingItem: false })).toBe(false);
   expect(shouldSwing({ style: 'tool', leftDown: false, overUI: false, panelOpen: false, holdingItem: false })).toBe(false);
+  expect(shouldSwing({ style: 'block', leftDown: false, overUI: false, panelOpen: false, holdingItem: false })).toBe(false);
+  expect(shouldSwing({ style: null, leftDown: false, overUI: false, panelOpen: false, holdingItem: false })).toBe(false);
   expect(shouldSwing({ style: 'tool', leftDown: true, overUI: true, panelOpen: false, holdingItem: false })).toBe(false);
-  expect(shouldSwing({ style: 'tool', leftDown: true, overUI: false, panelOpen: true, holdingItem: false })).toBe(false);
-  expect(shouldSwing({ style: 'tool', leftDown: true, overUI: false, panelOpen: false, holdingItem: true })).toBe(false);
+  expect(shouldSwing({ style: 'item', leftDown: true, overUI: false, panelOpen: true, holdingItem: false })).toBe(false);
+  expect(shouldSwing({ style: 'weapon', leftDown: true, overUI: false, panelOpen: false, holdingItem: true })).toBe(false);
 });
 
 test('heldItem: getFloatOffset periodik dengan fase dy dan dAngle benar', () => {
@@ -367,4 +373,26 @@ test('heldItem E2b: simulasi tahan 1 detik (swingTime 0.24) dan 1000 siklus acak
     }
   }
   expect(rImpacts).toBe(rExpected);
+});
+
+test('heldItem: getEffectiveSwingTime memakai swingTime item atau DEFAULT_SWING_TIME', () => {
+  expect(getEffectiveSwingTime(ITEMS.sword_copper)).toBe(ITEMS.sword_copper.swingTime);
+  expect(getEffectiveSwingTime(ITEMS.dirt)).toBe(DEFAULT_SWING_TIME);
+  expect(getEffectiveSwingTime(ITEMS.carrot_seed)).toBe(DEFAULT_SWING_TIME);
+  expect(getEffectiveSwingTime(null)).toBe(DEFAULT_SWING_TIME);
+  expect(getEffectiveSwingTime({ swingTime: 0 })).toBe(DEFAULT_SWING_TIME);
+  expect(getEffectiveSwingTime({ swingTime: -1 })).toBe(DEFAULT_SWING_TIME);
+});
+
+test('heldItem: damage, knockback, tier alat, dan waktu gali tidak berubah untuk item non-senjata & tangan kosong', () => {
+  const handProfile = getAttackProfile(null, ITEMS);
+  for (const id of ['dirt', 'stone', 'wood', 'wood_block', 'carrot_seed', 'pumpkin_seed', 'gel', 'coin']) {
+    expect(getAttackProfile(id, ITEMS)).toEqual(handProfile);
+    const tool = getToolByItemId(id) ?? TOOLS.hand;
+    expect(tool).toBe(TOOLS.hand);
+    expect(getMineTime(0, tool)).toBe(getMineTime(0, TOOLS.hand));
+    expect(canMine(2, tool)).toBe(false);
+  }
+  expect(getAttackProfile('sword_copper', ITEMS).damage).toBe(12);
+  expect(getAttackProfile('pickaxe_copper', ITEMS).damage).toBe(4);
 });
