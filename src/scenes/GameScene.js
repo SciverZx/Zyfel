@@ -1499,7 +1499,8 @@ export default class GameScene extends Phaser.Scene {
     }
 
     const onGround = player.body.blocked.down;
-    const crouchHeld = c.down.isDown || k.S.isDown;
+    const guideBookOpen = Boolean(this.scene.get('UI')?.guideBookPanel?.isOpen);
+    const crouchHeld = !guideBookOpen && (c.down.isDown || k.S.isDown);
     const isTileSolid = (id) => Boolean(TILE_BY_ID[id]?.solid);
     const standAllowed = canStand(
       this.worldData,
@@ -1527,7 +1528,8 @@ export default class GameScene extends Phaser.Scene {
       this.stanceDebugText.setText(`stance: ${this.stance}`);
     }
 
-    const controlLocked = this.gameClockMs < this.hurtControlLockUntilMs;
+    const hurtLocked = this.gameClockMs < this.hurtControlLockUntilMs;
+    const controlLocked = hurtLocked || guideBookOpen;
     const dir = controlLocked
       ? 0
       : (c.right.isDown || k.D.isDown ? 1 : 0) - (c.left.isDown || k.A.isDown ? 1 : 0);
@@ -1539,7 +1541,9 @@ export default class GameScene extends Phaser.Scene {
       fallFactor: LEAF_FALL_FACTOR,
     });
     const moveSpeed = getMoveSpeed(this.stance, PLAYER_SPEED, CRAWL_SPEED_FACTOR) * leafFactors.move;
-    if (!controlLocked) {
+    if (guideBookOpen && !hurtLocked) {
+      player.setVelocityX(0);
+    } else if (!controlLocked) {
       const nextVx = stepHorizontalVelocity({
         currentVx: player.body.velocity.x,
         targetVx: dir * moveSpeed,
