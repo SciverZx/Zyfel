@@ -143,6 +143,8 @@ import {
   LEAF_PARTICLE_MAX_FALL_VY,
   LEAF_PARTICLE_SWAY_AMP,
   LEAF_PARTICLE_SWAY_FREQ,
+  MINIMAP_MARGIN_Y,
+  MINIMAP_HEIGHT_PX,
 } from '../config.js';
 import { createSfx } from '../audio/sfx.js';
 import {
@@ -737,7 +739,7 @@ export default class GameScene extends Phaser.Scene {
     this.prevLeftDown = false;
 
     this.cursors = this.input.keyboard.createCursorKeys();
-    this.keys = this.input.keyboard.addKeys('W,A,S,D,SPACE,M,F,G,Z,X,V,B,N,C,T,K,U,J');
+    this.keys = this.input.keyboard.addKeys('W,A,S,D,SPACE,F,G,Z,X,V,B,N,L,C,T,K,U,J');
     this.escKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
     this.numKeys = [
       this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ONE),
@@ -754,14 +756,14 @@ export default class GameScene extends Phaser.Scene {
     this.input.on('wheel', (_pointer, _gameObjects, _dx, dy) => {
       if (dy === 0) return;
       const uiScene = this.scene.get('UI');
-      if (uiScene && (uiScene.panelOpen || uiScene.shopPanel?.isOpen)) {
+      if (uiScene && (uiScene.panelOpen || uiScene.shopPanel?.isOpen || uiScene.mapPanel?.isOpen)) {
         return;
       }
       const step = dy > 0 ? 1 : -1;
       this.selectHotbarSlot(cycleSlot(this.selectedSlot, step, HOTBAR_SIZE));
     });
 
-    this.hudText = this.add.text(6, 46, 'A/D gerak, W/Spasi lompat, 1-9/Scroll hotbar\nKlik kiri gali, Klik kanan pasang, M mute', {
+    this.hudText = this.add.text(6, 46, 'A/D gerak, W/Spasi lompat, 1-9/Scroll hotbar\nKlik kiri gali, Klik kanan pasang, M peta, N mute', {
       fontSize: '11px', color: '#f4f0e0', stroke: '#1a1410', strokeThickness: 3,
     }).setScrollFactor(0).setDepth(20);
 
@@ -773,7 +775,7 @@ export default class GameScene extends Phaser.Scene {
       fontSize: '10px', color: '#fff8dc', stroke: '#1a1410', strokeThickness: 3, align: 'center',
     }).setOrigin(0.5, 1).setDepth(22).setVisible(false);
 
-    this.muteToastText = this.add.text(GAME_WIDTH - 8, 8, '', {
+    this.muteToastText = this.add.text(GAME_WIDTH - 8, MINIMAP_MARGIN_Y + MINIMAP_HEIGHT_PX + 6, '', {
       fontSize: '11px', color: '#fff4c8', stroke: '#1a1410', strokeThickness: 3,
     }).setOrigin(1, 0).setScrollFactor(0).setDepth(25).setVisible(false);
 
@@ -962,7 +964,7 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
     const uiScene = this.scene.get('UI');
-    if (uiScene && (uiScene.panelOpen || uiScene.shopPanel?.isOpen)) {
+    if (uiScene && (uiScene.panelOpen || uiScene.shopPanel?.isOpen || uiScene.mapPanel?.isOpen)) {
       return;
     }
     if (uiScene?.input) uiScene.input.enabled = false;
@@ -1033,7 +1035,7 @@ export default class GameScene extends Phaser.Scene {
       return true;
     }
     const uiScene = this.scene.get('UI');
-    if (uiScene?.shopPanel?.isOpen) {
+    if (uiScene?.shopPanel?.isOpen || uiScene?.mapPanel?.isOpen) {
       return true;
     }
     if (uiScene && uiScene.panelOpen && uiScene.combinedLayout) {
@@ -1370,7 +1372,7 @@ export default class GameScene extends Phaser.Scene {
         const facing = player.flipX ? -1 : 1;
         this.spawnEnemy('dummy', player.body.center.x + facing * DUMMY_SPAWN_OFFSET_PX, player.body.center.y);
       }
-      if (Phaser.Input.Keyboard.JustDown(k.N)) {
+      if (Phaser.Input.Keyboard.JustDown(k.L)) {
         const ptr = this.input.activePointer;
         const wx = ptr?.worldX;
         const wy = ptr?.worldY;
@@ -1595,7 +1597,7 @@ export default class GameScene extends Phaser.Scene {
         this.muteToastText.setVisible(false);
       }
     }
-    if (Phaser.Input.Keyboard.JustDown(k.M) && this.sfx) {
+    if (Phaser.Input.Keyboard.JustDown(k.N) && this.sfx) {
       const nextMuted = !this.sfx.isMuted();
       this.sfx.setMuted(nextMuted);
       if (this.muteToastText) {
@@ -1623,6 +1625,7 @@ export default class GameScene extends Phaser.Scene {
         panelOpen: Boolean(
           uiSceneForMerchant?.panelOpen ||
           uiSceneForMerchant?.shopPanel?.isOpen ||
+          uiSceneForMerchant?.mapPanel?.isOpen ||
           this.gameClockMs < this.shopCloseCooldownUntilMs
         ),
         isDeadFlow: this.isDeadFlow,
@@ -1677,7 +1680,7 @@ export default class GameScene extends Phaser.Scene {
     }
 
     const uiScene = this.scene.get('UI');
-    const panelOpen = Boolean(uiScene && (uiScene.panelOpen || uiScene.shopPanel?.isOpen));
+    const panelOpen = Boolean(uiScene && (uiScene.panelOpen || uiScene.shopPanel?.isOpen || uiScene.mapPanel?.isOpen));
     const equippedSlot = this.inventory.slots[this.selectedSlot];
     const equippedItemId = equippedSlot?.itemId ?? null;
     const equippedItemDef = equippedItemId ? ITEMS[equippedItemId] : null;
@@ -2366,6 +2369,7 @@ export default class GameScene extends Phaser.Scene {
       }
     }
     this.checkUnsupportedCropsAt(col, row);
+    this.events.emit('tile-changed', { col, row, tileId });
   }
 
   removeTile(col, row, emitBreak = true, syncCanopy = true) {

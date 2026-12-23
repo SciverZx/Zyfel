@@ -34,6 +34,8 @@ Keyboard untuk gerak dan mouse untuk membidik serta aksi.
 | Ganti item hotbar | 1-9 atau scroll mouse |
 | Interaksi (bicara NPC, buka peti) | F |
 | Inventory & crafting | Tab atau I |
+| Buka/tutup peta besar | M (tutup: M atau Esc) |
+| Mute/unmute audio | N |
 | Menu pause | Esc |
 
 Prioritas klik kiri saat ditekan: (1) musuh hidup dalam jangkauan -> serang; (2) tanaman matang -> panen, lahan kosong + bibit terpilih -> tanam; (3) tile dalam jangkauan -> gali/tebang; (4) selain itu -> ayun/pakai item.
@@ -48,7 +50,8 @@ Prioritas klik kiri saat ditekan: (1) musuh hidup dalam jangkauan -> serang; (2)
 - Combat melee dengan 2 musuh (slime di permukaan, kelelawar di gua)
 - Pedagang NPC: beli dan jual item, harga dinamis sederhana (lihat bagian Ekonomi)
 - HP, mati, dan respawn
-- UI: HUD, inventory, crafting, toko, title, pause, game over
+- Minimap (pojok kanan atas) dan peta besar (M) dengan fog of war, zoom/drag, penanda player & pedagang
+- UI: HUD, inventory, crafting, toko, peta, title, pause, game over
 - Satu tujuan akhir (kondisi menang): beli **Zyfel Core**
 
 **Nanti (setelah slice jadi), urut prioritas:**
@@ -164,7 +167,8 @@ Tanpa multiplayer, "ekonomi" diwujudkan sebagai pasar NPC dengan harga dinamis.
 - Teknis: dua tilemap layer dinamis (Phaser): foreground (tile yang bisa digali) dan wall latar ala Terraria (lebih gelap, tidak digali di slice). Tile bisa ditambah/dihapus saat main di layer foreground.
 
 ## 7. UI
-- **HUD:** bar HP, jumlah koin, hotbar 9 slot (slot aktif disorot), jam/hari (opsional)
+- **HUD:** bar HP, jumlah koin, minimap (pojok kanan atas), hotbar 9 slot (slot aktif disorot), jam/hari (opsional)
+- **Peta:** peta besar (M) dengan fog of war, zoom (scroll), geser (drag), penanda player dan pedagang
 - **Inventory:** grid 9 x 3 + hotbar, panel crafting di sampingnya
 - **Toko:** daftar beli dan jual, harga, pengali pasar (naik/turun), tombol jumlah
 - **Menu:** title (Mulai, Keluar), pause (Lanjut, Menu utama), game over (Respawn)

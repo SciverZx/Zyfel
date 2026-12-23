@@ -73,7 +73,7 @@ export const DROP_ICON_SCALE = 0.5;
 export const INVENTORY_SIZE = 36;
 export const HOTBAR_SIZE = 9;
 export const STARTING_ITEMS = [
-  { itemId: 'pickaxe_wood', count: 1 },
+  { itemId: 'sword_copper', count: 1 },
   { itemId: 'pickaxe_copper', count: 1 },
   { itemId: 'wood', count: 30 },
   { itemId: 'copper_ore', count: 20 },
@@ -325,3 +325,34 @@ export const LEAF_PARTICLE_GRAVITY_Y = 75;
 export const LEAF_PARTICLE_MAX_FALL_VY = 55;
 export const LEAF_PARTICLE_SWAY_AMP = 28;
 export const LEAF_PARTICLE_SWAY_FREQ = 7;
+
+export const MAP_EXPLORE_RADIUS_TILES = 12;
+export const MINIMAP_WIDTH_PX = 104;
+export const MINIMAP_HEIGHT_PX = 68;
+export const MINIMAP_MARGIN_X = 8;
+export const MINIMAP_MARGIN_Y = 8;
+export const MINIMAP_VIEW_TILES_W = 52;
+export const MINIMAP_VIEW_TILES_H = 34;
+export const MAP_PANEL_MARGIN_X = 48;
+export const MAP_PANEL_MARGIN_Y = 36;
+export const MAP_DEFAULT_ZOOM = 2;
+export const MAP_MIN_ZOOM = 1;
+export const MAP_MAX_ZOOM = 8;
+export const MAP_ZOOM_STEP = 1.25;
+export const MAP_COLORS = {
+  fog: '#1a1410',
+  sky: '#58a8e8',
+  caveAir: '#3a3a50',
+  dirt: '#7a4a2a',
+  grass: '#4a9a3a',
+  stone: '#6a6a80',
+  copperOre: '#f08838',
+  woodBlock: '#b07840',
+  farmland: '#d8b070',
+  trunk: '#b07840',
+  leaves: '#2e5c2a',
+  player: '#f4f0e0',
+  merchant: '#f8d040',
+  border: '#a8a8b8',
+  borderDark: '#1a1410',
+};

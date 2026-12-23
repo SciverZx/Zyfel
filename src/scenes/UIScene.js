@@ -47,6 +47,7 @@ import {
   flushDuePopups,
 } from '../logic/coins.js';
 import ShopPanel from '../ui/ShopPanel.js';
+import MapPanel from '../ui/MapPanel.js';
 
 export default class UIScene extends Phaser.Scene {
   constructor() { super('UI'); }
@@ -251,9 +252,11 @@ export default class UIScene extends Phaser.Scene {
 
     this.input.keyboard.addCapture([Phaser.Input.Keyboard.KeyCodes.TAB]);
     this.iKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.I);
+    this.mKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.M);
     this.escKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
     this.fKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.F);
     this.shopPanel = new ShopPanel(this, this.gameScene);
+    this.mapPanel = new MapPanel(this, this.gameScene);
 
     this.onTabKeyDown = (event) => {
       if (event?.code !== 'Tab') return;
@@ -269,7 +272,9 @@ export default class UIScene extends Phaser.Scene {
       if (event?.repeat) return;
       if (!this.scene.isActive('UI')) return;
 
-      if (this.shopPanel?.isOpen) {
+      if (this.mapPanel?.isOpen) {
+        this.mapPanel.close();
+      } else if (this.shopPanel?.isOpen) {
         if (this.shopOpenedThisFrame) return;
         if (this.gameScene) {
           this.gameScene.shopCloseCooldownUntilMs = (this.gameScene.gameClockMs ?? 0) + 200;
@@ -284,6 +289,10 @@ export default class UIScene extends Phaser.Scene {
     this.input.keyboard.on('keydown', this.onEscKeyDown);
 
     this.input.on('pointerdown', (pointer) => {
+      if (this.mapPanel?.isOpen) {
+        this.mapPanel.handlePointerDown(pointer);
+        return;
+      }
       if (this.shopPanel?.isOpen) {
         this.shopPanel.handlePointerDown(pointer);
         return;
@@ -306,7 +315,23 @@ export default class UIScene extends Phaser.Scene {
       }
     });
 
+    this.input.on('pointermove', (pointer) => {
+      if (this.mapPanel?.isOpen) {
+        this.mapPanel.handlePointerMove(pointer);
+      }
+    });
+
+    this.input.on('pointerup', () => {
+      if (this.mapPanel?.isOpen) {
+        this.mapPanel.handlePointerUp();
+      }
+    });
+
     this.input.on('wheel', (pointer, _gameObjects, _dx, dy) => {
+      if (this.mapPanel?.isOpen) {
+        this.mapPanel.handleWheel(pointer, dy);
+        return;
+      }
       if (this.shopPanel?.isOpen) {
         this.shopPanel.handleWheel(pointer, dy);
         return;
@@ -359,6 +384,10 @@ export default class UIScene extends Phaser.Scene {
       }
       this.onCoinsChanged = null;
       this.onShopOpen = null;
+      if (this.mapPanel) {
+        this.mapPanel.destroy();
+        this.mapPanel = null;
+      }
       if (this.shopPanel) {
         this.shopPanel.destroy();
         this.shopPanel = null;
@@ -956,6 +985,14 @@ export default class UIScene extends Phaser.Scene {
 
     this.shopPanel?.update(dt);
 
+    if (Phaser.Input.Keyboard.JustDown(this.mKey)) {
+      if (this.mapPanel?.isOpen) {
+        this.mapPanel.close();
+      } else if (!this.shopPanel?.isOpen && !this.panelOpen) {
+        this.mapPanel?.open();
+      }
+    }
+
     if (this.shopPanel?.isOpen) {
       if (this.shopOpenedThisFrame) {
         this.shopOpenedThisFrame = false;
@@ -968,8 +1005,13 @@ export default class UIScene extends Phaser.Scene {
         this.handleTogglePanelKey();
       }
     } else if (Phaser.Input.Keyboard.JustDown(this.iKey)) {
+      if (this.mapPanel?.isOpen) {
+        this.mapPanel.close();
+      }
       this.handleTogglePanelKey();
     }
+
+    this.mapPanel?.update(dt);
 
     if (this.panelOpen) {
       const pointer = this.input.activePointer;

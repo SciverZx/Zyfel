@@ -170,7 +170,7 @@ Zyfel/
 
 ### 5.1 Event Bus (`gameScene.events`)
 - **Player & Combat**: `player-hurt`, `player-died`, `player-respawned`, `swing-start`, `swing-impact`, `enemy-hit`, `enemy-killed`, `enemy-despawned`, `enemy-hop`, `enemy-land`, `enemy-aggro`, `enemy-flap`.
-- **World & Farming**: `tile-tilled`, `tile-broken`, `place-poke`, `crop-planted`, `crop-harvested`, `crop-removed`.
+- **World & Farming**: `tile-tilled`, `tile-broken`, `tile-changed`, `place-poke`, `crop-planted`, `crop-harvested`, `crop-removed`.
 - **Ekonomi**: `coins-changed` `{ delta, total }` — didengarkan oleh `GameScene` (SFX koin) dan `UIScene` (update HUD + popup pool); `shop-open` `{ merchantId, name, x, y }` — dipancarkan oleh `Merchant.interact()` saat menekan `F` di dekat pedagang.
 
 ### 5.2 Registry & Metode Publik Penting
@@ -187,11 +187,11 @@ Zyfel/
   - `1`–`9` atau Mouse Wheel: ganti slot hotbar
   - Klik Kiri: gali / tebang / cangkul / panen / serang melee | Klik Kanan: pasang blok / tanam bibit
   - `F`: interaksi NPC Pedagang (memicu event `shop-open`)
-  - `Tab` / `I`: buka-tutup panel Inventory & Crafting | `M`: mute/unmute SFX
+  - `Tab` / `I`: buka-tutup panel Inventory & Crafting | `M`: buka-tutup peta besar (`Esc` untuk menutup) | `N`: mute/unmute SFX
 - **Tombol Debug** (aktif hanya saat `DEBUG_PHYSICS = true`):
   - `G`: percepat waktu tanaman (`+30s`)
   - `Z`: damage player 10 HP | `K`: bunuh player (tes Game Over) | `X`: heal player +25 HP
-  - `V`: spawn `dummy` | `N`: spawn `slime` (di kursor jika udara) | `C`: spawn `cave_bat` | `B`: hapus semua musuh
+  - `V`: spawn `dummy` | `L`: spawn `slime` (di kursor jika udara) | `C`: spawn `cave_bat` | `B`: hapus semua musuh
   - `T`: toggle spawner on/off
   - `U`: tambah 50 koin | `J`: kurangi 30 koin
 

@@ -79,11 +79,12 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [DONE] G1. Menu Title lengkap (Mulai, Keluar)
 - [DONE] G2. Menu Pause (Esc)
 - [TODO] G3. Ganti placeholder UI dengan aset final
+- [DONE] G4. Minimap (pojok kanan atas) & peta besar (M) dengan fog of war, zoom/drag, penanda player & pedagang
 
 ## Fase H - Aset final (detail di docs/ASSET_TASKS.md)
-- [DONE] H1. Ganti sprite player, musuh, pedagang
-- [TODO] H2. Ganti tileset dunia
-- [TODO] H3. Ganti ikon item, tanaman
+- [TODO] H1. Ganti sprite player, musuh, pedagang
+- [DONE] H2. Ganti tileset dunia
+- [DONE] H3. Ganti ikon item, tanaman
 - [DONE] H4. Audio dasar (SFX)
 
 ## Fase I - Poles & optimasi
