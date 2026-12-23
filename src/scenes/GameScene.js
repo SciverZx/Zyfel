@@ -647,15 +647,10 @@ export default class GameScene extends Phaser.Scene {
       this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.NINE),
     ];
 
-    this.input.on('wheel', (pointer, _gameObjects, _dx, dy) => {
+    this.input.on('wheel', (_pointer, _gameObjects, _dx, dy) => {
       if (dy === 0) return;
       const uiScene = this.scene.get('UI');
-      if (
-        uiScene &&
-        uiScene.panelOpen &&
-        uiScene.combinedLayout &&
-        hitTestCombined(uiScene.combinedLayout, pointer.x, pointer.y).area === 'crafting'
-      ) {
+      if (uiScene && (uiScene.panelOpen || uiScene.shopPanel?.isOpen)) {
         return;
       }
       const step = dy > 0 ? 1 : -1;
