@@ -24,6 +24,8 @@ export const TILES = {
   silver_ore: { id: 20, key: 'silver_ore', solid: true, minable: true, kind: 'pickaxe', material: 'ore', hardness: 4.0, minTier: 3, drop: 'silver_ore' },
   gold_ore: { id: 21, key: 'gold_ore', solid: true, minable: true, kind: 'pickaxe', material: 'ore', hardness: 4.2, minTier: 3, drop: 'gold_ore' },
   lapis_ore: { id: 22, key: 'lapis_ore', solid: true, minable: true, kind: 'pickaxe', material: 'ore', hardness: 3.6, minTier: 3, drop: 'lapis' },
+  ruby_ore: { id: 23, key: 'ruby_ore', solid: true, minable: true, kind: 'pickaxe', material: 'ore', hardness: 5.2, minTier: 4, drop: 'ruby' },
+  diamond_ore: { id: 24, key: 'diamond_ore', solid: true, minable: true, kind: 'pickaxe', material: 'ore', hardness: 6.0, minTier: 4, drop: 'diamond' },
 };
 
 export const TILE_BY_ID = Object.fromEntries(

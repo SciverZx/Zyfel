@@ -129,10 +129,13 @@ export function getHpLevel(ratio) {
   return 'low';
 }
 
-export function getAttackDamage(itemId, items, handDamage = 1) {
+export function getAttackDamage(itemId, items, handDamage = 1, targetType = null) {
   const def = itemId && items ? items[itemId] : null;
   if (def && Number.isFinite(def.damage) && def.damage > 0) {
-    return def.damage;
+    const mult = def.bonusVsEnemies && targetType && Number.isFinite(def.bonusVsEnemies[targetType])
+      ? def.bonusVsEnemies[targetType]
+      : 1;
+    return Math.round(def.damage * mult);
   }
   return handDamage;
 }

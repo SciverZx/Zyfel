@@ -59,4 +59,8 @@ export const ITEMS = {
   silver_ore: { id: 'silver_ore', name: 'Bijih Perak', iconFrame: 57, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   gold_ore: { id: 'gold_ore', name: 'Bijih Emas', iconFrame: 58, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
   lapis: { id: 'lapis', name: 'Lapis Lazuli', iconFrame: 59, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  pickaxe_silver: { id: 'pickaxe_silver', name: 'Pickaxe Perak', iconFrame: 60, maxStack: 1, heldStyle: 'tool', swingTime: 0.22, damage: 7, reachPx: 40, hitHeightPx: 44, knockback: 150, grip: { x: 0.12, y: 0.88 } },
+  sword_silver: { id: 'sword_silver', name: 'Pedang Perak', iconFrame: 61, maxStack: 1, heldStyle: 'weapon', swingTime: 0.22, damage: 16, reachPx: 52, hitHeightPx: 56, knockback: 240, bonusVsEnemies: { cave_bat: 1.5 }, grip: { x: 0.12, y: 0.88 } },
+  ruby: { id: 'ruby', name: 'Ruby', iconFrame: 62, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  diamond: { id: 'diamond', name: 'Berlian', iconFrame: 63, maxStack: 99, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
 };

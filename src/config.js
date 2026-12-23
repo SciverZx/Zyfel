@@ -372,6 +372,8 @@ export const MAP_COLORS = {
   silverOre: '#a8a8b8',
   goldOre: '#f8d040',
   lapisOre: '#58a8e8',
+  rubyOre: '#d84838',
+  diamondOre: '#58a8e8',
   player: '#f4f0e0',
   merchant: '#f8d040',
   border: '#a8a8b8',
@@ -433,3 +435,17 @@ export const LAPIS_VEIN_SIZE_MAX = 5;
 export const LAPIS_MIN_DEPTH = 48;
 export const LAPIS_MAX_DEPTH = 70;
 export const LAPIS_EXPOSED_RATIO = 0.25;
+
+export const RUBY_VEIN_COUNT = 18;
+export const RUBY_VEIN_SIZE_MIN = 2;
+export const RUBY_VEIN_SIZE_MAX = 4;
+export const RUBY_MIN_DEPTH = 60;
+export const RUBY_MAX_DEPTH = 76;
+export const RUBY_EXPOSED_RATIO = 0.15;
+
+export const DIAMOND_VEIN_COUNT = 14;
+export const DIAMOND_VEIN_SIZE_MIN = 1;
+export const DIAMOND_VEIN_SIZE_MAX = 3;
+export const DIAMOND_MIN_DEPTH = 62;
+export const DIAMOND_MAX_DEPTH = 78;
+export const DIAMOND_EXPOSED_RATIO = 0.15;

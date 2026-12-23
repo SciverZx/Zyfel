@@ -65,6 +65,18 @@ import {
   LAPIS_MIN_DEPTH,
   LAPIS_MAX_DEPTH,
   LAPIS_EXPOSED_RATIO,
+  RUBY_VEIN_COUNT,
+  RUBY_VEIN_SIZE_MIN,
+  RUBY_VEIN_SIZE_MAX,
+  RUBY_MIN_DEPTH,
+  RUBY_MAX_DEPTH,
+  RUBY_EXPOSED_RATIO,
+  DIAMOND_VEIN_COUNT,
+  DIAMOND_VEIN_SIZE_MIN,
+  DIAMOND_VEIN_SIZE_MAX,
+  DIAMOND_MIN_DEPTH,
+  DIAMOND_MAX_DEPTH,
+  DIAMOND_EXPOSED_RATIO,
 } from '../config.js';
 
 export const TILE_AIR = -1;
@@ -82,6 +94,8 @@ export const TILE_QUARTZ_ORE = 19;
 export const TILE_SILVER_ORE = 20;
 export const TILE_GOLD_ORE = 21;
 export const TILE_LAPIS_ORE = 22;
+export const TILE_RUBY_ORE = 23;
+export const TILE_DIAMOND_ORE = 24;
 
 const COAL_SEED_SALT = 0x51a7c0a1;
 const TIN_SEED_SALT = 0x7147e001;
@@ -91,6 +105,8 @@ const QUARTZ_SEED_SALT = 0x90a27004;
 const SILVER_SEED_SALT = 0x5110e005;
 const GOLD_SEED_SALT = 0x601d0006;
 const LAPIS_SEED_SALT = 0x1a915007;
+const RUBY_SEED_SALT = 0x20b90008;
+const DIAMOND_SEED_SALT = 0xd1a30009;
 
 const WORLD_MARGIN_X = 3;
 const BOTTOM_SOLID_ROWS = 2;
@@ -681,6 +697,24 @@ export function generateWorld(seed, width, height) {
     maxDepth: LAPIS_MAX_DEPTH,
     exposedRatio: LAPIS_EXPOSED_RATIO,
   });
+  placeLayeredOre(grid, createRng((seed >>> 0) ^ RUBY_SEED_SALT), surfaceRows, width, height, {
+    tileId: TILE_RUBY_ORE,
+    veinCount: RUBY_VEIN_COUNT,
+    sizeMin: RUBY_VEIN_SIZE_MIN,
+    sizeMax: RUBY_VEIN_SIZE_MAX,
+    minDepth: RUBY_MIN_DEPTH,
+    maxDepth: RUBY_MAX_DEPTH,
+    exposedRatio: RUBY_EXPOSED_RATIO,
+  });
+  placeLayeredOre(grid, createRng((seed >>> 0) ^ DIAMOND_SEED_SALT), surfaceRows, width, height, {
+    tileId: TILE_DIAMOND_ORE,
+    veinCount: DIAMOND_VEIN_COUNT,
+    sizeMin: DIAMOND_VEIN_SIZE_MIN,
+    sizeMax: DIAMOND_VEIN_SIZE_MAX,
+    minDepth: DIAMOND_MIN_DEPTH,
+    maxDepth: DIAMOND_MAX_DEPTH,
+    exposedRatio: DIAMOND_EXPOSED_RATIO,
+  });
 
   return grid;
 }
@@ -707,7 +741,9 @@ export function generateWallGrid(grid, surfaceRows, dirtDepth = WALL_DIRT_DEPTH)
         fg === TILE_QUARTZ_ORE ||
         fg === TILE_SILVER_ORE ||
         fg === TILE_GOLD_ORE ||
-        fg === TILE_LAPIS_ORE
+        fg === TILE_LAPIS_ORE ||
+        fg === TILE_RUBY_ORE ||
+        fg === TILE_DIAMOND_ORE
       ) {
         wallGrid[y][x] = TILE_STONE;
       } else if (fg === TILE_DIRT || fg === TILE_GRASS) {
