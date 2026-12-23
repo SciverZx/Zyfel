@@ -71,6 +71,12 @@ export const MARKET_PRICES = {
   pickaxe_iron: { sell: 90, buy: null },
   sword_iron: { sell: 82, buy: null },
   iron_bucket: { sell: 48, buy: null },
+  helmet_bronze: { sell: 75, buy: null },
+  chestplate_bronze: { sell: 118, buy: null },
+  leggings_bronze: { sell: 104, buy: null },
+  helmet_iron: { sell: 116, buy: null },
+  chestplate_iron: { sell: 184, buy: null },
+  leggings_iron: { sell: 162, buy: null },
   [ZYFEL_CORE_ITEM_ID]: { sell: null, buy: ZYFEL_CORE_PRICE },
   coin: { sell: null, buy: null },
 };

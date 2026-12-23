@@ -7,6 +7,7 @@ import {
 } from '../config.js';
 import { ITEMS } from '../data/items.js';
 import { addItem } from './inventory.js';
+import { EQUIPMENT_SLOTS, equipFromInventory } from './equipment.js';
 
 const PANEL_COLS = HOTBAR_SIZE;
 const PANEL_TITLE_HEIGHT = 24;
@@ -155,4 +156,56 @@ export function hitTestPanel(layout, x, y) {
   }
 
   return { slot: -1, insidePanel: true };
+}
+
+export function shiftClickSlot(inv, equipment, index) {
+  if (!isValidSlotIndex(inv, index)) {
+    return { ok: false, reason: 'invalid_slot' };
+  }
+  return equipFromInventory(inv, equipment, index, ITEMS);
+}
+
+export function getEquipmentLayout(invLayout, opts = {}) {
+  const size = opts.slotSize ?? INVENTORY_SLOT_SIZE;
+  const gap = opts.gap ?? INVENTORY_SLOT_GAP;
+  const pad = opts.pad ?? INVENTORY_PANEL_PADDING;
+  const panelGap = opts.panelGap ?? 8;
+  const titleH = invLayout?.title?.h ?? PANEL_TITLE_HEIGHT;
+
+  const panelW = size + pad * 2;
+  const slotsH = EQUIPMENT_SLOTS.length * size + (EQUIPMENT_SLOTS.length - 1) * gap;
+  const panelH = Math.max(invLayout?.panel?.h ?? 0, pad + titleH + slotsH + pad);
+  const panelX = (invLayout?.panel?.x ?? 0) - panelGap - panelW;
+  const panelY = invLayout?.panel?.y ?? 0;
+
+  const slots = EQUIPMENT_SLOTS.map((key, idx) => ({
+    key,
+    x: panelX + pad,
+    y: panelY + pad + titleH + idx * (size + gap),
+    w: size,
+    h: size,
+  }));
+
+  return {
+    panel: { x: panelX, y: panelY, w: panelW, h: panelH },
+    title: { x: panelX + pad, y: panelY + pad, w: size, h: titleH },
+    slots,
+  };
+}
+
+export function hitTestEquipment(equipLayout, x, y) {
+  if (!equipLayout || !equipLayout.panel || !Array.isArray(equipLayout.slots)) {
+    return { slot: null, insidePanel: false };
+  }
+  const p = equipLayout.panel;
+  const insidePanel = x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h;
+  if (!insidePanel) {
+    return { slot: null, insidePanel: false };
+  }
+  for (const s of equipLayout.slots) {
+    if (x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + s.h) {
+      return { slot: s.key, insidePanel: true };
+    }
+  }
+  return { slot: null, insidePanel: true };
 }

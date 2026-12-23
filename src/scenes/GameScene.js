@@ -319,6 +319,14 @@ import { isConsumable, applyConsumable } from '../logic/consumables.js';
 import { createThrownBomb, isBombReady, resolveBombExplosion } from '../logic/miningBomb.js';
 import { applyFertilizer } from '../logic/fertilizer.js';
 import { getRegenConfig } from '../logic/accessories.js';
+import {
+  createEquipment,
+  getTotalDefense,
+  getEquippedItemIds,
+  getArmorSetForSlot,
+  serializeEquipment,
+  deserializeEquipment,
+} from '../logic/equipment.js';
 import { canFireGrapple, findGrappleTarget, getGrapplePullVelocity } from '../logic/grapplingHook.js';
 import {
   cycleSlot,
@@ -409,6 +417,12 @@ export default class GameScene extends Phaser.Scene {
       .setDepth(this.player.depth)
       .setVisible(false);
 
+    this.armorOverlays = {
+      head: this.add.sprite(spawnX, spawnY, 'armor_bronze_head_player', 0).setDepth(this.player.depth + 0.1).setVisible(false),
+      body: this.add.sprite(spawnX, spawnY, 'armor_bronze_body_player', 0).setDepth(this.player.depth + 0.08).setVisible(false),
+      legs: this.add.sprite(spawnX, spawnY, 'armor_bronze_legs_player', 0).setDepth(this.player.depth + 0.06).setVisible(false),
+    };
+
     const merchantPos = findMerchantSpawnPos({
       world: this.worldData,
       spawnCol,
@@ -477,6 +491,7 @@ export default class GameScene extends Phaser.Scene {
     }
 
     this.inventory = createInventory(INVENTORY_SIZE);
+    this.equipment = createEquipment();
     for (const entry of STARTING_ITEMS) {
       if (entry && entry.itemId && entry.count > 0) {
         addItem(this.inventory, entry.itemId, entry.count);
@@ -850,8 +865,74 @@ export default class GameScene extends Phaser.Scene {
     this.syncCropStages();
   }
 
+  getActiveAccessoryIds() {
+    const equipped = getEquippedItemIds(this.equipment);
+    if (countItem(this.inventory, 'regen_charm') > 0 && !equipped.includes('regen_charm')) {
+      equipped.push('regen_charm');
+    }
+    if (countItem(this.inventory, 'merchant_ring') > 0 && !equipped.includes('merchant_ring')) {
+      equipped.push('merchant_ring');
+    }
+    return equipped;
+  }
+
+  saveEquipmentData() {
+    return serializeEquipment(this.equipment);
+  }
+
+  loadEquipmentData(data) {
+    this.equipment = deserializeEquipment(data, ITEMS);
+    this.syncArmorOverlays();
+  }
+
+  syncArmorOverlays() {
+    if (!this.armorOverlays || !this.player) return;
+    const isWallSlide = Boolean(this.wallSlideSprite?.visible);
+    const active = isWallSlide ? this.wallSlideSprite : this.player;
+    const texKey = active.texture?.key || 'player';
+    let poseKind = 'player';
+    if (texKey === 'player_crouch') {
+      poseKind = 'crouch';
+    } else if (texKey === 'player_wall_slide') {
+      poseKind = 'wall_slide';
+    }
+    const frameIndex = Number(active.frame?.name ?? 0);
+    const isHurtTint = this.gameClockMs < this.hurtTintUntilMs;
+
+    for (const slot of ['head', 'body', 'legs']) {
+      const ov = this.armorOverlays[slot];
+      if (!ov) continue;
+      const armorSet = getArmorSetForSlot(this.equipment, slot, ITEMS);
+      if (!armorSet || (!this.player.visible && !isWallSlide)) {
+        ov.setVisible(false);
+        continue;
+      }
+      const key = `armor_${armorSet}_${slot}_${poseKind}`;
+      if (this.textures.exists(key)) {
+        if (ov.texture?.key !== key) {
+          ov.setTexture(key, frameIndex);
+        } else {
+          ov.setFrame(frameIndex);
+        }
+        ov.setPosition(active.x, active.y);
+        ov.setFlipX(active.flipX);
+        ov.setAlpha(active.alpha);
+        if (isHurtTint) {
+          ov.setTint(0xd84838);
+        } else {
+          ov.clearTint();
+        }
+        ov.setVisible(true);
+      } else {
+        ov.setVisible(false);
+      }
+    }
+  }
+
   damagePlayer(amount, sourceX = undefined, opts = {}) {
-    const dealtBase = calculateDamage(amount, PLAYER_DEFENSE);
+    const ignoreDefense = Boolean(opts.ignoreDefense) || opts.sourceKind === 'fall';
+    const totalDefense = ignoreDefense ? 0 : PLAYER_DEFENSE + getTotalDefense(this.equipment, ITEMS);
+    const dealtBase = calculateDamage(amount, totalDefense);
     const invulnMs = opts.invulnMs ?? PLAYER_INVULN_MS;
     const result = applyDamage(this.playerHealth, dealtBase, this.gameClockMs, { invulnMs });
     if (result.blocked) {
@@ -1512,8 +1593,7 @@ export default class GameScene extends Phaser.Scene {
 
     this.checkCoinChange();
 
-    const hasRegenCharm = countItem(this.inventory, 'regen_charm') > 0;
-    const baseRegen = getRegenConfig(hasRegenCharm ? ['regen_charm'] : []);
+    const baseRegen = getRegenConfig(this.getActiveAccessoryIds());
     let regenDelayMs = baseRegen.delayMs;
     let regenPerSec = baseRegen.perSec;
     if (this.consumableRegenBonus) {
@@ -1776,11 +1856,13 @@ export default class GameScene extends Phaser.Scene {
     if (wallSlideRes.grabDamage > 0) {
       this.damagePlayer(wallSlideRes.grabDamage, player.body.center.x, {
         sourceKind: 'fall',
+        ignoreDefense: true,
         noKnockback: true,
       });
     } else if (wallSlideRes.landDamage > 0) {
       this.damagePlayer(wallSlideRes.landDamage, player.body.center.x, {
         sourceKind: 'fall',
+        ignoreDefense: true,
         noKnockback: true,
       });
     }
@@ -1843,6 +1925,8 @@ export default class GameScene extends Phaser.Scene {
       this.wallSlideDustTimer = 0;
       this.wallSlideSfxTimer = 0;
     }
+
+    this.syncArmorOverlays();
 
     if (!this.prevOnGround && onGround && this.sfx) {
       const vol = getLandVolume(this.prevVelY);

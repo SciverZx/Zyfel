@@ -8,6 +8,13 @@ export default class BootScene extends Phaser.Scene {
     this.load.spritesheet('player', 'assets/sprites/player.png', { frameWidth: 32, frameHeight: 64 });
     this.load.spritesheet('player_crouch', 'assets/sprites/player_crouch.png', { frameWidth: 32, frameHeight: 64 });
     this.load.spritesheet('player_wall_slide', 'assets/sprites/player_wall_slide.png', { frameWidth: 32, frameHeight: 64 });
+    for (const mat of ['bronze', 'iron']) {
+      for (const slot of ['head', 'body', 'legs']) {
+        this.load.spritesheet(`armor_${mat}_${slot}_player`, `assets/sprites/armor/${mat}_${slot}_player.png`, { frameWidth: 32, frameHeight: 64 });
+        this.load.spritesheet(`armor_${mat}_${slot}_crouch`, `assets/sprites/armor/${mat}_${slot}_crouch.png`, { frameWidth: 32, frameHeight: 64 });
+        this.load.spritesheet(`armor_${mat}_${slot}_wall_slide`, `assets/sprites/armor/${mat}_${slot}_wall_slide.png`, { frameWidth: 32, frameHeight: 64 });
+      }
+    }
     this.load.spritesheet('tileset', 'assets/tiles/tileset.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('items', 'assets/ui/items.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('crops', 'assets/sprites/crops.png', { frameWidth: 32, frameHeight: 32 });

@@ -182,4 +182,64 @@ export const GRID_RECIPES = [
     ],
     legend: { I: 'iron_ore', S: 'stick' },
   },
+  {
+    id: 'helmet_bronze',
+    output: { itemId: 'helmet_bronze', count: 1 },
+    pattern: [
+      'BBB',
+      'B.B',
+      '...',
+    ],
+    legend: { B: 'bronze_ingot' },
+  },
+  {
+    id: 'chestplate_bronze',
+    output: { itemId: 'chestplate_bronze', count: 1 },
+    pattern: [
+      'B.B',
+      'BBB',
+      'BBB',
+    ],
+    legend: { B: 'bronze_ingot' },
+  },
+  {
+    id: 'leggings_bronze',
+    output: { itemId: 'leggings_bronze', count: 1 },
+    pattern: [
+      'BBB',
+      'B.B',
+      'B.B',
+    ],
+    legend: { B: 'bronze_ingot' },
+  },
+  {
+    id: 'helmet_iron',
+    output: { itemId: 'helmet_iron', count: 1 },
+    pattern: [
+      'III',
+      'I.I',
+      '...',
+    ],
+    legend: { I: 'iron_ingot' },
+  },
+  {
+    id: 'chestplate_iron',
+    output: { itemId: 'chestplate_iron', count: 1 },
+    pattern: [
+      'I.I',
+      'III',
+      'III',
+    ],
+    legend: { I: 'iron_ingot' },
+  },
+  {
+    id: 'leggings_iron',
+    output: { itemId: 'leggings_iron', count: 1 },
+    pattern: [
+      'III',
+      'I.I',
+      'I.I',
+    ],
+    legend: { I: 'iron_ingot' },
+  },
 ];

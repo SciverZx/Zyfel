@@ -46,4 +46,10 @@ export const ITEMS = {
   pickaxe_iron: { id: 'pickaxe_iron', name: 'Pickaxe Besi', iconFrame: 44, maxStack: 1, heldStyle: 'tool', swingTime: 0.24, damage: 6, reachPx: 38, hitHeightPx: 44, knockback: 140, grip: { x: 0.12, y: 0.88 } },
   sword_iron: { id: 'sword_iron', name: 'Pedang Besi', iconFrame: 45, maxStack: 1, heldStyle: 'weapon', swingTime: 0.22, damage: 18, reachPx: 50, hitHeightPx: 56, knockback: 220, grip: { x: 0.12, y: 0.88 } },
   iron_bucket: { id: 'iron_bucket', name: 'Ember Besi', iconFrame: 46, maxStack: 1, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  helmet_bronze: { id: 'helmet_bronze', name: 'Helm Perunggu', iconFrame: 47, maxStack: 1, equipSlot: 'head', armorSet: 'bronze', defense: 1, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  chestplate_bronze: { id: 'chestplate_bronze', name: 'Baju Zirah Perunggu', iconFrame: 48, maxStack: 1, equipSlot: 'body', armorSet: 'bronze', defense: 1, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  leggings_bronze: { id: 'leggings_bronze', name: 'Celana Perunggu', iconFrame: 49, maxStack: 1, equipSlot: 'legs', armorSet: 'bronze', defense: 1, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  helmet_iron: { id: 'helmet_iron', name: 'Helm Besi', iconFrame: 50, maxStack: 1, equipSlot: 'head', armorSet: 'iron', defense: 1, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  chestplate_iron: { id: 'chestplate_iron', name: 'Baju Zirah Besi', iconFrame: 51, maxStack: 1, equipSlot: 'body', armorSet: 'iron', defense: 2, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
+  leggings_iron: { id: 'leggings_iron', name: 'Celana Besi', iconFrame: 52, maxStack: 1, equipSlot: 'legs', armorSet: 'iron', defense: 1, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
 };

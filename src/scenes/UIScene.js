@@ -30,7 +30,15 @@ import {
   leftClickSlot,
   rightClickSlot,
   returnHeldToInventory,
+  shiftClickSlot,
 } from '../logic/inventoryUi.js';
+import {
+  EQUIPMENT_SLOTS,
+  clickEquipmentSlot,
+  unequipToInventory,
+  getEquipSlotForItem,
+  getTotalDefense,
+} from '../logic/equipment.js';
 import {
   getCombinedGridLayout,
   hitTestInventoryAndCrafting,
@@ -78,6 +86,7 @@ export default class UIScene extends Phaser.Scene {
     this.activeFurnace = null;
     this.hoverFurnaceArea = null;
     this.combinedLayout = getCombinedGridLayout(GAME_WIDTH, GAME_HEIGHT, this.activeCraftSize);
+    this.equipmentLayout = this.combinedLayout.equipment;
     this.panelLayout = this.combinedLayout.inventory;
     this.craftingLayout = this.combinedLayout.crafting;
 
@@ -91,6 +100,7 @@ export default class UIScene extends Phaser.Scene {
     this.pendingDragButton = null;
     this.lastClickInfo = { timeMs: 0, area: '', index: -1 };
     this.hoverSlot = -1;
+    this.hoverEquipSlot = null;
     this.hoverCraftCell = -1;
     this.hoverCraftOutput = false;
     this.feedbackTextStr = '';
@@ -204,6 +214,36 @@ export default class UIScene extends Phaser.Scene {
     this.panelViews = this.createSlotViews(this.panelLayout.slots, 111, {
       showNumbers: true,
       maxNumberCount: HOTBAR_SIZE,
+    });
+
+    const equipLabels = { head: 'K', body: 'B', legs: 'L', accessory: 'A' };
+    this.equipBgGraphics = this.add.graphics().setDepth(110).setVisible(false);
+    this.equipSlotGraphics = this.add.graphics().setDepth(111).setVisible(false);
+    this.equipTitleText = this.add.text(
+      Math.round(this.equipmentLayout.title.x + this.equipmentLayout.title.w / 2),
+      this.equipmentLayout.title.y + 4,
+      'DEF',
+      {
+        fontFamily: 'monospace',
+        fontSize: '10px',
+        color: '#f8d040',
+        stroke: '#14100c',
+        strokeThickness: 2,
+      }
+    ).setOrigin(0.5, 0).setDepth(112).setVisible(false);
+    this.equipViews = this.equipmentLayout.slots.map((rect) => {
+      const cx = Math.round(rect.x + rect.w / 2);
+      const cy = Math.round(rect.y + rect.h / 2);
+      const placeholder = this.add.text(cx, cy, equipLabels[rect.key] ?? '', {
+        fontFamily: 'monospace',
+        fontSize: '11px',
+        color: '#6e6a7c',
+      }).setOrigin(0.5, 0.5).setDepth(111).setVisible(false);
+      const icon = this.add.sprite(cx, cy, this.hasItemsTexture ? 'items' : 'tile', 0)
+        .setDisplaySize(24, 24)
+        .setDepth(112)
+        .setVisible(false);
+      return { key: rect.key, rect, placeholder, icon };
     });
 
     const cp = this.craftingLayout.panel;
@@ -455,7 +495,27 @@ export default class UIScene extends Phaser.Scene {
           return;
         }
         if (hit.area === 'inventory' && hit.slot !== -1) {
-          quickMoveSlot(inv, hit.slot, HOTBAR_SIZE);
+          const clickedItem = inv.slots[hit.slot];
+          if (clickedItem && getEquipSlotForItem(clickedItem.itemId, ITEMS) && this.gameScene.equipment) {
+            const res = shiftClickSlot(inv, this.gameScene.equipment, hit.slot);
+            if (!res.ok && res.reason === 'inventory_full') {
+              this.showFeedback('Tas penuh');
+            } else if (res.ok) {
+              this.gameScene.syncArmorOverlays?.();
+            }
+          } else {
+            quickMoveSlot(inv, hit.slot, HOTBAR_SIZE);
+          }
+          this.lastSignature = null;
+          return;
+        }
+        if (hit.area === 'equipment' && hit.equipSlot && this.gameScene.equipment) {
+          const res = unequipToInventory(inv, this.gameScene.equipment, hit.equipSlot, ITEMS);
+          if (!res.ok && res.reason === 'inventory_full') {
+            this.showFeedback('Tas penuh');
+          } else if (res.ok) {
+            this.gameScene.syncArmorOverlays?.();
+          }
           this.lastSignature = null;
           return;
         }
@@ -500,6 +560,15 @@ export default class UIScene extends Phaser.Scene {
       } else {
         this.pendingDragButton = null;
         this.dragState = null;
+      }
+
+      if (hit.area === 'equipment' && hit.equipSlot && this.gameScene.equipment) {
+        if (pointer.leftButtonDown()) {
+          this.heldItem = clickEquipmentSlot(this.gameScene.equipment, this.heldItem, hit.equipSlot, ITEMS);
+          this.gameScene.syncArmorOverlays?.();
+          this.lastSignature = null;
+        }
+        return;
       }
 
       if (hit.area === 'inventory' && hit.slot !== -1) {
@@ -819,7 +888,6 @@ export default class UIScene extends Phaser.Scene {
   }
 
   drawPanelBackgrounds() {
-    if (this.hasPanelTexture) return;
     const drawBox = (g, p) => {
       g.clear();
       g.fillStyle(0x16141f, 0.92);
@@ -827,6 +895,10 @@ export default class UIScene extends Phaser.Scene {
       g.lineStyle(2, 0x8a8298, 1);
       g.strokeRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
     };
+    if (this.equipBgGraphics && this.equipmentLayout) {
+      drawBox(this.equipBgGraphics, this.equipmentLayout.panel);
+    }
+    if (this.hasPanelTexture) return;
     drawBox(this.panelBgGraphics, this.panelLayout.panel);
     drawBox(this.craftBgGraphics, this.craftingLayout.panel);
   }
@@ -836,6 +908,16 @@ export default class UIScene extends Phaser.Scene {
     this.panelBgGraphics.setVisible(visible && !this.hasPanelTexture);
     this.panelSlotGraphics.setVisible(visible);
     this.panelTitleText.setVisible(visible);
+
+    this.equipBgGraphics?.setVisible(visible);
+    this.equipSlotGraphics?.setVisible(visible);
+    this.equipTitleText?.setVisible(visible);
+    if (this.equipViews && !visible) {
+      for (const ev of this.equipViews) {
+        ev.placeholder.setVisible(false);
+        ev.icon.setVisible(false);
+      }
+    }
 
     const showFurnace = visible && Boolean(this.activeFurnace);
     const showCraft = visible && !showFurnace;
@@ -908,6 +990,22 @@ export default class UIScene extends Phaser.Scene {
   }
 
   repositionPanelViews() {
+    if (this.equipmentLayout && this.equipTitleText && this.equipViews) {
+      this.equipTitleText.setPosition(
+        Math.round(this.equipmentLayout.title.x + this.equipmentLayout.title.w / 2),
+        this.equipmentLayout.title.y + 4
+      );
+      for (let i = 0; i < this.equipViews.length; i += 1) {
+        const ev = this.equipViews[i];
+        const rect = this.equipmentLayout.slots[i];
+        if (!rect) continue;
+        ev.rect = rect;
+        const cx = Math.round(rect.x + rect.w / 2);
+        const cy = Math.round(rect.y + rect.h / 2);
+        ev.placeholder.setPosition(cx, cy);
+        ev.icon.setPosition(cx, cy);
+      }
+    }
     const ip = this.panelLayout.panel;
     if (this.panelBgImage) {
       this.panelBgImage.setPosition(ip.x, ip.y).setSize(ip.w, ip.h);
@@ -971,6 +1069,7 @@ export default class UIScene extends Phaser.Scene {
     }
     this.activeCraftSize = size;
     this.combinedLayout = getCombinedGridLayout(GAME_WIDTH, GAME_HEIGHT, size);
+    this.equipmentLayout = this.combinedLayout.equipment;
     this.panelLayout = this.combinedLayout.inventory;
     this.craftingLayout = this.combinedLayout.crafting;
     this.repositionPanelViews();
@@ -1264,10 +1363,13 @@ export default class UIScene extends Phaser.Scene {
     const furnaceSig = this.panelOpen && this.activeFurnace && this.furnacePanel
       ? this.furnacePanel.getSignature(this.gameScene.getOrCreateFurnace(this.activeFurnace.col, this.activeFurnace.row))
       : '';
+    const equip = this.gameScene.equipment;
+    const equipSig = EQUIPMENT_SLOTS.map((k) => equip?.[k]?.itemId ?? '').join(',');
     const parts = [
       String(this.panelOpen ? 1 : 0),
       String(selectedSlot),
       String(this.hoverSlot),
+      String(this.hoverEquipSlot ?? ''),
       String(this.hoverCraftCell),
       String(this.hoverCraftOutput ? 1 : 0),
       String(this.hoverFurnaceArea ?? ''),
@@ -1276,6 +1378,7 @@ export default class UIScene extends Phaser.Scene {
       heldPart,
       craftSig,
       furnaceSig,
+      equipSig,
     ];
     for (let i = 0; i < INVENTORY_SIZE; i++) {
       const slot = inventory.slots[i];
@@ -1316,6 +1419,31 @@ export default class UIScene extends Phaser.Scene {
           i === selectedSlot,
           i === this.hoverSlot
         );
+      }
+
+      if (this.equipSlotGraphics && this.equipViews) {
+        const eg = this.equipSlotGraphics;
+        eg.clear();
+        const equip = this.gameScene.equipment || {};
+        const totalDef = getTotalDefense(equip, ITEMS);
+        this.equipTitleText?.setText(totalDef > 0 ? `DEF+${totalDef}` : 'DEF');
+        for (const ev of this.equipViews) {
+          const r = ev.rect;
+          const isHover = ev.key === this.hoverEquipSlot;
+          eg.fillStyle(isHover ? 0x3b354d : 0x262233, 0.96);
+          eg.fillRect(r.x, r.y, r.w, r.h);
+          eg.lineStyle(isHover ? 2 : 1, isHover ? 0xf8d040 : 0x6e6a7c, 1);
+          eg.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+          const entry = equip[ev.key];
+          const itemDef = entry ? ITEMS[entry.itemId] : null;
+          if (itemDef && this.hasItemsTexture) {
+            ev.icon.setTexture('items', itemDef.iconFrame).setVisible(true);
+            ev.placeholder.setVisible(false);
+          } else {
+            ev.icon.setVisible(false);
+            ev.placeholder.setVisible(true);
+          }
+        }
       }
 
       if (this.activeFurnace && this.furnacePanel) {
@@ -1491,6 +1619,7 @@ export default class UIScene extends Phaser.Scene {
       const pointer = this.input.activePointer;
       const hit = hitTestInventoryAndCrafting(this.combinedLayout, pointer.x, pointer.y);
       this.hoverSlot = hit.area === 'inventory' ? hit.slot : -1;
+      this.hoverEquipSlot = hit.area === 'equipment' ? hit.equipSlot : null;
       if (this.activeFurnace && this.furnacePanel) {
         this.hoverFurnaceArea = this.furnacePanel.hitTest(pointer.x, pointer.y);
         this.hoverCraftCell = -1;
@@ -1502,6 +1631,7 @@ export default class UIScene extends Phaser.Scene {
       }
     } else {
       this.hoverSlot = -1;
+      this.hoverEquipSlot = null;
       this.hoverCraftCell = -1;
       this.hoverCraftOutput = false;
       this.hoverFurnaceArea = null;

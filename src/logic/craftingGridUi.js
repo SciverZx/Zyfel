@@ -8,7 +8,7 @@ import {
 } from '../config.js';
 import { ITEMS } from '../data/items.js';
 import { addItem } from './inventory.js';
-import { leftClickSlot, rightClickSlot, getPanelLayout, hitTestPanel } from './inventoryUi.js';
+import { leftClickSlot, rightClickSlot, getPanelLayout, hitTestPanel, getEquipmentLayout, hitTestEquipment } from './inventoryUi.js';
 import { matchRecipe, craftFromGrid } from './craftingGrid.js';
 
 export function leftClickGridCell(grid, held, index) {
@@ -177,10 +177,18 @@ export function getCombinedGridLayout(viewW, viewH, gridSize = INVENTORY_CRAFT_G
     grid,
   };
 
+  const equipment = getEquipmentLayout(inventory);
+
   return {
+    equipment,
     inventory,
     crafting,
-    bounds: { x: groupX, y: groupY, w: totalW, h: craftPanelH },
+    bounds: {
+      x: equipment.panel.x,
+      y: groupY,
+      w: (craftX + craftPanelW) - equipment.panel.x,
+      h: Math.max(craftPanelH, equipment.panel.h),
+    },
   };
 }
 
@@ -189,12 +197,26 @@ export function hitTestInventoryAndCrafting(layout, x, y) {
     return { area: 'none', slot: -1, cellIndex: -1, insidePanel: false };
   }
 
+  if (layout.equipment) {
+    const eqHit = hitTestEquipment(layout.equipment, x, y);
+    if (eqHit.insidePanel) {
+      return {
+        area: eqHit.slot ? 'equipment' : 'equipment_panel',
+        slot: -1,
+        cellIndex: -1,
+        equipSlot: eqHit.slot,
+        insidePanel: true,
+      };
+    }
+  }
+
   const invHit = hitTestPanel(layout.inventory, x, y);
   if (invHit.insidePanel) {
     return {
       area: 'inventory',
       slot: invHit.slot,
       cellIndex: -1,
+      equipSlot: null,
       insidePanel: true,
     };
   }
