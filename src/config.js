@@ -292,6 +292,9 @@ export const MERCHANT_BODY_OFFSET_X = 4;
 export const MERCHANT_BODY_OFFSET_Y = 8;
 export const MERCHANT_INTERACT_RANGE_PX = 64;
 
+export const AUTOSAVE_INTERVAL_MS = 60000;
+export const AUTOSAVE_DEBOUNCE_MS = 4000;
+
 export const DUST_POOL_SIZE = 48;
 export const DUST_HIT_COUNT = 4;
 export const DUST_BREAK_COUNT = 10;

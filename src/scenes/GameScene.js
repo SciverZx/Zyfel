@@ -4,6 +4,8 @@ import {
   TILE_SIZE,
   WORLD_TILES_W, WORLD_TILES_H,
   WORLD_SEED,
+  AUTOSAVE_INTERVAL_MS,
+  AUTOSAVE_DEBOUNCE_MS,
   WALL_LAYER_TINT,
   TREE_LEAF_SUPPORT_RADIUS,
   DUST_POOL_SIZE,
@@ -332,6 +334,7 @@ import {
   deserializeGameState,
   saveToStorage,
   loadFromStorage,
+  shouldAutosave,
 } from '../logic/saveGame.js';
 import { canFireGrapple, findGrappleTarget, getGrapplePullVelocity } from '../logic/grapplingHook.js';
 import {
@@ -672,7 +675,18 @@ export default class GameScene extends Phaser.Scene {
       }
     });
 
+    this.lastAutosaveMs = this.gameClockMs || 0;
+    this._beforeUnloadHandler = () => {
+      this.requestAutosave({ immediate: true, ignoreDebounce: true });
+    };
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('beforeunload', this._beforeUnloadHandler);
+    }
     this.events.once('shutdown', () => {
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function' && this._beforeUnloadHandler) {
+        window.removeEventListener('beforeunload', this._beforeUnloadHandler);
+        this._beforeUnloadHandler = null;
+      }
       if (this.scene.isActive('GameOver')) {
         this.scene.stop('GameOver');
       }
@@ -946,14 +960,35 @@ export default class GameScene extends Phaser.Scene {
         }
       }
     }
+    this.syncCoinBaseline?.();
     this.syncCropStages?.();
     this.syncArmorOverlays();
+    this.lastAutosaveMs = this.gameClockMs || 0;
     return true;
   }
 
   saveToLocalStorage() {
     if (typeof window === 'undefined' || !window.localStorage) return false;
-    return saveToStorage(this.saveGameData(), window.localStorage);
+    const ok = saveToStorage(this.saveGameData(), window.localStorage);
+    if (ok) this.lastAutosaveMs = this.gameClockMs || 0;
+    return ok;
+  }
+
+  requestAutosave({ immediate = false, ignoreDebounce = false } = {}) {
+    const blocked = Boolean(this.isDeadFlow) || this.scene.isActive('GameOver');
+    if (blocked) return false;
+    if (!ignoreDebounce) {
+      const due = shouldAutosave({
+        nowMs: this.gameClockMs || 0,
+        lastSaveMs: this.lastAutosaveMs || 0,
+        intervalMs: AUTOSAVE_INTERVAL_MS,
+        debounceMs: AUTOSAVE_DEBOUNCE_MS,
+        immediate,
+        blocked,
+      });
+      if (!due) return false;
+    }
+    return this.saveToLocalStorage();
   }
 
   loadFromLocalStorage() {
@@ -1160,6 +1195,7 @@ export default class GameScene extends Phaser.Scene {
     this.spawnerEnabled = SPAWNER_ENABLED;
     this.spawnGraceUntilMs = this.gameClockMs + SPAWN_RESPAWN_GRACE_MS;
     this.lastSpawnCheckMs = this.gameClockMs;
+    this.requestAutosave({ immediate: true, ignoreDebounce: true });
     this.events.emit('player-respawned', { x: this.spawnPoint.x, y: this.spawnPoint.y });
   }
 
@@ -1229,6 +1265,7 @@ export default class GameScene extends Phaser.Scene {
   }
 
   returnToTitle() {
+    this.requestAutosave({ immediate: true, ignoreDebounce: true });
     if (this.scene.isActive('Pause') || this.scene.isPaused('Pause')) {
       this.scene.stop('Pause');
     }
@@ -1587,6 +1624,7 @@ export default class GameScene extends Phaser.Scene {
     const dt = Math.min(0.1, delta / 1000);
     const clockStepMs = clampClockStep(delta, GAME_CLOCK_MAX_STEP_MS);
     this.gameClockMs += clockStepMs;
+    this.requestAutosave({ immediate: false });
     if (this.furnaces && this.furnaces.size > 0) {
       stepAllFurnaces(this.furnaces, clockStepMs / 1000);
     }

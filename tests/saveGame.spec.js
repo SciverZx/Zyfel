@@ -19,6 +19,8 @@ import {
   saveToStorage,
   loadFromStorage,
   clearStorage,
+  migrateSaveData,
+  shouldAutosave,
 } from '../src/logic/saveGame.js';
 
 function createMockStorage() {
@@ -125,7 +127,33 @@ export function runSaveGameTests() {
 
   // Reject corrupt / wrong version saves
   assert.equal(deserializeGameState('not-json'), null);
+  assert.equal(deserializeGameState(null), null);
+  assert.equal(deserializeGameState([]), null);
   assert.equal(deserializeGameState({ v: 999 }), null);
+  assert.equal(migrateSaveData({ v: 0, foo: 'bar' }), null);
+
+  // Migrate legacy v0 save (tanpa equipment/drill) tanpa crash
+  const legacy = {
+    v: 0,
+    seed: WORLD_SEED,
+    width: w,
+    height: h,
+    player: { x: 100, y: 200, hp: 50, max: 100 },
+    worldDiffs: [['bad'], [1, 2, 'x'], [9999, 9999, 1], [100, 45, TILE_AIR]],
+  };
+  const migrated = deserializeGameState(legacy, { defaultSeed: WORLD_SEED, width: w, height: h, items: ITEMS });
+  assert.ok(migrated);
+  assert.equal(migrated.v, SAVE_VERSION);
+  assert.equal(migrated.worldData[45][100], TILE_AIR);
+  assert.equal(migrated.player.hp, 50);
+
+  // Autosave guard checks
+  assert.equal(shouldAutosave({ nowMs: 30000, lastSaveMs: 0, intervalMs: 60000 }), false);
+  assert.equal(shouldAutosave({ nowMs: 60000, lastSaveMs: 0, intervalMs: 60000 }), true);
+  assert.equal(shouldAutosave({ nowMs: 2000, lastSaveMs: 0, debounceMs: 4000, immediate: true }), false);
+  assert.equal(shouldAutosave({ nowMs: 4000, lastSaveMs: 0, debounceMs: 4000, immediate: true }), true);
+  assert.equal(shouldAutosave({ nowMs: 999999, lastSaveMs: 0, immediate: true, blocked: true }), false);
+
   assert.equal(clearStorage(storage, SAVE_STORAGE_KEY), true);
   assert.equal(loadFromStorage(storage, SAVE_STORAGE_KEY), null);
 }

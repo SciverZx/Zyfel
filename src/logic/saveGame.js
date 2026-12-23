@@ -106,13 +106,7 @@ export function serializeGameState({
   };
 }
 
-export function deserializeGameState(raw, {
-  defaultSeed = WORLD_SEED,
-  width = WORLD_TILES_W,
-  height = WORLD_TILES_H,
-  inventorySize = INVENTORY_SIZE,
-  items = ITEMS,
-} = {}) {
+export function migrateSaveData(raw) {
   let data = raw;
   if (typeof raw === 'string') {
     try {
@@ -122,7 +116,58 @@ export function deserializeGameState(raw, {
     }
   }
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
-  if (data.v !== SAVE_VERSION) return null;
+
+  const version = data.v;
+  if (version === SAVE_VERSION) return data;
+
+  // Migrasi aman dari save versi lama (v === 0 atau tanpa nomor versi) ke v1
+  if (version === 0 || version === undefined) {
+    const looksLikeSave = (
+      (data.inventory && typeof data.inventory === 'object') ||
+      (data.player && typeof data.player === 'object') ||
+      Array.isArray(data.worldDiffs)
+    );
+    if (!looksLikeSave) return null;
+    return {
+      ...data,
+      v: SAVE_VERSION,
+      worldDiffs: Array.isArray(data.worldDiffs) ? data.worldDiffs : [],
+      equipment: data.equipment && typeof data.equipment === 'object' ? data.equipment : null,
+      drill: data.drill && typeof data.drill === 'object' ? data.drill : null,
+    };
+  }
+
+  // Versi tidak dikenal / lebih baru dari aplikasi
+  return null;
+}
+
+export function shouldAutosave({
+  nowMs = 0,
+  lastSaveMs = 0,
+  intervalMs = 60000,
+  debounceMs = 4000,
+  immediate = false,
+  blocked = false,
+} = {}) {
+  if (blocked) return false;
+  if (!Number.isFinite(nowMs) || nowMs < 0) return false;
+  const prev = Number.isFinite(lastSaveMs) && lastSaveMs >= 0 ? lastSaveMs : 0;
+  const elapsed = nowMs - prev;
+  if (immediate) {
+    return elapsed >= debounceMs;
+  }
+  return elapsed >= intervalMs;
+}
+
+export function deserializeGameState(raw, {
+  defaultSeed = WORLD_SEED,
+  width = WORLD_TILES_W,
+  height = WORLD_TILES_H,
+  inventorySize = INVENTORY_SIZE,
+  items = ITEMS,
+} = {}) {
+  const data = migrateSaveData(raw);
+  if (!data) return null;
 
   const seed = Number.isFinite(data.seed) ? data.seed : defaultSeed;
   const w = Number.isInteger(data.width) && data.width > 0 ? data.width : width;
