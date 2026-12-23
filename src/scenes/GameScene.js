@@ -327,6 +327,12 @@ import {
   serializeEquipment,
   deserializeEquipment,
 } from '../logic/equipment.js';
+import {
+  serializeGameState,
+  deserializeGameState,
+  saveToStorage,
+  loadFromStorage,
+} from '../logic/saveGame.js';
 import { canFireGrapple, findGrappleTarget, getGrapplePullVelocity } from '../logic/grapplingHook.js';
 import {
   cycleSlot,
@@ -823,7 +829,7 @@ export default class GameScene extends Phaser.Scene {
     this.prevLeftDown = false;
 
     this.cursors = this.input.keyboard.createCursorKeys();
-    this.keys = this.input.keyboard.addKeys('W,A,S,D,SPACE,F,G,Z,X,V,B,N,L,C,T,K,U,J');
+    this.keys = this.input.keyboard.addKeys('W,A,S,D,SPACE,F,G,Z,X,V,B,N,L,C,T,K,U,J,F5,F9');
     this.escKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
     this.numKeys = [
       this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ONE),
@@ -884,6 +890,76 @@ export default class GameScene extends Phaser.Scene {
   loadEquipmentData(data) {
     this.equipment = deserializeEquipment(data, ITEMS);
     this.syncArmorOverlays();
+  }
+
+  saveGameData() {
+    return serializeGameState({
+      seed: WORLD_SEED,
+      width: WORLD_TILES_W,
+      height: WORLD_TILES_H,
+      gameClockMs: this.gameClockMs,
+      player: this.player ? { x: this.player.x, y: this.player.y } : null,
+      playerHealth: this.playerHealth,
+      inventory: this.inventory,
+      equipment: this.equipment,
+      marketState: this.marketState,
+      cropState: this.cropState,
+      furnaces: this.furnaces,
+      explored: this.explored,
+      drillState: this.drillState,
+      worldData: this.worldData,
+    });
+  }
+
+  loadGameData(raw) {
+    const state = deserializeGameState(raw, {
+      defaultSeed: WORLD_SEED,
+      width: WORLD_TILES_W,
+      height: WORLD_TILES_H,
+      items: ITEMS,
+    });
+    if (!state) return false;
+    this.gameClockMs = state.gameClockMs;
+    this.inventory = state.inventory;
+    this.equipment = state.equipment;
+    this.marketState = state.marketState;
+    this.cropState = state.cropState;
+    this.furnaces = state.furnaces;
+    if (state.explored) this.explored = state.explored;
+    if (state.drillState) this.drillState = state.drillState;
+    if (this.playerHealth) {
+      this.playerHealth = {
+        ...this.playerHealth,
+        hp: state.player.hp,
+        max: state.player.max,
+      };
+    }
+    if (this.player && Number.isFinite(state.player.x) && Number.isFinite(state.player.y)) {
+      this.player.setPosition(state.player.x, state.player.y);
+      this.player.body?.setVelocity?.(0, 0);
+    }
+    if (state.worldData && this.groundLayer) {
+      this.worldData = state.worldData;
+      for (let y = 0; y < state.height; y += 1) {
+        for (let x = 0; x < state.width; x += 1) {
+          this.groundLayer.putTileAt(state.worldData[y][x], x, y);
+        }
+      }
+    }
+    this.syncCropStages?.();
+    this.syncArmorOverlays();
+    return true;
+  }
+
+  saveToLocalStorage() {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    return saveToStorage(this.saveGameData(), window.localStorage);
+  }
+
+  loadFromLocalStorage() {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    const raw = loadFromStorage(window.localStorage);
+    return raw ? this.loadGameData(raw) : false;
   }
 
   syncArmorOverlays() {
@@ -1798,6 +1874,20 @@ export default class GameScene extends Phaser.Scene {
       if (this.muteToastText) {
         this.muteToastText.setText(`Suara: ${nextMuted ? 'mati' : 'nyala'}`).setVisible(true);
         this.muteToastTimer = 1.2;
+      }
+    }
+    if (k.F5 && Phaser.Input.Keyboard.JustDown(k.F5)) {
+      const ok = this.saveToLocalStorage();
+      if (this.muteToastText) {
+        this.muteToastText.setText(ok ? 'Game tersimpan' : 'Gagal menyimpan').setVisible(true);
+        this.muteToastTimer = 1.4;
+      }
+    }
+    if (k.F9 && Phaser.Input.Keyboard.JustDown(k.F9)) {
+      const ok = this.loadFromLocalStorage();
+      if (this.muteToastText) {
+        this.muteToastText.setText(ok ? 'Game dimuat' : 'Save belum ada').setVisible(true);
+        this.muteToastTimer = 1.4;
       }
     }
 
