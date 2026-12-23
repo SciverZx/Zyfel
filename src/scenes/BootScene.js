@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { TILE_SIZE, PLAYER_W, PLAYER_H } from '../config.js';
+import { TILE_SIZE } from '../config.js';
 
 export default class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
@@ -12,6 +12,7 @@ export default class BootScene extends Phaser.Scene {
     this.load.spritesheet('crops', 'assets/sprites/crops.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('slime', 'assets/sprites/slime.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('cave_bat', 'assets/sprites/cave_bat.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('merchant', 'assets/sprites/merchant.png', { frameWidth: 32, frameHeight: 64 });
   }
 
   create() {
@@ -24,7 +25,6 @@ export default class BootScene extends Phaser.Scene {
     };
     box('enemy', 0xb13e53, TILE_SIZE, TILE_SIZE);
     box('tile', 0x6b4a2f, TILE_SIZE, TILE_SIZE);
-    box('merchant', 0x3b6e8c, PLAYER_W, PLAYER_H);
 
     const makeCarrotStage = (stage) => {
       g.clear();

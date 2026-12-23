@@ -29,6 +29,18 @@ export default class Merchant {
         .setDepth(1);
     } else {
       this.fallbackRect = null;
+      const tex = scene.textures.get('merchant');
+      if (tex && tex.frameTotal >= 2 && scene.anims) {
+        if (!scene.anims.exists('merchant-idle')) {
+          scene.anims.create({
+            key: 'merchant-idle',
+            frames: scene.anims.generateFrameNumbers('merchant', { start: 0, end: 1 }),
+            frameRate: 2,
+            repeat: -1,
+          });
+        }
+        this.sprite.play('merchant-idle');
+      }
     }
 
     const topY = y - MERCHANT_HEIGHT / 2;

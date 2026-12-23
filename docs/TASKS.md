@@ -81,7 +81,7 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [TODO] G3. Ganti placeholder UI dengan aset final
 
 ## Fase H - Aset final (detail di docs/ASSET_TASKS.md)
-- [TODO] H1. Ganti sprite player, musuh, pedagang
+- [DONE] H1. Ganti sprite player, musuh, pedagang
 - [TODO] H2. Ganti tileset dunia
 - [TODO] H3. Ganti ikon item, tanaman
 - [DONE] H4. Audio dasar (SFX)

@@ -10,7 +10,7 @@ Status: `belum ada` -> `placeholder` -> `final`
 | player_crouch | sprites/player_crouch.png | 32x64 | 8 | 0-1 jongkok diam, 2-7 crawl | final |
 | slime | sprites/slime.png | 32x32 | 4 | 0-1 idle, 2 lompat, 3 mendarat | final |
 | cave_bat | sprites/cave_bat.png | 32x32 | 4 | 0-3 siklus kepak (0 naik tinggi, 1 setengah naik, 2 turun lebar, 3 setengah turun), badan diam di tengah sel | final |
-| merchant | sprites/merchant.png | 32x64 | 2 | idle | belum ada |
+| merchant | sprites/merchant.png | 32x64 | 2 | idle | final |
 | crops | sprites/crops.png | 32x32 | 8 | frame 0-3 wortel, 4-7 labu, dasar tanaman di baris paling bawah sel | final |
 | items | ui/items.png | 32x32 | 20 | ikon item, indeks di bawah | final |
 | ui_panel | ui/panel.png | 48x48 (9-slice 12px) | 1 | panel menu | belum ada |
