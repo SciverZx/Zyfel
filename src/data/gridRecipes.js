@@ -93,4 +93,22 @@ export const GRID_RECIPES = [
     ],
     legend: { B: 'stone' },
   },
+  {
+    id: 'torch',
+    output: { itemId: 'torch', count: 4 },
+    pattern: [
+      'C',
+      'S',
+    ],
+    legend: { C: 'coal', S: 'stick' },
+  },
+  {
+    id: 'coal_block',
+    output: { itemId: 'coal_block', count: 1 },
+    pattern: [
+      'CC',
+      'CC',
+    ],
+    legend: { C: 'coal' },
+  },
 ];
