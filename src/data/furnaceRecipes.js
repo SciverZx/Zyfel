@@ -3,6 +3,7 @@ export const FURNACE_FUELS = {
   wood_block: { burnTimeSec: 8 },
   wood: { burnTimeSec: 15 },
   coal: { burnTimeSec: 80 },
+  coal_block: { burnTimeSec: 320 },
 };
 
 export const FURNACE_RECIPES = [
