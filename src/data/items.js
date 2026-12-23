@@ -31,4 +31,5 @@ export const ITEMS = {
   quartz_block: { id: 'quartz_block', name: 'Blok Kuarsa', iconFrame: 29, maxStack: 99, placesTile: 12, heldStyle: 'block', grip: { x: 0.5, y: 0.5 } },
   gold_block: { id: 'gold_block', name: 'Blok Emas', iconFrame: 30, maxStack: 99, placesTile: 13, heldStyle: 'block', grip: { x: 0.5, y: 0.5 } },
   iron_fence: { id: 'iron_fence', name: 'Pagar Besi', iconFrame: 31, maxStack: 99, placesTile: 14, heldStyle: 'block', grip: { x: 0.5, y: 0.5 } },
+  silver_bandage: { id: 'silver_bandage', name: 'Perban Perak', iconFrame: 32, maxStack: 16, healAmount: 50, regenBonus: { perSec: 2, durationSec: 5 }, heldStyle: 'item', grip: { x: 0.5, y: 0.5 } },
 };
