@@ -87,7 +87,7 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [TODO] H4. Audio dasar (SFX)
 
 ## Fase I - Poles & optimasi
-- [TODO] I1. Efek: hit flash, partikel debu saat gali
+- [DONE] I1. Efek: hit flash, partikel debu saat gali
 - [TODO] I2. Balancing angka (waktu mencapai Zyfel Core sekitar 30-45 menit)
 - [TODO] I3. Optimasi: culling tile di luar kamera, pooling musuh/item drop
 - [TODO] I4. Save/load lokal (hanya jika slice sudah selesai)

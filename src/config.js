@@ -281,3 +281,20 @@ export const MERCHANT_BODY_H = 56;
 export const MERCHANT_BODY_OFFSET_X = 4;
 export const MERCHANT_BODY_OFFSET_Y = 8;
 export const MERCHANT_INTERACT_RANGE_PX = 64;
+
+export const DUST_POOL_SIZE = 48;
+export const DUST_HIT_COUNT = 4;
+export const DUST_BREAK_COUNT = 10;
+export const DUST_SIZE_PX = 3;
+export const DUST_GRAVITY_Y = 480;
+export const DUST_LIFETIME_SEC = 0.45;
+export const DUST_SPEED_X_MIN = 25;
+export const DUST_SPEED_X_MAX = 90;
+export const DUST_SPEED_Y_MIN = 60;
+export const DUST_SPEED_Y_MAX = 150;
+export const DUST_COLORS = {
+  dirt: [0x7a4a2a, 0xb07840, 0x4a2e1c],
+  stone: [0x6a6a80, 0xa8a8b8, 0x3a3a50],
+  ore: [0xf08838, 0x6a6a80, 0xf8d040],
+  wood: [0x7a4a2a, 0xb07840, 0x2e5c2a],
+};

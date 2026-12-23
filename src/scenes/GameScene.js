@@ -6,6 +6,17 @@ import {
   WORLD_SEED,
   WALL_LAYER_TINT,
   TREE_LEAF_SUPPORT_RADIUS,
+  DUST_POOL_SIZE,
+  DUST_HIT_COUNT,
+  DUST_BREAK_COUNT,
+  DUST_SIZE_PX,
+  DUST_GRAVITY_Y,
+  DUST_LIFETIME_SEC,
+  DUST_SPEED_X_MIN,
+  DUST_SPEED_X_MAX,
+  DUST_SPEED_Y_MIN,
+  DUST_SPEED_Y_MAX,
+  DUST_COLORS,
   PLAYER_SPEED,
   PLAYER_GROUND_ACCEL,
   PLAYER_GROUND_DECEL,
@@ -441,6 +452,14 @@ export default class GameScene extends Phaser.Scene {
       if (name) {
         this.sfx?.play(name, { pitch: pickPitch(Math.random, 1, 0.08) });
       }
+      if (this.miningState && this.miningState.col >= 0 && this.miningState.row >= 0) {
+        this.spawnDustBurst(
+          this.miningState.col * TILE_SIZE + TILE_SIZE / 2,
+          this.miningState.row * TILE_SIZE + TILE_SIZE / 2,
+          p.tileId,
+          DUST_HIT_COUNT
+        );
+      }
     });
     this.events.on('enemy-killed', (p) => {
       this.sfx?.play('enemy_die', { pitch: pickPitch(Math.random, 1, 0.08) });
@@ -496,6 +515,14 @@ export default class GameScene extends Phaser.Scene {
       const name = getBreakSoundName(mat);
       if (name) {
         this.sfx?.play(name, { pitch: pickPitch(Math.random, 1, 0.06) });
+      }
+      if (typeof p?.col === 'number' && typeof p?.row === 'number') {
+        this.spawnDustBurst(
+          p.col * TILE_SIZE + TILE_SIZE / 2,
+          p.row * TILE_SIZE + TILE_SIZE / 2,
+          p.tileId,
+          DUST_BREAK_COUNT
+        );
       }
     });
     this.events.on('place-poke', () => {
@@ -600,6 +627,12 @@ export default class GameScene extends Phaser.Scene {
         }
         this.damageTextPool = [];
       }
+      if (this.dustPool) {
+        for (const entry of this.dustPool) {
+          entry.rect?.destroy();
+        }
+        this.dustPool = [];
+      }
       if (this.attackDebugGraphics) {
         this.attackDebugGraphics.destroy();
         this.attackDebugGraphics = null;
@@ -653,6 +686,7 @@ export default class GameScene extends Phaser.Scene {
     this.jumpAnimTimer = 0;
     this.miningState = createMiningState();
     this.targetOverlay = this.add.graphics().setDepth(10);
+    this.initDustPool();
     this.prevLeftDown = false;
 
     this.cursors = this.input.keyboard.createCursorKeys();
@@ -1392,6 +1426,7 @@ export default class GameScene extends Phaser.Scene {
       this.updateDrops(time, dt);
       this.updateEnemies(dt);
       this.updateDamageTexts();
+      this.updateDustParticles(dt);
       this.updateAttackDebugOverlay();
       if (DEBUG_PHYSICS && this.stanceDebugText) {
         const invulnRem = Math.max(0, (this.playerHealth.invulnUntilMs - this.gameClockMs) / 1000).toFixed(1);
@@ -1728,6 +1763,7 @@ export default class GameScene extends Phaser.Scene {
       this.runDespawnCheck();
     }
     this.updateDamageTexts();
+    this.updateDustParticles(dt);
     this.updateAttackDebugOverlay();
 
     let hasValidDigTarget = false;
@@ -1903,7 +1939,7 @@ export default class GameScene extends Phaser.Scene {
             this.removeTile(l.col, l.row, false);
           }
           if (fell.trunks.length > 0) {
-            this.events.emit('tile-broken', { tileId: TILES.trunk.id });
+            this.events.emit('tile-broken', { tileId: TILES.trunk.id, col, row });
           }
         } else {
           const dropInfo = getDropForTile(tileId);
@@ -2274,7 +2310,7 @@ export default class GameScene extends Phaser.Scene {
     const tileId = this.worldData[row][col];
     this.setTile(col, row, TILE_AIR);
     if (emitBreak && tileId !== TILE_AIR) {
-      this.events.emit('tile-broken', { tileId });
+      this.events.emit('tile-broken', { tileId, col, row });
     }
   }
 
@@ -2562,6 +2598,80 @@ export default class GameScene extends Phaser.Scene {
       }
       entry.text.setPosition(entry.startX, Math.round(entry.startY - DAMAGE_TEXT_RISE_PX * progress));
       entry.text.setAlpha(Math.max(0, 1 - progress));
+    }
+  }
+
+  initDustPool() {
+    this.dustPool = [];
+    this.dustPoolCursor = 0;
+    for (let i = 0; i < DUST_POOL_SIZE; i += 1) {
+      const rect = this.add.rectangle(0, 0, DUST_SIZE_PX, DUST_SIZE_PX, 0x7a4a2a, 1)
+        .setDepth(9)
+        .setVisible(false);
+      this.dustPool.push({
+        rect,
+        active: false,
+        vx: 0,
+        vy: 0,
+        age: 0,
+        lifetime: DUST_LIFETIME_SEC,
+      });
+    }
+  }
+
+  spawnDustBurst(x, y, tileId, count) {
+    if (!this.dustPool || this.dustPool.length === 0 || count <= 0) return;
+    const mat = getTileMaterial(tileId);
+    const palette = DUST_COLORS[mat] ?? DUST_COLORS.dirt;
+    for (let i = 0; i < count; i += 1) {
+      let entry = null;
+      for (let j = 0; j < this.dustPool.length; j += 1) {
+        const idx = (this.dustPoolCursor + j) % this.dustPool.length;
+        if (!this.dustPool[idx].active) {
+          entry = this.dustPool[idx];
+          this.dustPoolCursor = (idx + 1) % this.dustPool.length;
+          break;
+        }
+      }
+      if (!entry) {
+        entry = this.dustPool[this.dustPoolCursor];
+        this.dustPoolCursor = (this.dustPoolCursor + 1) % this.dustPool.length;
+      }
+      const dirX = Math.random() < 0.5 ? -1 : 1;
+      const speedX = DUST_SPEED_X_MIN + Math.random() * (DUST_SPEED_X_MAX - DUST_SPEED_X_MIN);
+      const speedY = DUST_SPEED_Y_MIN + Math.random() * (DUST_SPEED_Y_MAX - DUST_SPEED_Y_MIN);
+      const color = palette[Math.floor(Math.random() * palette.length)];
+      const offsetX = (Math.random() - 0.5) * (TILE_SIZE * 0.6);
+      const offsetY = (Math.random() - 0.5) * (TILE_SIZE * 0.6);
+      entry.active = true;
+      entry.vx = dirX * speedX;
+      entry.vy = -speedY;
+      entry.age = 0;
+      entry.lifetime = DUST_LIFETIME_SEC * (0.7 + Math.random() * 0.5);
+      entry.rect.setFillStyle(color, 1);
+      entry.rect.setPosition(Math.round(x + offsetX), Math.round(y + offsetY));
+      entry.rect.setAlpha(1);
+      entry.rect.setVisible(true);
+    }
+  }
+
+  updateDustParticles(dtSec = 0) {
+    if (!this.dustPool) return;
+    const safeDt = Number.isFinite(dtSec) && dtSec > 0 ? Math.min(dtSec, 0.1) : 0;
+    if (safeDt <= 0) return;
+    for (const entry of this.dustPool) {
+      if (!entry.active) continue;
+      entry.age += safeDt;
+      if (entry.age >= entry.lifetime) {
+        entry.active = false;
+        entry.rect.setVisible(false);
+        continue;
+      }
+      entry.vy += DUST_GRAVITY_Y * safeDt;
+      entry.rect.x += entry.vx * safeDt;
+      entry.rect.y += entry.vy * safeDt;
+      const ratio = 1 - entry.age / entry.lifetime;
+      entry.rect.setAlpha(Math.max(0, ratio));
     }
   }
 
