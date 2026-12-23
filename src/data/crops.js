@@ -1,3 +1,9 @@
+import {
+  GRASS_SEED_CHANCE,
+  PUMPKIN_SEED_CAVE_CHANCE,
+  SEED_CAVE_MIN_DEPTH,
+} from '../config.js';
+
 export const CROPS = {
   carrot: {
     id: 'carrot',
@@ -10,6 +16,13 @@ export const CROPS = {
     harvestMax: 2,
     seedReturnChance: 0.5,
     seedReturnCount: 1,
+    wildDrop: {
+      itemId: 'carrot_seed',
+      tile: 'grass',
+      location: 'surface',
+      chance: GRASS_SEED_CHANCE,
+      count: 1,
+    },
   },
   pumpkin: {
     id: 'pumpkin',
@@ -22,5 +35,13 @@ export const CROPS = {
     harvestMax: 1,
     seedReturnChance: 0.6,
     seedReturnCount: 1,
+    wildDrop: {
+      itemId: 'pumpkin_seed',
+      tile: 'stone',
+      location: 'cave',
+      chance: PUMPKIN_SEED_CAVE_CHANCE,
+      count: 1,
+      minDepth: SEED_CAVE_MIN_DEPTH,
+    },
   },
 };

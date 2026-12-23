@@ -6,13 +6,19 @@ export function getDropForTile(tileId) {
   return { itemId: tile.drop, count: 1 };
 }
 
-export function getBonusDrops(tileDef, rng = Math.random) {
+export function getBonusDrops(tileDef, rng = Math.random, context = null) {
   if (!tileDef || !Array.isArray(tileDef.bonusDrops) || tileDef.bonusDrops.length === 0) {
     return [];
   }
   const results = [];
   for (const entry of tileDef.bonusDrops) {
     if (!entry || !entry.itemId) continue;
+    if (Number.isFinite(entry.minDepth)) {
+      const depth = context && Number.isFinite(context.depthFromSurface)
+        ? context.depthFromSurface
+        : null;
+      if (depth === null || depth < entry.minDepth) continue;
+    }
     const chance = Number(entry.chance ?? 0);
     const count = Number(entry.count ?? 1);
     if (chance > 0 && count > 0 && rng() < chance) {

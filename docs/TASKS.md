@@ -32,7 +32,7 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [DONE] B7. Pasang blok (klik kanan pada tile di bawah kursor): jangkauan 3 tile, sorotan tile target, tidak boleh menimpa player
 - [DONE] B8. Drop item dari tile (item jatuh, bisa diambil dengan mendekat)
 - [DONE] B9. Layer wall latar ala Terraria (layer kedua, lebih gelap, tidak digali)
-- [TODO] B10. Drop bibit dari rumput liar (rarity per lokasi: wortel umum di permukaan, labu langka di area batu/gua)
+- [DONE] B10. Drop bibit dari rumput liar (rarity per lokasi: wortel umum di permukaan, labu langka di area batu/gua)
 
 ## Fase C - Inventory & crafting
 - [DONE] C1. Model inventory (src/logic/inventory.js): stack, tambah/kurang, hotbar 9 + 27 slot + test

@@ -1,9 +1,9 @@
-import { GRASS_SEED_CHANCE } from '../config.js';
+import { CROPS } from './crops.js';
 
 export const TILES = {
   dirt: { id: 0, key: 'dirt', solid: true, minable: true, kind: 'any', material: 'dirt', hardness: 0.6, minTier: 0, drop: 'dirt', tillable: true, tillTo: 5 },
-  grass: { id: 1, key: 'grass', solid: true, minable: true, kind: 'any', material: 'dirt', hardness: 0.6, minTier: 0, drop: 'dirt', bonusDrops: [{ itemId: 'carrot_seed', chance: GRASS_SEED_CHANCE, count: 1 }], tillable: true, tillTo: 5 },
-  stone: { id: 2, key: 'stone', solid: true, minable: true, kind: 'pickaxe', material: 'stone', hardness: 1.6, minTier: 1, drop: 'stone' },
+  grass: { id: 1, key: 'grass', solid: true, minable: true, kind: 'any', material: 'dirt', hardness: 0.6, minTier: 0, drop: 'dirt', bonusDrops: [{ itemId: CROPS.carrot.wildDrop.itemId, chance: CROPS.carrot.wildDrop.chance, count: CROPS.carrot.wildDrop.count }], tillable: true, tillTo: 5 },
+  stone: { id: 2, key: 'stone', solid: true, minable: true, kind: 'pickaxe', material: 'stone', hardness: 1.6, minTier: 1, drop: 'stone', bonusDrops: [{ itemId: CROPS.pumpkin.wildDrop.itemId, chance: CROPS.pumpkin.wildDrop.chance, count: CROPS.pumpkin.wildDrop.count, minDepth: CROPS.pumpkin.wildDrop.minDepth }] },
   copper_ore: { id: 3, key: 'copper_ore', solid: true, minable: true, kind: 'pickaxe', material: 'ore', hardness: 2.2, minTier: 1, drop: 'copper_ore' },
   wood_block: { id: 4, key: 'wood_block', solid: true, minable: true, kind: 'any', material: 'wood', hardness: 0.8, minTier: 0, drop: 'wood_block' },
   farmland: { id: 5, key: 'farmland', solid: true, minable: true, kind: 'any', material: 'dirt', hardness: 0.6, minTier: 0, drop: 'dirt' },

@@ -1873,7 +1873,10 @@ export default class GameScene extends Phaser.Scene {
           }
         } else {
           const dropInfo = getDropForTile(tileId);
-          const bonusDrops = getBonusDrops(TILE_BY_ID[tileId], Math.random);
+          const surfaceRowAtCol = this.surfaceRows?.[col] ?? row;
+          const bonusDrops = getBonusDrops(TILE_BY_ID[tileId], Math.random, {
+            depthFromSurface: row - surfaceRowAtCol,
+          });
           this.removeTile(col, row, true);
           if (dropInfo) {
             this.spawnDrop(col, row, dropInfo);

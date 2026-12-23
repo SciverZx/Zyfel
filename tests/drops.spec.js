@@ -9,6 +9,7 @@ import {
   shouldDespawn,
 } from '../src/logic/drops.js';
 import { TILES } from '../src/data/tiles.js';
+import { CROPS } from '../src/data/crops.js';
 import { ITEMS } from '../src/data/items.js';
 import { ENEMIES } from '../src/data/enemies.js';
 import { createRng } from '../src/logic/worldgen.js';
@@ -73,6 +74,27 @@ test('drops: getBonusDrops dengan rng tetap dan tile tanpa bonusDrops', () => {
   expect(getBonusDrops(TILES.stone, () => 0)).toEqual([]);
   expect(getBonusDrops(null, () => 0)).toEqual([]);
   expect(getDropForTile(TILES.grass.id)).toEqual({ itemId: 'dirt', count: 1 });
+});
+
+test('drops B10: bibit wortel di grass tidak ganda, bibit labu langka hanya di area batu/gua', () => {
+  const grassCarrotEntries = (TILES.grass.bonusDrops ?? []).filter((e) => e.itemId === 'carrot_seed');
+  expect(grassCarrotEntries.length).toBe(1);
+  expect(grassCarrotEntries[0].chance).toBe(CROPS.carrot.wildDrop.chance);
+
+  const stonePumpkinEntries = (TILES.stone.bonusDrops ?? []).filter((e) => e.itemId === 'pumpkin_seed');
+  expect(stonePumpkinEntries.length).toBe(1);
+  expect(stonePumpkinEntries[0].chance).toBe(CROPS.pumpkin.wildDrop.chance);
+  expect(stonePumpkinEntries[0].chance).toBeLessThan(grassCarrotEntries[0].chance);
+  expect(stonePumpkinEntries[0].minDepth).toBe(CROPS.pumpkin.wildDrop.minDepth);
+
+  expect(getBonusDrops(TILES.stone, () => 0, { depthFromSurface: 3 })).toEqual([]);
+  expect(getBonusDrops(TILES.stone, () => 0.01, { depthFromSurface: CROPS.pumpkin.wildDrop.minDepth })).toEqual([
+    { itemId: 'pumpkin_seed', count: 1 },
+  ]);
+  expect(getBonusDrops(TILES.stone, () => CROPS.pumpkin.wildDrop.chance, { depthFromSurface: CROPS.pumpkin.wildDrop.minDepth })).toEqual([]);
+  expect(getBonusDrops(TILES.grass, () => 0, { depthFromSurface: 0 })).toEqual([
+    { itemId: 'carrot_seed', count: 1 },
+  ]);
 });
 
 test('drops: getEnemyDrops deterministik, validasi entri rusak, dan distribusi', () => {

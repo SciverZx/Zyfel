@@ -145,6 +145,8 @@ export const COIN_SOUND_THROTTLE_MS = 120;
 export const COIN_COMPACT_THRESHOLD = 1000000;
 
 export const GRASS_SEED_CHANCE = 0.12;
+export const PUMPKIN_SEED_CAVE_CHANCE = 0.04;
+export const SEED_CAVE_MIN_DEPTH = 8;
 export const CROP_REMOVE_TIME = 0.25;
 export const CROP_HARVEST_TIME = 0.15;
 export const CROP_GROW_SPEED = 1;
