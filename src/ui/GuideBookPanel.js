@@ -3,10 +3,12 @@ import { ITEMS } from '../data/items.js';
 import { GRID_RECIPES } from '../data/gridRecipes.js';
 import { recipeToMatrix } from '../logic/craftingGrid.js';
 import {
+  SHORTCUT_ENTRIES,
   getSpreadRecipes,
   getRecipeGuideStatus,
   autoFillRecipeIntoGrid,
 } from '../logic/guideBook.js';
+import { autoFillRecipeMaxIntoGrid } from '../logic/inventoryShortcuts.js';
 
 const BOOK_W = 504;
 const BOOK_H = 276;
@@ -289,6 +291,34 @@ export default class GuideBookPanel {
     const leftX = -BOOK_W / 2 + 24;
     const rightX = -BOOK_W / 2 + 266;
     const startY = -BOOK_H / 2 + 38;
+
+    if (spread.isShortcutsSpread) {
+      this.headerLeft.setText('Daftar Shortcut');
+      const mid = Math.ceil(SHORTCUT_ENTRIES.length / 2);
+      const drawShortcutColumn = (items, colX) => {
+        items.forEach((entry, i) => {
+          const y = startY + i * 36;
+          const kText = this.uiScene.add.text(colX, y, entry.key, {
+            fontFamily: 'monospace',
+            fontSize: '9px',
+            color: '#4a2e1c',
+            fontStyle: 'bold',
+          });
+          const dText = this.uiScene.add.text(colX, y + 12, entry.desc, {
+            fontFamily: 'monospace',
+            fontSize: '8px',
+            color: '#1a1410',
+            wordWrap: { width: CARD_W - 6 },
+          });
+          this.dynamicGroup.add([kText, dText]);
+        });
+      };
+      drawShortcutColumn(SHORTCUT_ENTRIES.slice(0, mid), leftX);
+      drawShortcutColumn(SHORTCUT_ENTRIES.slice(mid), rightX);
+      return;
+    }
+
+    this.headerLeft.setText('Panduan Resep');
     spread.left.forEach((recipe, i) => {
       drawCard(recipe, leftX, startY + i * (CARD_H + CARD_GAP_Y));
     });
@@ -335,19 +365,21 @@ export default class GuideBookPanel {
 
     for (const card of this.cardHitboxes) {
       if (inside(card)) {
-        this.onRecipeClick(card.recipe);
+        this.onRecipeClick(card.recipe, Boolean(pointer?.event?.shiftKey));
         return;
       }
     }
   }
 
-  onRecipeClick(recipe) {
+  onRecipeClick(recipe, fillMax = false) {
     const inv = this.gameScene?.inventory;
     const gridView = this.uiScene?.craftingGridView;
     const gridSize = this.uiScene?.activeCraftSize ?? 2;
     if (!inv || !gridView) return;
 
-    const res = autoFillRecipeIntoGrid(recipe, gridView.grid, gridSize, inv);
+    const res = fillMax
+      ? autoFillRecipeMaxIntoGrid(recipe, gridView.grid, gridSize, inv)
+      : autoFillRecipeIntoGrid(recipe, gridView.grid, gridSize, inv);
     if (res.ok) {
       for (const drop of res.drops) {
         if (!this.gameScene?.player) break;

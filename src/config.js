@@ -66,6 +66,7 @@ export const DROP_PICKUP_RADIUS = 32;
 export const DROP_MAGNET_RADIUS = 80;
 export const DROP_MAGNET_SPEED = 220;
 export const DROP_PICKUP_DELAY = 0.4;
+export const PLAYER_DROP_PICKUP_DELAY = 1.2;
 export const DROP_LIFETIME = 300;
 export const MAX_DROPS = 150;
 export const DROP_ICON_SCALE = 0.5;

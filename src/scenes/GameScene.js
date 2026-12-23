@@ -1122,6 +1122,7 @@ export default class GameScene extends Phaser.Scene {
       itemId: dropInfo.itemId,
       count: dropInfo.count,
       age: 0,
+      pickupDelay: Number.isFinite(opts.pickupDelay) ? opts.pickupDelay : DROP_PICKUP_DELAY,
       bobPhase: Math.random() * Math.PI * 2,
     });
   }
@@ -1148,7 +1149,8 @@ export default class GameScene extends Phaser.Scene {
       const dropPos = { x: bodyObj.x, y: bodyObj.y };
 
       let isMagnetized = false;
-      if (drop.age >= DROP_PICKUP_DELAY && canFitAtLeastOne) {
+      const dropDelay = drop.pickupDelay ?? DROP_PICKUP_DELAY;
+      if (drop.age >= dropDelay && canFitAtLeastOne) {
         if (isInRange(dropPos, playerPos, DROP_PICKUP_RADIUS)) {
           if (canAddItem(this.inventory, drop.itemId, drop.count)) {
             addItem(this.inventory, drop.itemId, drop.count);
@@ -1491,10 +1493,20 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
 
-    for (let i = 0; i < this.numKeys.length; i++) {
-      if (Phaser.Input.Keyboard.JustDown(this.numKeys[i])) {
-        const idx = slotFromKeyNumber(i + 1);
-        if (idx !== null) this.selectHotbarSlot(idx);
+    const uiForKeys = this.scene.get('UI');
+    const uiBlocksHotbarKeys = Boolean(
+      uiForKeys &&
+      (uiForKeys.panelOpen ||
+        uiForKeys.guideBookPanel?.isOpen ||
+        uiForKeys.shopPanel?.isOpen ||
+        uiForKeys.mapPanel?.isOpen)
+    );
+    if (!uiBlocksHotbarKeys) {
+      for (let i = 0; i < this.numKeys.length; i++) {
+        if (Phaser.Input.Keyboard.JustDown(this.numKeys[i])) {
+          const idx = slotFromKeyNumber(i + 1);
+          if (idx !== null) this.selectHotbarSlot(idx);
+        }
       }
     }
 

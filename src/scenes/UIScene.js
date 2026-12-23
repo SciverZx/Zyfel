@@ -6,6 +6,7 @@ import {
   INVENTORY_SIZE,
   TILE_SIZE,
   REACH_TILES,
+  PLAYER_DROP_PICKUP_DELAY,
   INVENTORY_CRAFT_GRID_SIZE,
   CRAFT_FEEDBACK_TIME,
   HP_BAR_COLORS,
@@ -34,6 +35,19 @@ import {
   hitTestInventoryAndCrafting,
 } from '../logic/craftingGridUi.js';
 import { shouldCloseWorkbench } from '../logic/workbench.js';
+import {
+  shiftClickOutputMax,
+  quickMoveSlot,
+  quickMoveGridToInventory,
+  swapWithHotbar,
+  swapGridWithHotbar,
+  craftOutputToHotbar,
+  createDragState,
+  applyDragVisit,
+  collectMatchingToHeld,
+  dropFromArray,
+  dropHeldItem,
+} from '../logic/inventoryShortcuts.js';
 import { getHpRatio, getHpLevel } from '../logic/combat.js';
 import {
   getCoinCount,
@@ -68,6 +82,9 @@ export default class UIScene extends Phaser.Scene {
 
     this.panelOpen = false;
     this.heldItem = null;
+    this.dragState = null;
+    this.pendingDragButton = null;
+    this.lastClickInfo = { timeMs: 0, area: '', index: -1 };
     this.hoverSlot = -1;
     this.hoverCraftCell = -1;
     this.hoverCraftOutput = false;
@@ -312,6 +329,62 @@ export default class UIScene extends Phaser.Scene {
     };
     this.input.keyboard.on('keydown', this.onGuideBookKeyDown);
 
+    this.onShortcutKeyDown = (event) => {
+      if (!this.scene.isActive('UI') || event?.repeat) return;
+      if (
+        !this.panelOpen ||
+        this.guideBookPanel?.isOpen ||
+        this.shopPanel?.isOpen ||
+        this.mapPanel?.isOpen
+      ) {
+        return;
+      }
+      const inv = this.gameScene?.inventory;
+      const grid = this.craftingGridView?.grid;
+      if (!inv) return;
+
+      const code = event?.code ?? '';
+      if (code.startsWith('Digit')) {
+        const num = Number(code.slice(5));
+        if (num >= 1 && num <= HOTBAR_SIZE) {
+          const hotbarIdx = num - 1;
+          if (this.hoverSlot >= 0) {
+            swapWithHotbar(inv, this.hoverSlot, hotbarIdx);
+          } else if (this.hoverCraftCell >= 0 && grid) {
+            swapGridWithHotbar(grid, this.hoverCraftCell, inv, hotbarIdx);
+          } else if (this.hoverCraftOutput && grid) {
+            const res = craftOutputToHotbar(grid, this.activeCraftSize, GRID_RECIPES, inv, hotbarIdx);
+            if (res.ok) {
+              this.flashOutputTimer = 0.18;
+              this.playSfx('craft_ok');
+            } else if (res.reason === 'no_space') {
+              this.showFeedback('Slot penuh');
+              this.playSfx('craft_fail');
+            }
+          }
+          this.lastSignature = null;
+        }
+        return;
+      }
+
+      if (code === 'KeyQ') {
+        const dropWhole = Boolean(event?.shiftKey);
+        if (this.heldItem) {
+          const res = dropHeldItem(this.heldItem, dropWhole);
+          this.heldItem = res.held;
+          if (res.dropped) this.dropItemAtPlayer(res.dropped);
+        } else if (this.hoverSlot >= 0) {
+          const dropped = dropFromArray(inv.slots, this.hoverSlot, dropWhole);
+          if (dropped) this.dropItemAtPlayer(dropped);
+        } else if (this.hoverCraftCell >= 0 && grid) {
+          const dropped = dropFromArray(grid, this.hoverCraftCell, dropWhole);
+          if (dropped) this.dropItemAtPlayer(dropped);
+        }
+        this.lastSignature = null;
+      }
+    };
+    this.input.keyboard.on('keydown', this.onShortcutKeyDown);
+
     this.input.on('pointerdown', (pointer) => {
       if (this.guideBookPanel?.isOpen) {
         this.guideBookPanel.handlePointerDown(pointer);
@@ -340,6 +413,82 @@ export default class UIScene extends Phaser.Scene {
       }
       const hit = hitTestInventoryAndCrafting(this.combinedLayout, pointer.x, pointer.y);
       const inv = this.gameScene.inventory;
+      const grid = this.craftingGridView?.grid;
+      const isShift = Boolean(pointer?.event?.shiftKey);
+      const nowMs = this.time?.now ?? 0;
+
+      // Click outside panel while holding item -> drop whole stack
+      if (hit.area === 'none') {
+        if (this.heldItem && (pointer.leftButtonDown() || pointer.rightButtonDown())) {
+          const res = dropHeldItem(this.heldItem, true);
+          this.heldItem = res.held;
+          if (res.dropped) this.dropItemAtPlayer(res.dropped);
+          this.lastSignature = null;
+        }
+        return;
+      }
+
+      // Shift+click shortcuts
+      if (isShift && pointer.leftButtonDown()) {
+        if (hit.area === 'crafting_output' && grid) {
+          const res = shiftClickOutputMax(grid, this.activeCraftSize, GRID_RECIPES, inv);
+          if (res.ok) {
+            this.flashOutputTimer = 0.18;
+            this.playSfx('craft_ok');
+          } else if (res.reason === 'no_space') {
+            this.showFeedback('Tas penuh');
+            this.playSfx('craft_fail');
+          }
+          this.lastSignature = null;
+          return;
+        }
+        if (hit.area === 'inventory' && hit.slot !== -1) {
+          quickMoveSlot(inv, hit.slot, HOTBAR_SIZE);
+          this.lastSignature = null;
+          return;
+        }
+        if (hit.area === 'crafting_grid' && hit.cellIndex !== -1 && grid) {
+          quickMoveGridToInventory(grid, hit.cellIndex, inv);
+          this.lastSignature = null;
+          return;
+        }
+      }
+
+      // Double-click left collects matching items into held cursor
+      const clickIndex = hit.area === 'inventory' ? hit.slot : hit.cellIndex;
+      const isDoubleLeft =
+        pointer.leftButtonDown() &&
+        this.lastClickInfo.area === hit.area &&
+        this.lastClickInfo.index === clickIndex &&
+        nowMs - this.lastClickInfo.timeMs <= 320;
+      this.lastClickInfo = { timeMs: nowMs, area: hit.area, index: clickIndex };
+
+      if (isDoubleLeft && this.heldItem && (hit.area === 'inventory' || hit.area === 'crafting_grid')) {
+        this.heldItem = collectMatchingToHeld(inv, grid, this.heldItem);
+        this.lastSignature = null;
+        return;
+      }
+
+      // Arm drag-split / drag-place-1 when starting pointerdown while already holding an item
+      if (this.heldItem && (hit.area === 'inventory' || hit.area === 'crafting_grid')) {
+        this.pendingDragButton = pointer.rightButtonDown() ? 'right' : 'left';
+        this.dragState = null;
+        if (pointer.rightButtonDown()) {
+          // Right drag immediately places 1 in first slot, then 1 per newly entered slot
+          this.dragState = createDragState('right', this.heldItem);
+          if (this.dragState) {
+            const visitRes = applyDragVisit(this.dragState, hit.area, clickIndex, inv, grid, this.heldItem);
+            this.heldItem = visitRes.held;
+            if (visitRes.changed) {
+              this.lastSignature = null;
+              return;
+            }
+          }
+        }
+      } else {
+        this.pendingDragButton = null;
+        this.dragState = null;
+      }
 
       if (hit.area === 'inventory' && hit.slot !== -1) {
         if (pointer.rightButtonDown()) {
@@ -373,10 +522,38 @@ export default class UIScene extends Phaser.Scene {
     this.input.on('pointermove', (pointer) => {
       if (this.mapPanel?.isOpen) {
         this.mapPanel.handlePointerMove(pointer);
+        return;
+      }
+      if (!this.panelOpen || !this.gameScene?.inventory || !this.heldItem) return;
+      if (!pointer.leftButtonDown() && !pointer.rightButtonDown()) return;
+
+      const hit = hitTestInventoryAndCrafting(this.combinedLayout, pointer.x, pointer.y);
+      if (hit.area !== 'inventory' && hit.area !== 'crafting_grid') return;
+      const idx = hit.area === 'inventory' ? hit.slot : hit.cellIndex;
+      if (idx < 0) return;
+
+      if (!this.dragState && this.pendingDragButton === 'left' && pointer.leftButtonDown()) {
+        this.dragState = createDragState('left', this.heldItem);
+      }
+      if (this.dragState) {
+        const res = applyDragVisit(
+          this.dragState,
+          hit.area,
+          idx,
+          this.gameScene.inventory,
+          this.craftingGridView?.grid,
+          this.heldItem
+        );
+        if (res.changed) {
+          this.heldItem = res.held;
+          this.lastSignature = null;
+        }
       }
     });
 
     this.input.on('pointerup', () => {
+      this.dragState = null;
+      this.pendingDragButton = null;
       if (this.mapPanel?.isOpen) {
         this.mapPanel.handlePointerUp();
       }
@@ -485,6 +662,10 @@ export default class UIScene extends Phaser.Scene {
           this.input.keyboard.off('keydown', this.onGuideBookKeyDown);
           this.onGuideBookKeyDown = null;
         }
+        if (this.onShortcutKeyDown) {
+          this.input.keyboard.off('keydown', this.onShortcutKeyDown);
+          this.onShortcutKeyDown = null;
+        }
         this.input.keyboard.removeCapture([Phaser.Input.Keyboard.KeyCodes.TAB]);
       }
       this.panelOpen = false;
@@ -505,6 +686,15 @@ export default class UIScene extends Phaser.Scene {
   playSfx(name, opts) {
     const sfx = this.gameScene?.sfx ?? this.registry.get('sfx');
     if (sfx) sfx.play(name, opts);
+  }
+
+  dropItemAtPlayer(item) {
+    if (!item || !this.gameScene?.player?.body) return;
+    const px = this.gameScene.player.body.center.x;
+    const py = this.gameScene.player.body.center.y;
+    const col = Math.floor(px / TILE_SIZE);
+    const row = Math.floor(py / TILE_SIZE);
+    this.gameScene.spawnDrop(col, row, item, { pickupDelay: PLAYER_DROP_PICKUP_DELAY });
   }
 
   showFeedback(msg) {

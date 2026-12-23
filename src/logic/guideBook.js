@@ -5,6 +5,19 @@ import { returnGridToInventory } from './craftingGridUi.js';
 export const GUIDE_BOOK_PER_SPREAD = 6;
 export const GUIDE_BOOK_PER_PAGE = 3;
 
+export const SHORTCUT_ENTRIES = [
+  { key: 'Shift + Klik Hasil', desc: 'Craft maks, masuk inventory' },
+  { key: 'Shift + Klik Item', desc: 'Pindah cepat hotbar <-> tas / grid' },
+  { key: 'Hover + 1-9', desc: 'Tukar dengan slot hotbar / hasil ke slot' },
+  { key: 'Tahan Klik Kiri + Geser', desc: 'Bagi rata stack ke kotak' },
+  { key: 'Tahan Klik Kanan + Geser', desc: 'Taruh 1 item di tiap kotak' },
+  { key: 'Klik Ganda', desc: 'Kumpulkan item sejenis ke kursor' },
+  { key: 'Q / Shift + Q', desc: 'Buang 1 item / satu stack' },
+  { key: 'Klik Luar Panel', desc: 'Buang item yang sedang dipegang' },
+  { key: 'Shift + Klik Resep', desc: 'Isi grid dengan bahan sebanyak mungkin' },
+  { key: 'A/D atau Panah', desc: 'Balik halaman Guide Book' },
+];
+
 export function getRecipeRequiredSize(recipe) {
   const mat = recipeToMatrix(recipe);
   if (!mat) return 0;
@@ -63,21 +76,36 @@ export function getRecipeGuideStatus(recipe, gridSize, inv, grid = null) {
   return { status: 'ok', label: 'Siap diisi', missing: {} };
 }
 
-export function getSpreadCount(recipes, perSpread = GUIDE_BOOK_PER_SPREAD) {
+export function getRecipeSpreadCount(recipes, perSpread = GUIDE_BOOK_PER_SPREAD) {
   if (!Array.isArray(recipes) || recipes.length === 0) return 1;
   return Math.max(1, Math.ceil(recipes.length / perSpread));
 }
 
+export function getSpreadCount(recipes, perSpread = GUIDE_BOOK_PER_SPREAD) {
+  return getRecipeSpreadCount(recipes, perSpread) + 1;
+}
+
 export function getSpreadRecipes(recipes, spreadIndex = 0, perSpread = GUIDE_BOOK_PER_SPREAD) {
   const list = Array.isArray(recipes) ? recipes : [];
-  const totalSpreads = getSpreadCount(list, perSpread);
+  const recipeSpreads = getRecipeSpreadCount(list, perSpread);
+  const totalSpreads = recipeSpreads + 1;
   const idx = Math.max(0, Math.min(totalSpreads - 1, Math.trunc(spreadIndex)));
+  if (idx >= recipeSpreads) {
+    return {
+      spreadIndex: idx,
+      totalSpreads,
+      isShortcutsSpread: true,
+      left: [],
+      right: [],
+    };
+  }
   const start = idx * perSpread;
   const pageRecipes = list.slice(start, start + perSpread);
   const half = Math.ceil(perSpread / 2);
   return {
     spreadIndex: idx,
     totalSpreads,
+    isShortcutsSpread: false,
     left: pageRecipes.slice(0, half),
     right: pageRecipes.slice(half),
   };
