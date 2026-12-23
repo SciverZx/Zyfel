@@ -46,7 +46,7 @@ Prioritas klik kiri saat ditekan: (1) musuh hidup dalam jangkauan -> serang; (2)
 - Inventory + hotbar 9 slot, item bisa ditumpuk (stack)
 - Menggali dan menebang pohon dengan alat (kayu -> batu -> tembaga)
 - Farming: cangkul tanah, tanam bibit, tumbuh seiring waktu, panen (2 jenis tanaman)
-- Crafting sederhana (7 resep awal)
+- Crafting grid berbentuk ala Minecraft (2×2 di tas & 3×3 di workbench; mendukung posisi bebas pola kecil & cermin kiri/kanan; alur kayu → papan → stik → alat)
 - Combat melee dengan 2 musuh (slime di permukaan, kelelawar di gua)
 - Pedagang NPC: beli dan jual item, harga dinamis sederhana (lihat bagian Ekonomi)
 - HP, mati, dan respawn
@@ -97,16 +97,17 @@ Angka adalah titik awal untuk balancing (taruh di file data/config, jangan hardc
 
 **Alat & senjata (slice):**
 
-| Item | Fungsi | Cara dapat |
+| Item | Fungsi | Cara dapat (grid) |
 |---|---|---|
-| Pickaxe kayu | Gali tanah, batu, bijih tembaga (lambat) | Craft: 8 kayu |
-| Pickaxe batu | Gali bijih tembaga | Craft: 8 kayu + 6 batu |
-| Pickaxe tembaga | Gali semua blok, 2x lebih cepat | Craft: 8 kayu + 6 bijih tembaga |
-| Kapak | Tebang pohon lebih cepat | Craft: 6 kayu |
-| Cangkul | Mengubah tanah/rumput (bagian atas terbuka) menjadi lahan olahan; ayunan mengenai = satu tile | Craft: 5 kayu + 3 batu |
-| Pedang kayu | Melee dasar (damage 6) | Craft: 7 kayu |
-| Pedang tembaga | Melee (damage 12) | Craft: 8 bijih tembaga + 3 kayu |
-| Blok Kayu | Bahan bangunan | Craft: 1 kayu -> 2 blok kayu |
+| Papan (`wood_block`) | Bahan bangunan & dasar crafting | 2×2: 1 kayu → 2 papan |
+| Stik (`stick`) | Bahan gagang alat & senjata | 2×2: 2 papan vertikal → 4 stik |
+| Workbench (`workbench`) | Meja crafting 3×3 | 2×2: 4 papan (2×2) → 1 workbench |
+| Pickaxe kayu | Gali tanah, batu, bijih tembaga (lambat) | 3×3: `PPP` / `.S.` / `.S.` → 1 |
+| Pickaxe tembaga | Gali semua blok, 2x lebih cepat | 3×3: `CCC` / `.S.` / `.S.` → 1 |
+| Kapak | Tebang pohon lebih cepat | 3×3: `PP` / `PS` / `.S` → 1 |
+| Cangkul | Mengubah tanah/rumput menjadi lahan olahan | 3×3: `BB` / `.S` / `.S` → 1 |
+| Pedang kayu | Melee dasar (damage 6) | 3×3: `P` / `P` / `S` → 1 |
+| Pedang tembaga | Melee (damage 12) | 3×3: `C` / `C` / `S` → 1 |
 
 Urutan tier alat: kayu -> batu -> tembaga (mengikuti Minecraft: tier di bawah harus selesai dulu).
 
@@ -169,7 +170,7 @@ Tanpa multiplayer, "ekonomi" diwujudkan sebagai pasar NPC dengan harga dinamis.
 ## 7. UI
 - **HUD:** bar HP, jumlah koin, minimap (pojok kanan atas), hotbar 9 slot (slot aktif disorot), jam/hari (opsional)
 - **Peta:** peta besar (M) dengan fog of war, zoom (scroll), geser (drag), penanda player dan pedagang
-- **Inventory:** grid 9 x 3 + hotbar, panel crafting di sampingnya
+- **Inventory:** grid 9 x 3 + hotbar, panel crafting grid 2×2 (dan 3×3 di workbench)
 - **Toko:** daftar beli dan jual, harga, pengali pasar (naik/turun), tombol jumlah
 - **Menu:** title (Mulai, Keluar), pause (Lanjut, Menu utama), game over (Respawn)
 - Gaya: panel 9-slice, font pixel, ikon item 32x32
