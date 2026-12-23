@@ -921,6 +921,7 @@ export default class GameScene extends Phaser.Scene {
     if (uiScene?.input) uiScene.input.enabled = false;
     if (this.input) this.input.enabled = false;
     this.escKey?.reset();
+    this.sfx?.play('ui_open');
     this.scene.pause('Game');
     if (this.scene.isActive('UI')) {
       this.scene.pause('UI');
@@ -943,6 +944,7 @@ export default class GameScene extends Phaser.Scene {
     if (this.input) this.input.enabled = true;
     this.escKey?.reset();
     uiScene?.escKey?.reset();
+    this.sfx?.play('ui_close');
   }
 
   returnToTitle() {

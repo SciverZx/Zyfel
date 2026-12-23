@@ -8,7 +8,7 @@ Semua efek suara dibuat secara sintetis melalui Web Audio API (`src/audio/sfx.js
 - **Pukul tile**: `hit_dirt`, `hit_stone`, `hit_ore`, `hit_wood`
 - **Hancur tile**: `break_dirt`, `break_stone`, `break_ore`, `break_wood`
 - **Langkah kaki**: `step_dirt`, `step_stone`, `step_wood`
-- **UI**: `ui_tick`, `ui_open`, `ui_close`, `craft_ok`, `craft_fail`, `coin`, `coin_spend`
+- **UI**: `ui_tick`, `ui_open`, `ui_close`, `craft_ok`, `craft_fail`, `coin`, `coin_spend`, `win`
 
 ## Membuka Halaman Uji
 1. Jalankan `npm run dev`.

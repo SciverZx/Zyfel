@@ -250,6 +250,7 @@ export default class ShopPanel {
     this.tab = tab;
     this.scroll = 0;
     this.clearFeedback();
+    this.uiScene?.playSfx?.('ui_tick');
     this.refresh();
   }
 

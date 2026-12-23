@@ -42,6 +42,7 @@ const SFX_NAMES = [
   'ui_close',
   'craft_ok',
   'craft_fail',
+  'win',
 ];
 
 const LOW_PRIORITY = new Set(['swing', 'step_dirt', 'step_stone', 'step_wood', 'bat_flap']);
@@ -313,6 +314,12 @@ export function createSfx(game, config = {}) {
     },
     craft_fail: (v, p) => {
       playTone({ type: 'sawtooth', freqStart: 165, freqEnd: 130, duration: 0.15, gainVal: 0.15 * v, pitch: p });
+    },
+    win: (v, p) => {
+      playTone({ type: 'triangle', freqStart: 523, freqEnd: 523, duration: 0.1, gainVal: 0.2 * v, startDelay: 0, pitch: p });
+      playTone({ type: 'triangle', freqStart: 659, freqEnd: 659, duration: 0.1, gainVal: 0.2 * v, startDelay: 0.08, pitch: p });
+      playTone({ type: 'triangle', freqStart: 784, freqEnd: 784, duration: 0.12, gainVal: 0.22 * v, startDelay: 0.16, pitch: p });
+      playTone({ type: 'triangle', freqStart: 1047, freqEnd: 1047, duration: 0.28, gainVal: 0.24 * v, startDelay: 0.26, pitch: p });
     },
   };
 

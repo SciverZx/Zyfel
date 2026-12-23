@@ -84,7 +84,7 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [TODO] H1. Ganti sprite player, musuh, pedagang
 - [TODO] H2. Ganti tileset dunia
 - [TODO] H3. Ganti ikon item, tanaman
-- [TODO] H4. Audio dasar (SFX)
+- [DONE] H4. Audio dasar (SFX)
 
 ## Fase I - Poles & optimasi
 - [DONE] I1. Efek: hit flash, partikel debu saat gali

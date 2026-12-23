@@ -193,7 +193,6 @@ export default class PauseScene extends Phaser.Scene {
   resumeGame() {
     if (this.closing) return;
     this.closing = true;
-    this.playSfx('ui_tick');
 
     if (this.gameScene && typeof this.gameScene.resumeFromPause === 'function') {
       this.gameScene.resumeFromPause();

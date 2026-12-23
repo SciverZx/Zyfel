@@ -33,6 +33,7 @@ export default class WinScene extends Phaser.Scene {
     this.shownAtMs = this.time.now;
     this.confirmed = false;
     this.buttonHovered = false;
+    this.playSfx('win');
 
     this.backdrop = this.add.rectangle(cx, cy, GAME_WIDTH, GAME_HEIGHT, 0x0e0c18, 0.88)
       .setDepth(0)
