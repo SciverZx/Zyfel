@@ -530,6 +530,7 @@ export default class MapPanel {
   }
 
   update() {
+    if (this.gameScene?.dimension === 'heaven') return;
     this.revealAtPlayer(false);
     this.flushTexture();
     this.refreshMinimap();

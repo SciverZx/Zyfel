@@ -158,15 +158,43 @@ import {
   MINIMAP_HEIGHT_PX,
   LIGHT_COMPUTE_PAD_TILES,
   LIGHT_ENTITY_VISIBLE_MIN,
+  LIGHT_PLAYER_LEVEL,
+  LIGHT_TORCH_LEVEL,
+  LIGHT_RED_LANTERN_LEVEL,
+  LIGHT_FURNACE_LIT_LEVEL,
+  LIGHT_PORTAL_LEVEL,
+  LIGHT_PLAYER_RADIUS_PX,
+  LIGHT_PLAYER_GLOW_INTENSITY,
+  LIGHT_PLAYER_GLOW_RGB,
+  LIGHT_FURNACE_RADIUS_PX,
+  LIGHT_FURNACE_GLOW_INTENSITY,
+  LIGHT_FURNACE_GLOW_RGB,
+  LIGHT_PORTAL_RADIUS_PX,
+  LIGHT_PORTAL_GLOW_INTENSITY,
+  LIGHT_PORTAL_GLOW_RGB,
+  LIGHT_TORCH_RADIUS_PX,
+  LIGHT_TORCH_GLOW_INTENSITY,
+  LIGHT_TORCH_GLOW_RGB,
+  LIGHT_RED_LANTERN_RADIUS_PX,
+  LIGHT_RED_LANTERN_GLOW_INTENSITY,
+  LIGHT_RED_LANTERN_GLOW_RGB,
+  HEAVEN_PORTAL_ENTER_PULL_SEC,
+  HEAVEN_PORTAL_ENTER_FLASH_SEC,
+  HEAVEN_PORTAL_ENTER_FADE_IN_SEC,
+  HEAVEN_WORLD_TILES_W,
+  HEAVEN_WORLD_TILES_H,
+  HEAVEN_FLOOR_ROW,
+  HEAVEN_SKY_COLOR,
+  OVERWORLD_SKY_COLOR,
 } from '../config.js';
 import {
   createLightGrid,
   computeLightGrid,
   getLightLevel,
-  getDarknessAlpha,
   getFurnaceLitSignature,
   isPositionLit,
 } from '../logic/lighting.js';
+import LightMapRenderer from '../graphics/LightMapRenderer.js';
 import { createSfx } from '../audio/sfx.js';
 import {
   getTileMaterial,
@@ -203,6 +231,11 @@ import Enemy from '../entities/Enemy.js';
 import Slime from '../entities/Slime.js';
 import CaveBat from '../entities/CaveBat.js';
 import Merchant from '../entities/Merchant.js';
+import HeavenPortal from '../entities/HeavenPortal.js';
+import { findPortalSpawnSpot, computePortalProximity } from '../logic/heavenPortal.js';
+import { ensureHeavenPortalTextures } from '../graphics/heavenPortalSprites.js';
+import SkyRenderer from '../graphics/SkyRenderer.js';
+import { getDayTimeInfo, getClockMsForHour, lerpColorInt } from '../logic/dayNight.js';
 import handAnchorsDefault from '../data/handAnchors.json';
 import { GRID_RECIPES } from '../data/gridRecipes.js';
 import { validateGridRecipes } from '../logic/craftingGrid.js';
@@ -430,7 +463,7 @@ export default class GameScene extends Phaser.Scene {
     this.player.body.setSize(PLAYER_BODY_W, PLAYER_BODY_H);
     this.player.body.setOffset(PLAYER_BODY_OFFSET_X, PLAYER_BODY_OFFSET_Y);
     this.player.setCollideWorldBounds(true);
-    this.physics.add.collider(this.player, this.groundLayer);
+    this.playerGroundCollider = this.physics.add.collider(this.player, this.groundLayer);
 
     this.wallSlideSprite = this.add.sprite(spawnX, spawnY, 'player_wall_slide', 0)
       .setDepth(this.player.depth)
@@ -468,11 +501,14 @@ export default class GameScene extends Phaser.Scene {
     this.drops = [];
     this.furnaces = new Map();
     this.lightGrid = createLightGrid(WORLD_TILES_W, WORLD_TILES_H);
-    this.darknessOverlay = this.add.graphics().setDepth(50);
+    this.lightMapRenderer = new LightMapRenderer(this);
     this.lightDirty = true;
     this.lastLightPlayerKey = '';
     this.lastLightCamKey = '';
     this.lastLightFurnaceKey = '';
+    this.lastLightPortalKey = '';
+    this.lastLightSunLevel = -1;
+    this.lastLightRenderKey = '';
     this.lastLightBounds = null;
     this.activeBombs = [];
     this.consumableRegenBonus = null;
@@ -819,6 +855,15 @@ export default class GameScene extends Phaser.Scene {
         this.heldItemImage.destroy();
         this.heldItemImage = null;
       }
+      this.destroyHeavenPortalResources();
+      if (this.lightMapRenderer) {
+        this.lightMapRenderer.destroy();
+        this.lightMapRenderer = null;
+      }
+      if (this.skyRenderer) {
+        this.skyRenderer.destroy();
+        this.skyRenderer = null;
+      }
       if (this.sfx) {
         this.sfx.destroy();
         this.sfx = null;
@@ -860,7 +905,7 @@ export default class GameScene extends Phaser.Scene {
     this.prevLeftDown = false;
 
     this.cursors = this.input.keyboard.createCursorKeys();
-    this.keys = this.input.keyboard.addKeys('W,A,S,D,SPACE,F,G,Z,X,V,B,N,L,C,T,K,U,J,F5,F9');
+    this.keys = this.input.keyboard.addKeys('W,A,S,D,SPACE,E,F,G,P,Z,X,V,B,N,L,C,T,K,U,J,F5,F9');
     this.escKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
     this.numKeys = [
       this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ONE),
@@ -884,7 +929,7 @@ export default class GameScene extends Phaser.Scene {
       this.selectHotbarSlot(cycleSlot(this.selectedSlot, step, HOTBAR_SIZE));
     });
 
-    this.hudText = this.add.text(6, 46, 'A/D gerak, W/Spasi lompat, 1-9/Scroll hotbar\nKlik kiri gali, Klik kanan pasang, M peta, N mute', {
+    this.hudText = this.add.text(6, 46, 'A/D gerak, W/Spasi lompat, 1-9/Scroll hotbar\nKlik kiri gali, Klik kanan pasang, M peta, N mute, P portal', {
       fontSize: '11px', color: '#f4f0e0', stroke: '#1a1410', strokeThickness: 3,
     }).setScrollFactor(0).setDepth(20);
 
@@ -901,6 +946,26 @@ export default class GameScene extends Phaser.Scene {
     }).setOrigin(1, 0).setScrollFactor(0).setDepth(25).setVisible(false);
 
     this.syncCropStages();
+
+    this.timeOffsetMs = 0;
+    this.dayTimeInfo = getDayTimeInfo(this.gameClockMs + this.timeOffsetMs);
+    this.skyRenderer = new SkyRenderer(this);
+    this.skyRenderer.update(0, this.dayTimeInfo);
+
+    this.dimension = 'overworld';
+    this.heavenPortal = null;
+    this.dispersingPortals = [];
+    this.heavenReturnPortal = null;
+    this.heavenArea = null;
+    this.overworldReturnPos = null;
+    this.portalTransition = null;
+    this.portalWhiteFlash = this.add
+      .rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0xffffff, 1)
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(95)
+      .setAlpha(0)
+      .setVisible(false);
   }
 
   getActiveAccessoryIds() {
@@ -929,7 +994,9 @@ export default class GameScene extends Phaser.Scene {
       width: WORLD_TILES_W,
       height: WORLD_TILES_H,
       gameClockMs: this.gameClockMs,
-      player: this.player ? { x: this.player.x, y: this.player.y } : null,
+      player: this.dimension === 'heaven' && this.overworldReturnPos
+        ? { x: this.overworldReturnPos.x, y: this.overworldReturnPos.y }
+        : (this.player ? { x: this.player.x, y: this.player.y } : null),
       playerHealth: this.playerHealth,
       inventory: this.inventory,
       equipment: this.equipment,
@@ -1637,10 +1704,112 @@ export default class GameScene extends Phaser.Scene {
     }
   }
 
+  collectVisiblePointLights(visMinX, visMaxX, visMinY, visMaxY, pCol, pRow, nightFactor) {
+    const lights = [];
+
+    // 1. Pemain memberi cahaya kecil lembut (lebih terasa saat malam / di gua gelap)
+    if (this.player?.body) {
+      const playerTileLight = getLightLevel(this.lightGrid, WORLD_TILES_W, WORLD_TILES_H, pCol, pRow);
+      const dimFactor = playerTileLight < 12 ? 1 : Math.max(0, nightFactor);
+      lights.push({
+        x: this.player.body.center.x,
+        y: this.player.body.center.y,
+        radius: LIGHT_PLAYER_RADIUS_PX,
+        boost: LIGHT_PLAYER_LEVEL,
+        glowIntensity: LIGHT_PLAYER_GLOW_INTENSITY * dimFactor,
+        rgb: LIGHT_PLAYER_GLOW_RGB,
+        affectSky: false,
+      });
+    }
+
+    // 2. Furnace menyala, obor, lentera merah di area kamera + margin
+    const pad = 6;
+    const minX = Math.max(0, visMinX - pad);
+    const maxX = Math.min(WORLD_TILES_W - 1, visMaxX + pad);
+    const minY = Math.max(0, visMinY - pad);
+    const maxY = Math.min(WORLD_TILES_H - 1, visMaxY + pad);
+
+    // Skala glow berwarna di permukaan siang agar tidak terlalu silau (penuh saat malam / di dalam gua)
+    const surfaceGlowScale = 0.3 + 0.7 * nightFactor;
+    const isUndergroundCell = (col, row) => (this.wallData?.[row]?.[col] ?? TILE_AIR) !== TILE_AIR;
+
+    for (let row = minY; row <= maxY; row += 1) {
+      const rowArr = this.worldData[row];
+      if (!rowArr) continue;
+      for (let col = minX; col <= maxX; col += 1) {
+        const tid = rowArr[col];
+        if (tid === 10) {
+          const scale = isUndergroundCell(col, row) ? 1 : surfaceGlowScale;
+          lights.push({
+            x: col * TILE_SIZE + TILE_SIZE / 2,
+            y: row * TILE_SIZE + TILE_SIZE / 2,
+            radius: LIGHT_TORCH_RADIUS_PX,
+            boost: LIGHT_TORCH_LEVEL,
+            glowIntensity: LIGHT_TORCH_GLOW_INTENSITY * scale,
+            rgb: LIGHT_TORCH_GLOW_RGB,
+            affectSky: false,
+          });
+        } else if (tid === 26) {
+          const scale = isUndergroundCell(col, row) ? 1 : surfaceGlowScale;
+          lights.push({
+            x: col * TILE_SIZE + TILE_SIZE / 2,
+            y: row * TILE_SIZE + TILE_SIZE / 2,
+            radius: LIGHT_RED_LANTERN_RADIUS_PX,
+            boost: LIGHT_RED_LANTERN_LEVEL,
+            glowIntensity: LIGHT_RED_LANTERN_GLOW_INTENSITY * scale,
+            rgb: LIGHT_RED_LANTERN_GLOW_RGB,
+            affectSky: false,
+          });
+        } else if (tid === 9 && this.furnaces) {
+          const state = this.furnaces.get(`${col},${row}`);
+          if (state && state.burnTime > 0) {
+            const scale = isUndergroundCell(col, row) ? 1 : surfaceGlowScale;
+            lights.push({
+              x: col * TILE_SIZE + TILE_SIZE / 2,
+              y: row * TILE_SIZE + TILE_SIZE / 2,
+              radius: LIGHT_FURNACE_RADIUS_PX,
+              boost: LIGHT_FURNACE_LIT_LEVEL,
+              glowIntensity: LIGHT_FURNACE_GLOW_INTENSITY * scale,
+              rgb: LIGHT_FURNACE_GLOW_RGB,
+              affectSky: false,
+            });
+          }
+        }
+      }
+    }
+
+    // 3. Portal Surga memberi cahaya surgawi sendiri ( menerangi tanah/blok sekitarnya )
+    if (this.heavenPortal && !this.heavenPortal.destroyed && this.heavenPortal.visible && this.heavenPortal.isReady()) {
+      const center = this.heavenPortal.getCenter();
+      const pColPortal = Math.floor(center.x / TILE_SIZE);
+      const pRowPortal = Math.floor(center.y / TILE_SIZE);
+      const scale = isUndergroundCell(pColPortal, pRowPortal) ? 1 : surfaceGlowScale;
+      lights.push({
+        x: center.x,
+        y: center.y,
+        radius: LIGHT_PORTAL_RADIUS_PX,
+        boost: LIGHT_PORTAL_LEVEL,
+        glowIntensity: LIGHT_PORTAL_GLOW_INTENSITY * scale,
+        rgb: LIGHT_PORTAL_GLOW_RGB,
+        affectSky: false,
+      });
+    }
+
+    return lights;
+  }
+
   updateLighting() {
-    if (!this.worldData || !this.lightGrid || !this.darknessOverlay || !this.player?.body) return;
+    if (this.dimension === 'heaven') {
+      if (this.lightMapRenderer) {
+        this.lightMapRenderer.setVisible(false);
+      }
+      return;
+    }
+    if (!this.worldData || !this.lightGrid || !this.lightMapRenderer || !this.player?.body) return;
     const cam = this.cameras?.main;
     if (!cam) return;
+
+    this.lightMapRenderer.setVisible(true);
 
     const pCol = Math.max(0, Math.min(WORLD_TILES_W - 1, Math.floor(this.player.body.center.x / TILE_SIZE)));
     const pRow = Math.max(0, Math.min(WORLD_TILES_H - 1, Math.floor(this.player.body.center.y / TILE_SIZE)));
@@ -1654,18 +1823,28 @@ export default class GameScene extends Phaser.Scene {
     const camKey = `${visMinX},${visMinY},${visMaxX},${visMaxY}`;
 
     const furnaceKey = getFurnaceLitSignature(this.furnaces);
+    const sunLevel = this.dayTimeInfo?.sunLevel ?? 15;
+    const nightFactor = this.dayTimeInfo?.nightFactor ?? 0;
+    const portalReady = Boolean(
+      this.heavenPortal && !this.heavenPortal.destroyed && this.heavenPortal.visible && this.heavenPortal.isReady()
+    );
+    const portalKey = portalReady ? `${this.heavenPortal.x},${this.heavenPortal.y}` : '';
 
-    const dirty =
+    const gridDirty =
       this.lightDirty ||
       playerKey !== this.lastLightPlayerKey ||
       camKey !== this.lastLightCamKey ||
-      furnaceKey !== this.lastLightFurnaceKey;
+      furnaceKey !== this.lastLightFurnaceKey ||
+      portalKey !== this.lastLightPortalKey ||
+      sunLevel !== this.lastLightSunLevel;
 
-    if (dirty) {
+    if (gridDirty) {
       this.lightDirty = false;
       this.lastLightPlayerKey = playerKey;
       this.lastLightCamKey = camKey;
       this.lastLightFurnaceKey = furnaceKey;
+      this.lastLightPortalKey = portalKey;
+      this.lastLightSunLevel = sunLevel;
 
       const pad = LIGHT_COMPUTE_PAD_TILES;
       const bounds = {
@@ -1676,31 +1855,73 @@ export default class GameScene extends Phaser.Scene {
       };
       this.lastLightBounds = bounds;
 
+      const extraLights = [];
+      if (portalReady) {
+        const c = this.heavenPortal.getCenter();
+        extraLights.push({
+          col: Math.floor(c.x / TILE_SIZE),
+          row: Math.floor(c.y / TILE_SIZE),
+          level: LIGHT_PORTAL_LEVEL,
+        });
+      }
+
       computeLightGrid(this.worldData, WORLD_TILES_W, WORLD_TILES_H, {
         playerCol: pCol,
         playerRow: pRow,
         furnaces: this.furnaces,
+        extraLights,
+        sunLevel,
         activeBounds: bounds,
         out: this.lightGrid,
       });
 
-      const g = this.darknessOverlay;
-      g.clear();
-      for (let row = visMinY; row <= visMaxY; row += 1) {
-        for (let col = visMinX; col <= visMaxX; col += 1) {
-          const level = getLightLevel(this.lightGrid, WORLD_TILES_W, WORLD_TILES_H, col, row);
-          const alpha = getDarknessAlpha(level);
-          if (alpha > 0.01) {
-            g.fillStyle(0x000000, alpha);
-            g.fillRect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE);
-          }
-        }
-      }
-
+      this.syncTreeLightingTint();
       this.events.emit('lighting-updated', { bounds, lightGrid: this.lightGrid });
     }
 
+    // Lightmap 2x2 piksel hanya dirender ulang saat grid, kamera (>=2px), pemain (>=2px), atau malam berubah
+    const camX = Math.floor(view.x);
+    const camY = Math.floor(view.y);
+    const nfBucket = Math.round(nightFactor * 20);
+    const renderKey = `${Math.floor(camX / 2)},${Math.floor(camY / 2)},${Math.floor(this.player.body.center.x / 2)},${Math.floor(this.player.body.center.y / 2)},${nfBucket}`;
+
+    if (gridDirty || renderKey !== this.lastLightRenderKey) {
+      this.lastLightRenderKey = renderKey;
+      const pointLights = this.collectVisiblePointLights(visMinX, visMaxX, visMinY, visMaxY, pCol, pRow, nightFactor);
+      this.lightMapRenderer.render({
+        camX,
+        camY,
+        worldData: this.worldData,
+        wallData: this.wallData,
+        lightGrid: this.lightGrid,
+        worldW: WORLD_TILES_W,
+        worldH: WORLD_TILES_H,
+        nightFactor,
+        pointLights,
+      });
+    }
+
     this.syncEntityVisibilityToLight();
+  }
+
+  syncTreeLightingTint() {
+    const nightFactor = this.dayTimeInfo?.nightFactor ?? 0;
+    const useTint = nightFactor > 0.02;
+    const tintColor = useTint ? lerpColorInt(0xffffff, 0x7c86a8, nightFactor) : 0xffffff;
+    if (this.trunkSprites) {
+      for (const entry of this.trunkSprites) {
+        if (!entry?.sprite) continue;
+        if (useTint) entry.sprite.setTint(tintColor);
+        else entry.sprite.clearTint();
+      }
+    }
+    if (this.canopySprites) {
+      for (const entry of this.canopySprites) {
+        if (!entry?.sprite) continue;
+        if (useTint) entry.sprite.setTint(tintColor);
+        else entry.sprite.clearTint();
+      }
+    }
   }
 
   syncEntityVisibilityToLight() {
@@ -1737,6 +1958,10 @@ export default class GameScene extends Phaser.Scene {
     const dt = Math.min(0.1, delta / 1000);
     const clockStepMs = clampClockStep(delta, GAME_CLOCK_MAX_STEP_MS);
     this.gameClockMs += clockStepMs;
+    this.dayTimeInfo = getDayTimeInfo(this.gameClockMs + (this.timeOffsetMs || 0));
+    if (this.skyRenderer && this.dimension === 'overworld') {
+      this.skyRenderer.update(dt, this.dayTimeInfo);
+    }
     this.requestAutosave({ immediate: false });
     if (this.furnaces && this.furnaces.size > 0) {
       stepAllFurnaces(this.furnaces, clockStepMs / 1000);
@@ -1755,6 +1980,12 @@ export default class GameScene extends Phaser.Scene {
     }
     this.placeCooldown = Math.max(0, this.placeCooldown - dt);
     this.jumpAnimTimer = Math.max(0, this.jumpAnimTimer - dt);
+
+    if (this.portalTransition) {
+      this.updatePortalTransition(dt);
+      this.updateHeavenAtmosphere(dt);
+      return;
+    }
 
     if (DEBUG_PHYSICS) {
       if (Phaser.Input.Keyboard.JustDown(k.Z)) {
@@ -1919,15 +2150,17 @@ export default class GameScene extends Phaser.Scene {
     const guideBookOpen = Boolean(this.scene.get('UI')?.guideBookPanel?.isOpen);
     const crouchHeld = !guideBookOpen && (c.down.isDown || k.S.isDown);
     const isTileSolid = (id) => Boolean(TILE_BY_ID[id]?.solid);
-    const standAllowed = canStand(
-      this.worldData,
-      player.body.center.x,
-      player.body.bottom,
-      PLAYER_BODY_W,
-      PLAYER_BODY_H,
-      TILE_SIZE,
-      isTileSolid
-    );
+    const standAllowed = this.dimension === 'heaven'
+      ? true
+      : canStand(
+        this.worldData,
+        player.body.center.x,
+        player.body.bottom,
+        PLAYER_BODY_W,
+        PLAYER_BODY_H,
+        TILE_SIZE,
+        isTileSolid
+      );
     const next = nextStance({
       stance: this.stance,
       onGround,
@@ -1982,6 +2215,9 @@ export default class GameScene extends Phaser.Scene {
         tileSize: TILE_SIZE,
         maxNudgePx: PLAYER_CORNER_NUDGE_PX,
         isSolidAt: (col, row) => {
+          if (this.dimension === 'heaven') {
+            return row >= HEAVEN_FLOOR_ROW;
+          }
           if (col < 0 || col >= WORLD_TILES_W || row < 0 || row >= WORLD_TILES_H) return true;
           return isTileSolid(this.worldData[row][col]);
         },
@@ -2043,7 +2279,13 @@ export default class GameScene extends Phaser.Scene {
       }
     }
 
-    if (this.merchant && !this.merchant.destroyed) {
+    if (k.P && Phaser.Input.Keyboard.JustDown(k.P) && !uiBlocksHotbarKeys) {
+      this.spawnHeavenPortal();
+    }
+    this.updateHeavenPortal(dt, uiBlocksHotbarKeys);
+    this.updateHeavenAtmosphere(dt);
+
+    if (this.dimension === 'overworld' && this.merchant && !this.merchant.destroyed) {
       const uiSceneForMerchant = this.scene.get('UI');
       const playerRectForMerchant = {
         x: player.body.x,
@@ -2334,25 +2576,27 @@ export default class GameScene extends Phaser.Scene {
       this.applyPlayerHitbox(this.stance, player.flipX);
     }
 
-    this.updateDrops(time, dt);
-    this.updateEnemies(dt);
-    if (this.spawnerEnabled && shouldCheckSpawn(this.gameClockMs, this.lastSpawnCheckMs, SPAWN_CHECK_INTERVAL_MS, this.spawnGraceUntilMs)) {
-      this.lastSpawnCheckMs = this.gameClockMs;
-      this.runSpawnCheck({ ignoreGrace: false, forceChance: false });
-    }
-    if (this.gameClockMs - this.lastDespawnCheckMs >= DESPAWN_CHECK_INTERVAL_MS) {
-      this.lastDespawnCheckMs = this.gameClockMs;
-      this.runDespawnCheck();
+    if (this.dimension === 'overworld') {
+      this.updateDrops(time, dt);
+      this.updateEnemies(dt);
+      if (this.spawnerEnabled && shouldCheckSpawn(this.gameClockMs, this.lastSpawnCheckMs, SPAWN_CHECK_INTERVAL_MS, this.spawnGraceUntilMs)) {
+        this.lastSpawnCheckMs = this.gameClockMs;
+        this.runSpawnCheck({ ignoreGrace: false, forceChance: false });
+      }
+      if (this.gameClockMs - this.lastDespawnCheckMs >= DESPAWN_CHECK_INTERVAL_MS) {
+        this.lastDespawnCheckMs = this.gameClockMs;
+        this.runDespawnCheck();
+      }
+      this.updateTreeCanopies(dt);
     }
     this.updateDamageTexts();
     this.updateDustParticles(dt);
     this.updateLeafParticles(dt);
-    this.updateTreeCanopies(dt);
     this.updateAttackDebugOverlay();
 
     let hasValidDigTarget = false;
 
-    if (overUI || holdingItem) {
+    if (this.dimension === 'heaven' || overUI || holdingItem) {
       resetMiningState(this.miningState);
       this.resetCropRemoveState();
       this.targetOverlay.clear();
@@ -3972,6 +4216,7 @@ export default class GameScene extends Phaser.Scene {
   }
 
   isPlayerInLeaves() {
+    if (this.dimension === 'heaven') return false;
     const body = this.player?.body;
     if (!body || !this.worldData) return false;
     return isBodyInLeaves(
@@ -4026,6 +4271,494 @@ export default class GameScene extends Phaser.Scene {
         entry.sprite.x = entry.baseX;
         entry.sprite.angle = 0;
       }
+    }
+  }
+
+  // ===========================================================================
+  // PORTAL SURGA & DIMENSI SURGA
+  // ===========================================================================
+
+  /**
+   * Fungsi terpisah untuk memunculkan Portal Surga di dunia asal.
+   * Sengaja dipisah supaya mudah dipicu oleh item, quest, atau bos nanti.
+   */
+  spawnHeavenPortal({ col = null, row = null } = {}) {
+    if (!this.player?.body || !this.worldData) return null;
+    if (this.portalTransition) return null;
+
+    if (this.dimension !== 'overworld') {
+      if (this.muteToastText) {
+        this.muteToastText.setText('Portal hanya bisa dibuat di dunia asal').setVisible(true);
+        this.muteToastTimer = 1.6;
+      }
+      return null;
+    }
+
+    const isSolidTile = (id) => Boolean(TILE_BY_ID[id]?.solid);
+    let spot = null;
+
+    if (Number.isInteger(col) && Number.isInteger(row)) {
+      spot = {
+        leftCol: col,
+        floorRow: row,
+        x: Math.round((col + 1) * TILE_SIZE),
+        y: Math.round(row * TILE_SIZE),
+      };
+    } else {
+      const playerCol = Math.floor(this.player.body.center.x / TILE_SIZE);
+      const playerFootRow = Math.floor((this.player.body.bottom + 2) / TILE_SIZE);
+      const facingDir = this.player.flipX ? -1 : 1;
+      spot = findPortalSpawnSpot({
+        world: this.worldData,
+        playerCol,
+        playerFootRow,
+        facingDir,
+        isSolidTile,
+      });
+    }
+
+    if (!spot) {
+      if (this.muteToastText) {
+        this.muteToastText.setText('Tidak ada tanah kosong di dekat sini').setVisible(true);
+        this.muteToastTimer = 1.6;
+      }
+      return null;
+    }
+
+    // Di dunia asal hanya boleh ada 1 portal: portal lama buyar jadi awan
+    if (this.heavenPortal && !this.heavenPortal.destroyed) {
+      const oldPortal = this.heavenPortal;
+      this.heavenPortal = null;
+      this.dispersingPortals.push(oldPortal);
+      oldPortal.disperse();
+    }
+
+    this.heavenPortal = new HeavenPortal(this, {
+      x: spot.x,
+      y: spot.y,
+      promptLabel: '[E] Masuk ke Surga',
+      skipSpawnAnim: false,
+    });
+    this.sfx?.play('portal_spawn');
+    return this.heavenPortal;
+  }
+
+  ensureHeavenArea() {
+    if (this.heavenArea) return this.heavenArea;
+    ensureHeavenPortalTextures(this);
+
+    const areaW = HEAVEN_WORLD_TILES_W * TILE_SIZE;
+    const areaH = HEAVEN_WORLD_TILES_H * TILE_SIZE;
+
+    // Langit cerah bertingkat pixel-crisp (tanpa blur)
+    const skyBg = this.add.graphics().setDepth(-3).setVisible(false);
+    const bands = [
+      { y: 0, h: 96, color: 0x7ac4ff },
+      { y: 96, h: 96, color: 0x9ed8ff },
+      { y: 192, h: 96, color: 0xc8ebff },
+      { y: 288, h: areaH - 288, color: 0xebf6ff },
+    ];
+    for (const b of bands) {
+      skyBg.fillStyle(b.color, 1).fillRect(0, b.y, areaW, b.h);
+    }
+    // Berkas cahaya matahari lembut dari atas
+    skyBg.fillStyle(0xfff9de, 0.22);
+    skyBg.fillRect(Math.round(areaW * 0.2), 0, 56, areaH);
+    skyBg.fillRect(Math.round(areaW * 0.5) - 44, 0, 88, areaH);
+    skyBg.fillRect(Math.round(areaW * 0.78), 0, 48, areaH);
+
+    // Awan latar yang melayang pelan
+    const bgClouds = [];
+    const cloudConfigs = [
+      { x: 90, y: 74, speed: 6, scale: 1.5, alpha: 0.75 },
+      { x: 280, y: 112, speed: 4.5, scale: 1.2, alpha: 0.7 },
+      { x: 470, y: 66, speed: 7, scale: 1.6, alpha: 0.8 },
+      { x: 640, y: 128, speed: 5, scale: 1.3, alpha: 0.65 },
+      { x: 180, y: 188, speed: 3.5, scale: 1.1, alpha: 0.6 },
+      { x: 560, y: 196, speed: 4, scale: 1.2, alpha: 0.6 },
+    ];
+    for (const cfg of cloudConfigs) {
+      const img = this.add
+        .image(cfg.x, cfg.y, 'heaven_bg_cloud')
+        .setScale(cfg.scale)
+        .setAlpha(cfg.alpha)
+        .setDepth(-2)
+        .setVisible(false);
+      bgClouds.push({ sprite: img, baseX: cfg.x, y: cfg.y, speed: cfg.speed });
+    }
+
+    // Lantai awan solid (StaticGroup)
+    const floorGroup = this.physics.add.staticGroup();
+    const floorSprites = [];
+    const floorTopY = HEAVEN_FLOOR_ROW * TILE_SIZE;
+    for (let col = 0; col < HEAVEN_WORLD_TILES_W; col += 1) {
+      for (let row = HEAVEN_FLOOR_ROW; row < HEAVEN_WORLD_TILES_H; row += 1) {
+        const tx = col * TILE_SIZE + TILE_SIZE / 2;
+        const ty = row * TILE_SIZE + TILE_SIZE / 2;
+        const tile = floorGroup.create(tx, ty, 'heaven_cloud_tile');
+        tile.setDepth(0).setVisible(false);
+        tile.refreshBody();
+        floorSprites.push(tile);
+      }
+    }
+
+    const floorCollider = this.physics.add.collider(this.player, floorGroup);
+    floorCollider.active = false;
+
+    // Portal balik ke dunia asal di tengah area surga
+    const returnPortalX = Math.round((HEAVEN_WORLD_TILES_W / 2) * TILE_SIZE);
+    this.heavenReturnPortal = new HeavenPortal(this, {
+      x: returnPortalX,
+      y: floorTopY,
+      promptLabel: '[E] Kembali ke Dunia',
+      skipSpawnAnim: true,
+    });
+    this.heavenReturnPortal.setVisible(false);
+
+    // Teks judul kecil dimensi surga
+    const titleBanner = this.add
+      .text(returnPortalX, 42, 'DIMENSI SURGA', {
+        fontFamily: 'monospace',
+        fontSize: '12px',
+        color: '#fff9de',
+        stroke: '#6b7aa8',
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5, 0.5)
+      .setDepth(18)
+      .setVisible(false);
+
+    this.heavenArea = {
+      width: areaW,
+      height: areaH,
+      floorTopY,
+      returnPortalX,
+      skyBg,
+      bgClouds,
+      floorGroup,
+      floorSprites,
+      floorCollider,
+      titleBanner,
+    };
+    return this.heavenArea;
+  }
+
+  setOverworldVisible(visible) {
+    const show = Boolean(visible);
+    this.skyRenderer?.setVisible(show);
+    this.wallLayer?.setVisible(show);
+    this.groundLayer?.setVisible(show);
+    if (this.playerGroundCollider) {
+      this.playerGroundCollider.active = show;
+    }
+    if (this.lightMapRenderer) {
+      this.lightMapRenderer.setVisible(show);
+    }
+    if (this.merchant && !this.merchant.destroyed) {
+      this.merchant.sprite?.setVisible(show);
+      this.merchant.nameText?.setVisible(show);
+      this.merchant.fallbackRect?.setVisible(show);
+      if (!show) this.merchant.setPromptVisible(false);
+    }
+    if (this.enemies) {
+      for (const enemy of this.enemies.values()) {
+        if (!enemy || enemy.destroyed) continue;
+        enemy.sprite?.setVisible(show);
+        if (enemy.sprite?.body) enemy.sprite.body.enable = show;
+      }
+    }
+    if (this.drops) {
+      for (const d of this.drops) {
+        d.visual?.setVisible(show);
+        if (d.bodyObj?.body) d.bodyObj.body.enable = show;
+      }
+    }
+    if (this.cropSprites) {
+      for (const sprite of this.cropSprites.values()) {
+        sprite.setVisible(show);
+      }
+    }
+    if (this.canopySprites) {
+      for (const entry of this.canopySprites) {
+        entry.sprite?.setVisible(show);
+      }
+    }
+    if (this.trunkSprites) {
+      for (const entry of this.trunkSprites) {
+        entry.sprite?.setVisible(show);
+      }
+    }
+    if (this.heavenPortal && !this.heavenPortal.destroyed) {
+      this.heavenPortal.setVisible(show);
+    }
+    if (!show) {
+      this.targetOverlay?.clear();
+      this.cropHoverText?.setVisible(false);
+    }
+  }
+
+  setHeavenVisible(visible) {
+    if (!this.heavenArea) return;
+    const show = Boolean(visible);
+    this.heavenArea.skyBg.setVisible(show);
+    this.heavenArea.titleBanner.setVisible(show);
+    for (const c of this.heavenArea.bgClouds) {
+      c.sprite.setVisible(show);
+    }
+    for (const t of this.heavenArea.floorSprites) {
+      t.setVisible(show);
+      if (t.body) t.body.enable = show;
+    }
+    this.heavenArea.floorCollider.active = show;
+    if (this.heavenReturnPortal && !this.heavenReturnPortal.destroyed) {
+      this.heavenReturnPortal.setVisible(show);
+    }
+  }
+
+  applyDimensionSwitch(targetDimension) {
+    const feetOffset = PLAYER_BODY_OFFSET_Y + PLAYER_BODY_H - PLAYER_H / 2;
+
+    if (targetDimension === 'heaven') {
+      const area = this.ensureHeavenArea();
+      // Simpan posisi portal dunia asal agar kembali tepat ke tempat asal
+      if (this.heavenPortal && !this.heavenPortal.destroyed) {
+        this.overworldReturnPos = {
+          x: this.heavenPortal.x,
+          y: Math.round(this.heavenPortal.y - feetOffset),
+        };
+      } else {
+        this.overworldReturnPos = {
+          x: Math.round(this.player.x),
+          y: Math.round(this.player.y),
+        };
+      }
+
+      this.dimension = 'heaven';
+      this.setOverworldVisible(false);
+      this.setHeavenVisible(true);
+
+      this.physics.world.setBounds(0, 0, area.width, area.height);
+      this.cameras.main.setBounds(0, 0, area.width, area.height);
+      this.cameras.main.setBackgroundColor(HEAVEN_SKY_COLOR);
+
+      // Tempatkan pemain sedikit di kanan portal balik di atas lantai awan
+      const spawnX = Math.round(area.returnPortalX + TILE_SIZE * 2);
+      const spawnY = Math.round(area.floorTopY - feetOffset);
+      this.player.setPosition(spawnX, spawnY);
+      this.player.setVelocity(0, 0);
+      this.cameras.main.centerOn(spawnX, spawnY);
+    } else {
+      this.dimension = 'overworld';
+      this.setHeavenVisible(false);
+      this.setOverworldVisible(true);
+
+      const worldW = WORLD_TILES_W * TILE_SIZE;
+      const worldH = WORLD_TILES_H * TILE_SIZE;
+      this.physics.world.setBounds(0, 0, worldW, worldH);
+      this.cameras.main.setBounds(0, 0, worldW, worldH);
+      this.cameras.main.setBackgroundColor(OVERWORLD_SKY_COLOR);
+
+      const ret = this.overworldReturnPos ?? this.spawnPoint;
+      this.player.setPosition(Math.round(ret.x), Math.round(ret.y));
+      this.player.setVelocity(0, 0);
+      this.cameras.main.centerOn(Math.round(ret.x), Math.round(ret.y));
+      this.lightDirty = true;
+    }
+
+    resetFallState(this.fallState);
+    this.stopWallSlideVisual();
+    this.syncArmorOverlays();
+  }
+
+  startPortalTransition(targetDimension, sourcePortal) {
+    if (this.portalTransition || !sourcePortal || !this.player?.body) return;
+
+    const center = sourcePortal.getCenter();
+    this.sfx?.setPortalHum(0);
+    this.sfx?.play('portal_enter');
+    sourcePortal.triggerEnterBurst();
+    sourcePortal.promptText?.setVisible(false);
+
+    this.player.body.setAllowGravity(false);
+    this.player.setVelocity(0, 0);
+    this.stopWallSlideVisual();
+    if (this.heldItemImage) this.heldItemImage.setVisible(false);
+
+    this.portalTransition = {
+      phase: 'pull',
+      timer: 0,
+      targetDimension,
+      sourcePortal,
+      startX: this.player.x,
+      startY: this.player.y,
+      targetX: center.x,
+      targetY: center.y,
+    };
+  }
+
+  updatePortalTransition(dt) {
+    const tr = this.portalTransition;
+    if (!tr || !this.player) return;
+
+    tr.timer += dt;
+
+    if (tr.sourcePortal && !tr.sourcePortal.destroyed) {
+      tr.sourcePortal.update(dt, { isActive: true, canInteract: false, glowOnPlayer: 0 });
+    }
+
+    if (tr.phase === 'pull') {
+      const t = Math.min(1, tr.timer / HEAVEN_PORTAL_ENTER_PULL_SEC);
+      const ease = t * t;
+      const nx = tr.startX + (tr.targetX - tr.startX) * ease;
+      const ny = tr.startY + (tr.targetY - tr.startY) * ease;
+      const scale = Math.max(0.12, 1 - 0.88 * ease);
+
+      this.player.setPosition(Math.round(nx), Math.round(ny));
+      this.player.setScale(scale);
+      this.player.setAlpha(Math.max(0.15, 1 - 0.85 * ease));
+      this.syncArmorOverlays();
+      for (const ov of Object.values(this.armorOverlays ?? {})) {
+        if (ov?.visible) ov.setScale(scale);
+      }
+
+      if (t >= 1) {
+        tr.phase = 'flash';
+        tr.timer = 0;
+        this.portalWhiteFlash?.setVisible(true).setAlpha(0);
+      }
+      return;
+    }
+
+    if (tr.phase === 'flash') {
+      const t = Math.min(1, tr.timer / HEAVEN_PORTAL_ENTER_FLASH_SEC);
+      this.portalWhiteFlash?.setAlpha(t);
+      if (t >= 1) {
+        this.applyDimensionSwitch(tr.targetDimension);
+        this.player.setScale(1).setAlpha(1);
+        this.player.body.setAllowGravity(true);
+        for (const ov of Object.values(this.armorOverlays ?? {})) {
+          if (ov) ov.setScale(1);
+        }
+        this.syncArmorOverlays();
+        tr.phase = 'fadeIn';
+        tr.timer = 0;
+      }
+      return;
+    }
+
+    if (tr.phase === 'fadeIn') {
+      const t = Math.min(1, tr.timer / HEAVEN_PORTAL_ENTER_FADE_IN_SEC);
+      this.portalWhiteFlash?.setAlpha(Math.max(0, 1 - t));
+      const activePortal = this.dimension === 'heaven' ? this.heavenReturnPortal : this.heavenPortal;
+      if (activePortal && !activePortal.destroyed) {
+        activePortal.update(dt, { isActive: false, canInteract: false, glowOnPlayer: 0 });
+      }
+      if (t >= 1) {
+        this.portalWhiteFlash?.setAlpha(0).setVisible(false);
+        this.portalTransition = null;
+      }
+    }
+  }
+
+  updateHeavenPortal(dt, uiOpen = false) {
+    if (this.dispersingPortals && this.dispersingPortals.length > 0) {
+      for (let i = this.dispersingPortals.length - 1; i >= 0; i -= 1) {
+        const dp = this.dispersingPortals[i];
+        if (!dp || dp.destroyed) {
+          this.dispersingPortals.splice(i, 1);
+          continue;
+        }
+        dp.update(dt, {});
+        if (dp.destroyed) {
+          this.dispersingPortals.splice(i, 1);
+        }
+      }
+    }
+
+    const activePortal = this.dimension === 'heaven' ? this.heavenReturnPortal : this.heavenPortal;
+    if (!activePortal || activePortal.destroyed || !this.player?.body) {
+      this.sfx?.setPortalHum(0);
+      return;
+    }
+
+    const center = activePortal.getCenter();
+    const prox = computePortalProximity({
+      playerX: this.player.body.center.x,
+      playerY: this.player.body.center.y,
+      portalCenterX: center.x,
+      portalCenterY: center.y,
+    });
+
+    const canInteract = Boolean(
+      activePortal.isReady() &&
+      prox.canInteract &&
+      !uiOpen &&
+      !isDead(this.playerHealth) &&
+      !this.isDeadFlow
+    );
+
+    activePortal.update(dt, {
+      isActive: prox.isActive,
+      canInteract,
+      glowOnPlayer: prox.glowOnPlayer,
+      playerX: this.player.body.center.x,
+      playerY: this.player.body.center.y,
+    });
+
+    this.sfx?.setPortalHum(activePortal.isReady() ? prox.audioGain : 0);
+
+    if (canInteract && this.keys?.E && Phaser.Input.Keyboard.JustDown(this.keys.E)) {
+      const targetDim = this.dimension === 'overworld' ? 'heaven' : 'overworld';
+      this.startPortalTransition(targetDim, activePortal);
+    }
+  }
+
+  updateHeavenAtmosphere(dt) {
+    if (this.dimension !== 'heaven' || !this.heavenArea) return;
+    const w = this.heavenArea.width;
+    for (const c of this.heavenArea.bgClouds) {
+      c.baseX += c.speed * dt;
+      if (c.baseX > w + 64) c.baseX = -64;
+      c.sprite.setPosition(Math.round(c.baseX), Math.round(c.y));
+    }
+  }
+
+  setTimeOfDay(hour24, dayNumber = 1) {
+    const targetMs = getClockMsForHour(hour24, { dayNumber });
+    this.timeOffsetMs = targetMs - (this.gameClockMs || 0);
+    this.dayTimeInfo = getDayTimeInfo(this.gameClockMs + this.timeOffsetMs);
+    this.lightDirty = true;
+    if (this.skyRenderer && this.dimension === 'overworld') {
+      this.skyRenderer.update(0, this.dayTimeInfo);
+    }
+    return this.dayTimeInfo;
+  }
+
+  destroyHeavenPortalResources() {
+    this.portalTransition = null;
+    if (this.heavenPortal) {
+      this.heavenPortal.destroy();
+      this.heavenPortal = null;
+    }
+    if (this.dispersingPortals) {
+      for (const dp of this.dispersingPortals) dp?.destroy();
+      this.dispersingPortals = [];
+    }
+    if (this.heavenReturnPortal) {
+      this.heavenReturnPortal.destroy();
+      this.heavenReturnPortal = null;
+    }
+    if (this.heavenArea) {
+      this.heavenArea.skyBg?.destroy();
+      this.heavenArea.titleBanner?.destroy();
+      for (const c of this.heavenArea.bgClouds ?? []) c.sprite?.destroy();
+      this.heavenArea.floorCollider?.destroy();
+      this.heavenArea.floorGroup?.clear(true, true);
+      this.heavenArea = null;
+    }
+    if (this.portalWhiteFlash) {
+      this.portalWhiteFlash.destroy();
+      this.portalWhiteFlash = null;
     }
   }
 }

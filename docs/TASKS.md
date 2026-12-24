@@ -86,18 +86,18 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 ## Fase G - UI & alur
 - [DONE] G1. Menu Title lengkap (Mulai, Keluar)
 - [DONE] G2. Menu Pause (Esc)
-- [TODO] G3. Ganti placeholder UI dengan aset final
+- [TODO] G3. Ganti placeholder UI dengan aset final (file PNG sudah ada di `public/assets/ui/`, belum di-load di `BootScene.js`)
 - [DONE] G4. Minimap (pojok kanan atas) & peta besar (M) dengan fog of war, zoom/drag, penanda player & pedagang
 
 ## Fase H - Aset final (detail di docs/ASSET_TASKS.md)
-- [TODO] H1. Ganti sprite player, musuh, pedagang
+- [DONE] H1. Ganti sprite player, musuh, pedagang
 - [DONE] H2. Ganti tileset dunia
 - [DONE] H3. Ganti ikon item, tanaman
 - [DONE] H4. Audio dasar (SFX)
 
 ## Fase I - Poles & optimasi
 - [DONE] I1. Efek: hit flash, partikel debu saat gali
-- [TODO] I2. Balancing angka (waktu mencapai Zyfel Core sekitar 30-45 menit)
+- [DONE] I2. Balancing angka (harga item, furnace, anti-arbitrase, Zyfel Core 3.000 koin)
 - [DONE] I3. Optimasi: culling tile di luar kamera, pooling musuh/item drop
 - [DONE] I3b. Sistem cahaya & kegelapan 2D (`src/logic/lighting.js`, overlay gelap di `GameScene`, fog-of-war berbasis cahaya & tile redup di `MapPanel`, test `tests/lighting.spec.js`)
-- [TODO] I4. Save/load lokal (hanya jika slice sudah selesai)
+- [DONE] I4. Save/load lokal (`src/logic/saveGame.js`, F5/F9, migrasi versi, autosave, `tests/saveGame.spec.js`)

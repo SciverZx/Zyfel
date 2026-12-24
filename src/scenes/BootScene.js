@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { TILE_SIZE } from '../config.js';
+import { ensureHeavenPortalTextures } from '../graphics/heavenPortalSprites.js';
+import { ensureSkyTextures } from '../graphics/skySprites.js';
 
 export default class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
@@ -126,6 +128,8 @@ export default class BootScene extends Phaser.Scene {
       makePumpkinStage(s);
     }
     g.destroy();
+    ensureHeavenPortalTextures(this);
+    ensureSkyTextures(this);
     const search = window.location.search || '';
     if (search.includes('anchors')) {
       this.scene.start('AnchorEditor');

@@ -6,15 +6,15 @@ Status: TODO / DOING / REVIEW / DONE
 
 | ID | Aset | Spesifikasi | Prioritas | Status |
 |---|---|---|---|---|
-| S0 | Kunci gaya & palet | lengkapi palette.hex (<=32 warna), 1 gambar acuan gaya | 1 | TODO |
-| S1 | tileset dunia | tiles/tileset.png, 32x32, 8 tile awal (urutan di ASSETS.md), seamless | 1 | TODO |
-| S2 | player | sprites/player.png, 32x64, 15 frame (idle 2, jalan 6, lompat, jatuh, serang 4, terluka) | 1 | TODO |
+| S0 | Kunci gaya & palet | lengkapi palette.hex (<=32 warna), 1 gambar acuan gaya | 1 | DONE |
+| S1 | tileset dunia | tiles/tileset.png, 32x32, 8 tile awal (urutan di ASSETS.md), seamless | 1 | DONE |
+| S2 | player | sprites/player.png, 32x64, 15 frame (idle 2, jalan 6, lompat, jatuh, serang 4, terluka) | 1 | DONE |
 | S2b | player jongkok & crawl | sprites/player_crouch.png, frame 32x64 (gambar hanya mengisi 32 piksel bawah frame), 8 frame: jongkok diam 0-1, crawl 2-7 | 2 | DONE |
-| S3 | ikon item | ui/items.png, 32x32, 20 ikon (urutan di ASSETS.md) | 1 | TODO |
+| S3 | ikon item | ui/items.png, 32x32, 20 ikon (urutan di ASSETS.md) | 1 | DONE |
 | S4 | slime | sprites/slime.png, 32x32, 4 frame | 2 | DONE |
 | S5 | cave bat | sprites/cave_bat.png, 32x32, 4 frame | 2 | DONE |
 | S6 | tanaman | sprites/crops.png, 32x32, 8 frame (wortel 4 tahap, labu 4 tahap) | 2 | DONE |
-| S7 | pedagang | sprites/merchant.png, 32x64, 2 frame idle | 2 | TODO |
+| S7 | pedagang | sprites/merchant.png, 32x64, 2 frame idle | 2 | DONE |
 | S8 | panel UI | ui/panel.png, 9-slice, border 12px (ukuran 48x48) | 3 | TODO |
 | S9 | slot UI | ui/slot.png, 40x40 (normal) + 40x40 (aktif) = 80x40 | 3 | TODO |
 | S10 | ikon HUD | ui/hud_icons.png, 16x16: hati, koin | 3 | TODO |

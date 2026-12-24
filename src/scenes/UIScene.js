@@ -73,6 +73,8 @@ import { shiftMoveToFurnace } from '../logic/furnace.js';
 import GuideBookPanel from '../ui/GuideBookPanel.js';
 import ShopPanel from '../ui/ShopPanel.js';
 import MapPanel from '../ui/MapPanel.js';
+import { getDayTimeInfo } from '../logic/dayNight.js';
+import { ensureSkyTextures } from '../graphics/skySprites.js';
 
 export default class UIScene extends Phaser.Scene {
   constructor() { super('UI'); }
@@ -124,6 +126,31 @@ export default class UIScene extends Phaser.Scene {
       }
     ).setDepth(101);
     this.lastHpSignature = null;
+
+    ensureSkyTextures(this);
+    const clockW = 166;
+    const clockH = 18;
+    const clockX = Math.round((GAME_WIDTH - clockW) / 2);
+    const clockY = 6;
+    this.clockBg = this.add.graphics().setDepth(100);
+    this.clockBg.fillStyle(0x1a1410, 0.82).fillRect(clockX, clockY, clockW, clockH);
+    this.clockBg.lineStyle(1, 0xa8a8b8, 0.9).strokeRect(clockX + 0.5, clockY + 0.5, clockW - 1, clockH - 1);
+    this.clockIcon = this.add
+      .sprite(clockX + 10, clockY + Math.round(clockH / 2), 'hud_clock_icons', 0)
+      .setDepth(101);
+    this.clockText = this.add.text(
+      clockX + 20,
+      clockY + Math.round(clockH / 2),
+      'Hari 1  07:00 AM (Pagi)',
+      {
+        fontFamily: 'monospace',
+        fontSize: '9px',
+        color: '#fff4c8',
+        stroke: '#1a1410',
+        strokeThickness: 2,
+      }
+    ).setOrigin(0, 0.5).setDepth(101);
+    this.lastClockSignature = '';
 
     const coinIconSize = Math.round(TILE_SIZE * COIN_ICON_SCALE);
     const coinCenterX = COIN_HUD_X + Math.round(coinIconSize / 2);
@@ -747,6 +774,18 @@ export default class UIScene extends Phaser.Scene {
         this.mapPanel.destroy();
         this.mapPanel = null;
       }
+      if (this.clockBg) {
+        this.clockBg.destroy();
+        this.clockBg = null;
+      }
+      if (this.clockIcon) {
+        this.clockIcon.destroy();
+        this.clockIcon = null;
+      }
+      if (this.clockText) {
+        this.clockText.destroy();
+        this.clockText = null;
+      }
       if (this.shopPanel) {
         this.shopPanel.destroy();
         this.shopPanel = null;
@@ -967,6 +1006,30 @@ export default class UIScene extends Phaser.Scene {
     );
     this.mapPanel?.setMinimapVisible(!anyOverlay);
     this.gameScene?.hudText?.setVisible(!anyOverlay);
+    this.clockBg?.setVisible(!anyOverlay);
+    this.clockIcon?.setVisible(!anyOverlay);
+    this.clockText?.setVisible(!anyOverlay);
+  }
+
+  updateClockHud() {
+    if (!this.clockText || !this.gameScene) return;
+    const info = this.gameScene.dayTimeInfo ?? getDayTimeInfo(this.gameScene.gameClockMs ?? 0);
+    const sig = `${info.dayNumber}|${info.formatted}|${info.phase}`;
+    if (sig === this.lastClockSignature) return;
+    this.lastClockSignature = sig;
+
+    this.clockText.setText(`${info.dayLabel}  ${info.formatted} (${info.phaseLabel})`);
+    let iconFrame = 0;
+    let color = '#fff4c8';
+    if (info.phase === 'malam') {
+      iconFrame = 1;
+      color = '#cbe8ff';
+    } else if (info.phase === 'fajar' || info.phase === 'senja') {
+      iconFrame = 2;
+      color = '#ffd296';
+    }
+    this.clockIcon?.setFrame(iconFrame);
+    this.clockText.setColor(color);
   }
 
   hideTooltip() {
@@ -1613,6 +1676,7 @@ export default class UIScene extends Phaser.Scene {
     }
 
     this.mapPanel?.update(dt);
+    this.updateClockHud();
     this.syncHudVisibility();
 
     if (this.panelOpen && this.activeWorkbench && this.gameScene?.player?.body) {

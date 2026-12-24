@@ -44,6 +44,8 @@ const SFX_NAMES = [
   'craft_ok',
   'craft_fail',
   'win',
+  'portal_spawn',
+  'portal_enter',
 ];
 
 const LOW_PRIORITY = new Set(['swing', 'step_dirt', 'step_stone', 'step_wood', 'wall_slide', 'bat_flap']);
@@ -97,6 +99,7 @@ export function createSfx(game, config = {}) {
   const ctx = game?.sound?.context ?? null;
   let masterGain = null;
   let noiseBuffer = null;
+  let portalHum = null;
 
   if (ctx) {
     try {
@@ -325,7 +328,136 @@ export function createSfx(game, config = {}) {
       playTone({ type: 'triangle', freqStart: 784, freqEnd: 784, duration: 0.12, gainVal: 0.22 * v, startDelay: 0.16, pitch: p });
       playTone({ type: 'triangle', freqStart: 1047, freqEnd: 1047, duration: 0.28, gainVal: 0.24 * v, startDelay: 0.26, pitch: p });
     },
+    portal_spawn: (v, p) => {
+      // Whoosh naik lembut
+      playNoise({ filterType: 'bandpass', freqStart: 220, freqEnd: 1750, q: 1.8, duration: 0.85, gainVal: 0.2 * v, startDelay: 0, pitch: p });
+      playTone({ type: 'sine', freqStart: 220, freqEnd: 523, duration: 0.7, gainVal: 0.12 * v, startDelay: 0.05, pitch: p });
+      // Denting lonceng surgawi setelah whoosh
+      const bells = [1046.5, 1318.5, 1568.0, 2093.0];
+      bells.forEach((freq, idx) => {
+        playTone({
+          type: 'sine',
+          freqStart: freq,
+          freqEnd: freq * 0.995,
+          duration: 0.55 - idx * 0.05,
+          gainVal: (0.14 - idx * 0.015) * v,
+          startDelay: 0.62 + idx * 0.09,
+          pitch: p,
+        });
+        playTone({
+          type: 'triangle',
+          freqStart: freq * 2,
+          freqEnd: freq * 1.99,
+          duration: 0.28,
+          gainVal: 0.04 * v,
+          startDelay: 0.62 + idx * 0.09,
+          pitch: p,
+        });
+      });
+    },
+    portal_enter: (v, p) => {
+      // Chime berkilau naik
+      const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
+      notes.forEach((freq, idx) => {
+        const delay = idx * 0.065;
+        playTone({ type: 'sine', freqStart: freq, freqEnd: freq * 1.01, duration: 0.36, gainVal: 0.14 * v, startDelay: delay, pitch: p });
+        playTone({ type: 'triangle', freqStart: freq * 2, freqEnd: freq * 2, duration: 0.18, gainVal: 0.045 * v, startDelay: delay, pitch: p });
+        // Gema lembut (echo)
+        playTone({ type: 'sine', freqStart: freq, freqEnd: freq, duration: 0.42, gainVal: 0.055 * v, startDelay: delay + 0.24, pitch: p });
+        playTone({ type: 'sine', freqStart: freq, freqEnd: freq, duration: 0.45, gainVal: 0.025 * v, startDelay: delay + 0.48, pitch: p });
+      });
+      playNoise({ filterType: 'bandpass', freqStart: 600, freqEnd: 2400, q: 2.2, duration: 0.45, gainVal: 0.12 * v, startDelay: 0.04, pitch: p });
+    },
   };
+
+  function ensurePortalHum() {
+    if (portalHum || !ctx || !masterGain) return portalHum;
+    try {
+      const humGain = ctx.createGain();
+      humGain.gain.setValueAtTime(0, ctx.currentTime);
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(820, ctx.currentTime);
+      filter.Q.setValueAtTime(0.8, ctx.currentTime);
+
+      const freqs = [261.63, 329.63, 392.0, 523.25];
+      const types = ['sine', 'triangle', 'sine', 'sine'];
+      const gains = [0.34, 0.18, 0.26, 0.16];
+      const oscs = [];
+      const oscGains = [];
+
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(0.45, ctx.currentTime);
+      lfoGain.gain.setValueAtTime(2.2, ctx.currentTime);
+      lfo.connect(lfoGain);
+
+      for (let i = 0; i < freqs.length; i += 1) {
+        const osc = ctx.createOscillator();
+        const og = ctx.createGain();
+        osc.type = types[i];
+        osc.frequency.setValueAtTime(freqs[i], ctx.currentTime);
+        og.gain.setValueAtTime(gains[i], ctx.currentTime);
+        lfoGain.connect(osc.frequency);
+        osc.connect(og);
+        og.connect(filter);
+        osc.start();
+        oscs.push(osc);
+        oscGains.push(og);
+      }
+      lfo.start();
+      filter.connect(humGain);
+      humGain.connect(masterGain);
+
+      portalHum = { humGain, filter, oscs, oscGains, lfo, lfoGain };
+    } catch {
+      portalHum = null;
+    }
+    return portalHum;
+  }
+
+  function setPortalHum(intensity = 0) {
+    const clamped = Number.isFinite(intensity) ? Math.max(0, Math.min(1, intensity)) : 0;
+    if (!ctx || !masterGain) return;
+    if (muted || clamped <= 0.004) {
+      if (portalHum?.humGain) {
+        try {
+          portalHum.humGain.gain.setTargetAtTime(0, ctx.currentTime, 0.06);
+        } catch {
+        }
+      }
+      return;
+    }
+    resumeContext();
+    const hum = ensurePortalHum();
+    if (!hum) return;
+    try {
+      hum.humGain.gain.setTargetAtTime(clamped * 0.16, ctx.currentTime, 0.08);
+    } catch {
+    }
+  }
+
+  function stopPortalHum() {
+    if (!portalHum) return;
+    const h = portalHum;
+    portalHum = null;
+    try {
+      for (const osc of h.oscs) {
+        try { osc.stop(); } catch {}
+        try { osc.disconnect(); } catch {}
+      }
+      for (const og of h.oscGains) {
+        try { og.disconnect(); } catch {}
+      }
+      try { h.lfo.stop(); } catch {}
+      try { h.lfo.disconnect(); } catch {}
+      try { h.lfoGain.disconnect(); } catch {}
+      try { h.filter.disconnect(); } catch {}
+      try { h.humGain.disconnect(); } catch {}
+    } catch {
+    }
+  }
 
   function resumeContext() {
     if (ctx && ctx.state === 'suspended' && typeof ctx.resume === 'function') {
@@ -393,6 +525,7 @@ export function createSfx(game, config = {}) {
   }
 
   function destroy() {
+    stopPortalHum();
     if (masterGain) {
       try {
         masterGain.disconnect();
@@ -405,6 +538,8 @@ export function createSfx(game, config = {}) {
 
   return {
     play,
+    setPortalHum,
+    stopPortalHum,
     setMuted,
     isMuted,
     setVolume,
