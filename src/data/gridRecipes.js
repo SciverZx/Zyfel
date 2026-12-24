@@ -41,7 +41,7 @@ export const GRID_RECIPES = [
       '.S.',
       '.S.',
     ],
-    legend: { C: 'copper_ore', S: 'stick' },
+    legend: { C: 'copper_ingot', S: 'stick' },
   },
   {
     id: 'axe',
@@ -81,7 +81,7 @@ export const GRID_RECIPES = [
       'C',
       'S',
     ],
-    legend: { C: 'copper_ore', S: 'stick' },
+    legend: { C: 'copper_ingot', S: 'stick' },
   },
   {
     id: 'furnace',
@@ -115,7 +115,7 @@ export const GRID_RECIPES = [
     id: 'bronze_ingot',
     output: { itemId: 'bronze_ingot', count: 2 },
     pattern: ['CT'],
-    legend: { C: 'copper_ore', T: 'tin_ore' },
+    legend: { C: 'copper_ingot', T: 'tin_ore' },
   },
   {
     id: 'canned_food',
@@ -130,7 +130,7 @@ export const GRID_RECIPES = [
       'II',
       'SS',
     ],
-    legend: { I: 'iron_ore', S: 'stick' },
+    legend: { I: 'iron_ingot', S: 'stick' },
   },
   {
     id: 'iron_bucket',
@@ -140,7 +140,7 @@ export const GRID_RECIPES = [
       '.I.',
       '...',
     ],
-    legend: { I: 'iron_ore' },
+    legend: { I: 'iron_ingot' },
   },
   {
     id: 'pickaxe_bronze',
@@ -170,7 +170,7 @@ export const GRID_RECIPES = [
       '.S.',
       '.S.',
     ],
-    legend: { I: 'iron_ore', S: 'stick' },
+    legend: { I: 'iron_ingot', S: 'stick' },
   },
   {
     id: 'sword_iron',
@@ -180,7 +180,7 @@ export const GRID_RECIPES = [
       'I',
       'S',
     ],
-    legend: { I: 'iron_ore', S: 'stick' },
+    legend: { I: 'iron_ingot', S: 'stick' },
   },
   {
     id: 'helmet_bronze',
@@ -270,7 +270,7 @@ export const GRID_RECIPES = [
       'SFS',
       '.C.',
     ],
-    legend: { S: 'sulfur', C: 'coal', F: 'iron_ore' },
+    legend: { S: 'sulfur', C: 'coal', F: 'iron_ingot' },
   },
   {
     id: 'fertilizer',
@@ -381,7 +381,7 @@ export const GRID_RECIPES = [
       'IRI',
       '.C.',
     ],
-    legend: { I: 'iron_ore', R: 'ruby', C: 'coal' },
+    legend: { I: 'iron_ingot', R: 'ruby', C: 'coal' },
   },
   {
     id: 'drill_diamond',
@@ -391,7 +391,7 @@ export const GRID_RECIPES = [
       'DQD',
       'ICI',
     ],
-    legend: { D: 'diamond', Q: 'quartz', I: 'iron_ore', C: 'coal' },
+    legend: { D: 'diamond', Q: 'quartz', I: 'iron_ingot', C: 'coal' },
   },
   {
     id: 'grappling_hook',
@@ -401,7 +401,7 @@ export const GRID_RECIPES = [
       '.IT',
       'I..',
     ],
-    legend: { T: 'titanium_ore', I: 'iron_ore' },
+    legend: { T: 'titanium_ore', I: 'iron_ingot' },
   },
   {
     id: 'helmet_gold',

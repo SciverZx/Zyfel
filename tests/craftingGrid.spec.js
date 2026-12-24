@@ -57,7 +57,7 @@ test.describe('craftingGrid', () => {
     expect(matchRecipe(pickWood, 3, GRID_RECIPES)?.id).toBe('pickaxe_wood');
 
     const pickCopper = fillGrid(3, [
-      [0, 0, 'copper_ore'], [0, 1, 'copper_ore'], [0, 2, 'copper_ore'],
+      [0, 0, 'copper_ingot'], [0, 1, 'copper_ingot'], [0, 2, 'copper_ingot'],
       [1, 1, 'stick'],
       [2, 1, 'stick'],
     ]);
@@ -93,7 +93,7 @@ test.describe('craftingGrid', () => {
 
     // Pedang kayu & tembaga di kolom berbeda
     const swordWood = fillGrid(3, [[0, 0, 'wood_block'], [1, 0, 'wood_block'], [2, 0, 'stick']]);
-    const swordCopper = fillGrid(3, [[0, 2, 'copper_ore'], [1, 2, 'copper_ore'], [2, 2, 'stick']]);
+    const swordCopper = fillGrid(3, [[0, 2, 'copper_ingot'], [1, 2, 'copper_ingot'], [2, 2, 'stick']]);
     expect(matchRecipe(swordWood, 3, GRID_RECIPES)?.id).toBe('sword_wood');
     expect(matchRecipe(swordCopper, 3, GRID_RECIPES)?.id).toBe('sword_copper');
   });

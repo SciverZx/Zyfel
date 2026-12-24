@@ -30,7 +30,7 @@ test('guideBook: pagination 4 spread resep + 1 spread shortcut (total 5 spread)'
 
 test('guideBook: status butuh workbench untuk resep 3x3 saat grid 2x2 terbuka', () => {
   const inv = createInventory(9);
-  addItem(inv, 'copper_ore', 10);
+  addItem(inv, 'copper_ingot', 10);
   addItem(inv, 'stick', 10);
 
   const pickaxe = byId('pickaxe_copper');
