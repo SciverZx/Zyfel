@@ -156,7 +156,17 @@ import {
   LEAF_PARTICLE_SWAY_FREQ,
   MINIMAP_MARGIN_Y,
   MINIMAP_HEIGHT_PX,
+  LIGHT_COMPUTE_PAD_TILES,
+  LIGHT_ENTITY_VISIBLE_MIN,
 } from '../config.js';
+import {
+  createLightGrid,
+  computeLightGrid,
+  getLightLevel,
+  getDarknessAlpha,
+  getFurnaceLitSignature,
+  isPositionLit,
+} from '../logic/lighting.js';
 import { createSfx } from '../audio/sfx.js';
 import {
   getTileMaterial,
@@ -457,6 +467,13 @@ export default class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.dropsGroup, this.groundLayer);
     this.drops = [];
     this.furnaces = new Map();
+    this.lightGrid = createLightGrid(WORLD_TILES_W, WORLD_TILES_H);
+    this.darknessOverlay = this.add.graphics().setDepth(50);
+    this.lightDirty = true;
+    this.lastLightPlayerKey = '';
+    this.lastLightCamKey = '';
+    this.lastLightFurnaceKey = '';
+    this.lastLightBounds = null;
     this.activeBombs = [];
     this.consumableRegenBonus = null;
     this.lastGrappleMs = -Infinity;
@@ -963,6 +980,7 @@ export default class GameScene extends Phaser.Scene {
     this.syncCoinBaseline?.();
     this.syncCropStages?.();
     this.syncArmorOverlays();
+    this.lightDirty = true;
     this.lastAutosaveMs = this.gameClockMs || 0;
     return true;
   }
@@ -1619,6 +1637,101 @@ export default class GameScene extends Phaser.Scene {
     }
   }
 
+  updateLighting() {
+    if (!this.worldData || !this.lightGrid || !this.darknessOverlay || !this.player?.body) return;
+    const cam = this.cameras?.main;
+    if (!cam) return;
+
+    const pCol = Math.max(0, Math.min(WORLD_TILES_W - 1, Math.floor(this.player.body.center.x / TILE_SIZE)));
+    const pRow = Math.max(0, Math.min(WORLD_TILES_H - 1, Math.floor(this.player.body.center.y / TILE_SIZE)));
+    const playerKey = `${pCol},${pRow}`;
+
+    const view = cam.worldView;
+    const visMinX = Math.max(0, Math.floor(view.x / TILE_SIZE) - 1);
+    const visMaxX = Math.min(WORLD_TILES_W - 1, Math.ceil((view.x + view.width) / TILE_SIZE) + 1);
+    const visMinY = Math.max(0, Math.floor(view.y / TILE_SIZE) - 1);
+    const visMaxY = Math.min(WORLD_TILES_H - 1, Math.ceil((view.y + view.height) / TILE_SIZE) + 1);
+    const camKey = `${visMinX},${visMinY},${visMaxX},${visMaxY}`;
+
+    const furnaceKey = getFurnaceLitSignature(this.furnaces);
+
+    const dirty =
+      this.lightDirty ||
+      playerKey !== this.lastLightPlayerKey ||
+      camKey !== this.lastLightCamKey ||
+      furnaceKey !== this.lastLightFurnaceKey;
+
+    if (dirty) {
+      this.lightDirty = false;
+      this.lastLightPlayerKey = playerKey;
+      this.lastLightCamKey = camKey;
+      this.lastLightFurnaceKey = furnaceKey;
+
+      const pad = LIGHT_COMPUTE_PAD_TILES;
+      const bounds = {
+        minX: Math.max(0, visMinX - pad),
+        maxX: Math.min(WORLD_TILES_W - 1, visMaxX + pad),
+        minY: Math.max(0, visMinY - pad),
+        maxY: Math.min(WORLD_TILES_H - 1, visMaxY + pad),
+      };
+      this.lastLightBounds = bounds;
+
+      computeLightGrid(this.worldData, WORLD_TILES_W, WORLD_TILES_H, {
+        playerCol: pCol,
+        playerRow: pRow,
+        furnaces: this.furnaces,
+        activeBounds: bounds,
+        out: this.lightGrid,
+      });
+
+      const g = this.darknessOverlay;
+      g.clear();
+      for (let row = visMinY; row <= visMaxY; row += 1) {
+        for (let col = visMinX; col <= visMaxX; col += 1) {
+          const level = getLightLevel(this.lightGrid, WORLD_TILES_W, WORLD_TILES_H, col, row);
+          const alpha = getDarknessAlpha(level);
+          if (alpha > 0.01) {
+            g.fillStyle(0x000000, alpha);
+            g.fillRect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+          }
+        }
+      }
+
+      this.events.emit('lighting-updated', { bounds, lightGrid: this.lightGrid });
+    }
+
+    this.syncEntityVisibilityToLight();
+  }
+
+  syncEntityVisibilityToLight() {
+    if (!this.lightGrid) return;
+    if (this.enemies) {
+      for (const enemy of this.enemies.values()) {
+        if (!enemy || enemy.destroyed || !enemy.sprite) continue;
+        const body = enemy.sprite.body;
+        const wx = body ? body.center.x : enemy.sprite.x;
+        const wy = body ? body.center.y : enemy.sprite.y;
+        const lit = isPositionLit(this.lightGrid, WORLD_TILES_W, WORLD_TILES_H, wx, wy, TILE_SIZE, LIGHT_ENTITY_VISIBLE_MIN);
+        enemy.sprite.setVisible(lit);
+      }
+    }
+    if (this.drops) {
+      for (const drop of this.drops) {
+        if (!drop || !drop.sprite) continue;
+        const lit = isPositionLit(
+          this.lightGrid,
+          WORLD_TILES_W,
+          WORLD_TILES_H,
+          drop.sprite.x,
+          drop.sprite.y,
+          TILE_SIZE,
+          LIGHT_ENTITY_VISIBLE_MIN
+        );
+        drop.sprite.setVisible(lit);
+      }
+    }
+  }
+
   update(time, delta) {
     const { cursors: c, keys: k, player } = this;
     const dt = Math.min(0.1, delta / 1000);
@@ -1628,6 +1741,7 @@ export default class GameScene extends Phaser.Scene {
     if (this.furnaces && this.furnaces.size > 0) {
       stepAllFurnaces(this.furnaces, clockStepMs / 1000);
     }
+    this.updateLighting();
     this.stepActiveBombs();
     this.cropCheckAccMs += clockStepMs;
     if (this.cropCheckAccMs >= CROP_CHECK_INTERVAL_MS) {
@@ -2812,6 +2926,7 @@ export default class GameScene extends Phaser.Scene {
     }
     this.checkUnsupportedCropsAt(col, row);
     this.updateTreeRootsAround(col, row);
+    this.lightDirty = true;
     this.events.emit('tile-changed', { col, row, tileId });
   }
 

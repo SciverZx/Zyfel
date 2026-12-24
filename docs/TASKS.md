@@ -99,4 +99,5 @@ Acuan: docs/GDD.md. Logika murni ditulis di src/logic/ dan dites; scene hanya me
 - [DONE] I1. Efek: hit flash, partikel debu saat gali
 - [TODO] I2. Balancing angka (waktu mencapai Zyfel Core sekitar 30-45 menit)
 - [DONE] I3. Optimasi: culling tile di luar kamera, pooling musuh/item drop
+- [DONE] I3b. Sistem cahaya & kegelapan 2D (`src/logic/lighting.js`, overlay gelap di `GameScene`, fog-of-war berbasis cahaya & tile redup di `MapPanel`, test `tests/lighting.spec.js`)
 - [TODO] I4. Save/load lokal (hanya jika slice sudah selesai)

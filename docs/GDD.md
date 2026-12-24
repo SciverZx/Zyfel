@@ -67,7 +67,7 @@ Prioritas klik kiri saat ditekan: (1) musuh hidup dalam jangkauan -> serang; (2)
 - Multiplayer, trading antar pemain, world publik/berbagi (inti Growtopia, terlalu besar)
 - Online save, akun, leaderboard
 - Mobile touch
-- Fisika cairan (air/lava), wiring/redstone, lighting dinamis
+- Fisika cairan (air/lava), wiring/redstone
 - Banyak biome, banyak boss, sistem armor/aksesori lengkap
 - NPC housing, quest berantai, dialog panjang
 - Dunia tak terbatas (ukuran dunia tetap)

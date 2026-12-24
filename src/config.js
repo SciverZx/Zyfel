@@ -89,6 +89,8 @@ export const STARTING_ITEMS = [
   { itemId: 'copper_ore', count: 20 },
   { itemId: 'stone', count: 10 },
   { itemId: 'carrot_seed', count: 10 },
+  { itemId: 'furnace', count: 1 },
+  { itemId: 'coal', count: 20 },
 ];
 
 export const HOTBAR_SLOT_SIZE = 40;
@@ -461,3 +463,15 @@ export const TITANIUM_VEIN_SIZE_MAX = 3;
 export const TITANIUM_MIN_DEPTH = 70;
 export const TITANIUM_MAX_DEPTH = 84;
 export const TITANIUM_EXPOSED_RATIO = 0.1;
+
+export const LIGHT_MAX = 15;
+export const LIGHT_PLAYER_LEVEL = 6;
+export const LIGHT_TORCH_LEVEL = 14;
+export const LIGHT_RED_LANTERN_LEVEL = 15;
+export const LIGHT_FURNACE_LIT_LEVEL = 12;
+export const LIGHT_AIR_DECAY = 2;
+export const LIGHT_SOLID_DECAY = 6;
+export const LIGHT_SURFACE_SUN = 15;
+export const LIGHT_ENTITY_VISIBLE_MIN = 2;
+export const LIGHT_COMPUTE_PAD_TILES = 16;
+export const MAP_DIM_FACTOR = 0.38;

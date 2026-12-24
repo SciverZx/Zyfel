@@ -4,7 +4,6 @@ import {
   TILE_SIZE,
   WORLD_TILES_W,
   WORLD_TILES_H,
-  MAP_EXPLORE_RADIUS_TILES,
   MINIMAP_WIDTH_PX,
   MINIMAP_HEIGHT_PX,
   MINIMAP_MARGIN_X,
@@ -22,7 +21,6 @@ import {
 import {
   createExploredGrid,
   isExplored,
-  revealAround,
   hexToRgb,
   getTileMapColor,
   getMinimapLayout,
@@ -34,6 +32,7 @@ import {
   panMap,
   worldTileToScreen,
 } from '../logic/map.js';
+import { getLightLevel, revealLitTiles, dimRgb } from '../logic/lighting.js';
 
 const MAP_TEXTURE_KEY = 'world_map_canvas';
 
@@ -48,13 +47,18 @@ export default class MapPanel {
     this.worldW = WORLD_TILES_W;
     this.worldH = WORLD_TILES_H;
 
-    this.explored = createExploredGrid(this.worldW, this.worldH);
-    this.fogRgb = hexToRgb(MAP_COLORS.fog);
+    this.explored = (this.gameScene?.explored && this.gameScene.explored.length === this.worldW * this.worldH)
+      ? this.gameScene.explored
+      : createExploredGrid(this.worldW, this.worldH);
+    if (this.gameScene) {
+      this.gameScene.explored = this.explored;
+    }
+    this.fogRgb = { r: 0, g: 0, b: 0 };
     this.playerColorInt = colorToInt(MAP_COLORS.player);
     this.merchantColorInt = colorToInt(MAP_COLORS.merchant);
     this.borderColorInt = colorToInt(MAP_COLORS.border);
     this.borderDarkInt = colorToInt(MAP_COLORS.borderDark);
-    this.fogColorInt = colorToInt(MAP_COLORS.fog);
+    this.fogColorInt = 0x000000;
 
     this.isOpen = false;
     this.dragging = false;
@@ -184,11 +188,20 @@ export default class MapPanel {
       .setVisible(false);
 
     this.onTileChanged = (payload) => this.handleTileChanged(payload);
+    this.onLightingUpdated = (payload) => this.handleLightingUpdated(payload);
     if (this.gameScene?.events) {
       this.gameScene.events.on('tile-changed', this.onTileChanged);
+      this.gameScene.events.on('lighting-updated', this.onLightingUpdated);
     }
 
-    this.revealAtPlayer(true);
+    if (this.gameScene?.lightGrid && this.gameScene?.lastLightBounds) {
+      this.handleLightingUpdated({
+        bounds: this.gameScene.lastLightBounds,
+        lightGrid: this.gameScene.lightGrid,
+      });
+    } else {
+      this.revealAllExploredDimmed();
+    }
     this.flushTexture();
     this.refreshMinimap();
   }
@@ -212,11 +225,12 @@ export default class MapPanel {
     this.textureDirty = true;
   }
 
-  writeTilePixel(col, row, tileId) {
+  writeTilePixel(col, row, tileId, dimmed = false) {
     if (col < 0 || col >= this.worldW || row < 0 || row >= this.worldH) return;
     const surfaceRow = this.gameScene?.surfaceRows?.[col] ?? Math.floor(this.worldH / 3);
     const hex = getTileMapColor(tileId, row, surfaceRow, MAP_COLORS);
-    const { r, g, b } = hexToRgb(hex);
+    const base = hexToRgb(hex);
+    const { r, g, b } = dimmed ? dimRgb(base.r, base.g, base.b) : base;
     const idx = (row * this.worldW + col) * 4;
     const data = this.imageData.data;
     data[idx] = r;
@@ -224,6 +238,39 @@ export default class MapPanel {
     data[idx + 2] = b;
     data[idx + 3] = 255;
     this.textureDirty = true;
+  }
+
+  revealAllExploredDimmed() {
+    const world = this.gameScene?.worldData;
+    if (!world || !this.explored) return;
+    for (let row = 0; row < this.worldH; row += 1) {
+      for (let col = 0; col < this.worldW; col += 1) {
+        if (isExplored(this.explored, this.worldW, this.worldH, col, row)) {
+          this.writeTilePixel(col, row, world[row][col], true);
+        }
+      }
+    }
+  }
+
+  handleLightingUpdated(payload) {
+    const world = this.gameScene?.worldData;
+    const lightGrid = payload?.lightGrid ?? this.gameScene?.lightGrid;
+    const bounds = payload?.bounds ?? this.gameScene?.lastLightBounds;
+    if (!world || !lightGrid || !bounds) return;
+
+    revealLitTiles(this.explored, lightGrid, this.worldW, this.worldH, bounds, 1);
+
+    const minX = Math.max(0, Math.floor(bounds.minX));
+    const maxX = Math.min(this.worldW - 1, Math.floor(bounds.maxX));
+    const minY = Math.max(0, Math.floor(bounds.minY));
+    const maxY = Math.min(this.worldH - 1, Math.floor(bounds.maxY));
+    for (let row = minY; row <= maxY; row += 1) {
+      for (let col = minX; col <= maxX; col += 1) {
+        if (!isExplored(this.explored, this.worldW, this.worldH, col, row)) continue;
+        const lit = getLightLevel(lightGrid, this.worldW, this.worldH, col, row) >= 1;
+        this.writeTilePixel(col, row, world[row][col], !lit);
+      }
+    }
   }
 
   flushTexture() {
@@ -237,7 +284,10 @@ export default class MapPanel {
     if (!payload) return;
     const { col, row, tileId } = payload;
     if (!isExplored(this.explored, this.worldW, this.worldH, col, row)) return;
-    this.writeTilePixel(col, row, tileId);
+    const lit = this.gameScene?.lightGrid
+      ? getLightLevel(this.gameScene.lightGrid, this.worldW, this.worldH, col, row) >= 1
+      : false;
+    this.writeTilePixel(col, row, tileId, !lit);
   }
 
   drawMinimapFrame() {
@@ -297,18 +347,11 @@ export default class MapPanel {
     this.lastPlayerCol = pt.col;
     this.lastPlayerRow = pt.row;
 
-    const newlyRevealed = revealAround(
-      this.explored,
-      this.worldW,
-      this.worldH,
-      pt.col,
-      pt.row,
-      MAP_EXPLORE_RADIUS_TILES
-    );
-    const world = this.gameScene.worldData;
-    for (let i = 0; i < newlyRevealed.length; i += 1) {
-      const cell = newlyRevealed[i];
-      this.writeTilePixel(cell.col, cell.row, world[cell.row][cell.col]);
+    if (this.gameScene?.lightGrid && this.gameScene?.lastLightBounds) {
+      this.handleLightingUpdated({
+        bounds: this.gameScene.lastLightBounds,
+        lightGrid: this.gameScene.lightGrid,
+      });
     }
   }
 
@@ -500,6 +543,10 @@ export default class MapPanel {
       this.gameScene.events.off('tile-changed', this.onTileChanged);
     }
     this.onTileChanged = null;
+    if (this.gameScene?.events && this.onLightingUpdated) {
+      this.gameScene.events.off('lighting-updated', this.onLightingUpdated);
+    }
+    this.onLightingUpdated = null;
     this.minimapFrame?.destroy();
     this.minimapImage?.destroy();
     this.minimapMarkers?.destroy();
